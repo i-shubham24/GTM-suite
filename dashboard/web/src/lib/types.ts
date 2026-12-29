@@ -15,6 +15,9 @@ export interface ApprovalItem {
   intent_score: number;
   safety_flags_json: string[];
   status: string;
+  origin?: string;
+  ai_mode?: string;
+  send_mode?: string;
   reviewer_notes: string;
   reviewed_by: string;
   reviewed_at: string | null;
@@ -50,6 +53,7 @@ export interface QAOpportunity {
   matched_case_study_id: string;
   triage_rationale: string;
   region_match: string;
+  origin?: string;
   status: string;
   discovered_at: string;
 }
@@ -438,6 +442,7 @@ export interface OutboundLeadItem {
   region: string;
   icp_score: number;
   audit_summary: string;
+  origin?: string;
   status: string;
 }
 

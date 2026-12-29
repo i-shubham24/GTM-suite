@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import statistics
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
@@ -317,39 +318,51 @@ def pull_competitor_rss(comp_id: int, db: Session = Depends(get_db), _user: str 
     root = ET.fromstring(rss_resp.text)
     ns = {"atom": "http://www.w3.org/2005/Atom", "media": "http://search.yahoo.com/mrss/"}
 
-    pulled: list[dict] = []
-    outliers_saved = 0
-    baseline = max(1, row.median_views_24h or 5000)
-    for entry in root.findall("atom:entry", ns)[:8]:
+    entries = root.findall("atom:entry", ns)[:15]
+    raw_videos: list[dict] = []
+    for entry in entries:
         title = (entry.findtext("atom:title", default="", namespaces=ns) or "").strip()
         link_el = entry.find("atom:link", ns)
         v_url = str(link_el.attrib.get("href", "")) if link_el is not None else ""
         stats = entry.find(".//media:statistics", ns)
         views = int(stats.attrib.get("views", "0")) if stats is not None else 0
-        mult = round(views / baseline, 2)
-        if mult >= 2.0 and title:
+        raw_videos.append({"title": title, "url": v_url, "views": views})
+
+    non_zero_views = [v["views"] for v in raw_videos if v["views"] > 0]
+    if non_zero_views:
+        baseline = max(1, int(statistics.median(non_zero_views)))
+        row.median_views_24h = baseline
+    else:
+        baseline = max(1, row.median_views_24h or 1)
+
+    pulled: list[dict] = []
+    outliers_saved = 0
+    for vid in raw_videos:
+        views = vid["views"]
+        mult = round(views / baseline, 2) if non_zero_views else 0.0
+        if non_zero_views and mult >= 2.5 and vid["title"]:
             db.add(
                 ContentOutlier(
                     entity_id=row.entity_id,
                     profile_handle=row.profile_handle,
                     platform="youtube",
-                    video_title=title[:500],
-                    video_url=v_url,
+                    video_title=vid["title"][:500],
+                    video_url=vid["url"],
                     views_24h=views,
                     outlier_multiplier=mult,
                     hook_pattern="Live YouTube RSS Outlier",
-                    format_notes=f"Pulled live via {feed_url}",
+                    format_notes=f"Pulled live via {feed_url} (median={baseline})",
                 )
             )
             outliers_saved += 1
-        pulled.append({"title": title, "url": v_url, "views": views, "multiplier": mult})
+        pulled.append({"title": vid["title"], "url": vid["url"], "views": views, "multiplier": mult})
 
-    if outliers_saved > 0:
-        db.commit()
+    db.commit()
 
     return {
         "channel_id": channel_id,
         "feed_url": feed_url,
+        "channel_median_views": baseline,
         "videos_pulled": len(pulled),
         "outliers_saved": outliers_saved,
         "videos": pulled,
@@ -616,14 +629,13 @@ def update_schedule_metrics(
 
 @router.post("/schedule/{item_id}/publish")
 def dispatch_schedule_item(item_id: int, db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict:
-    """Push scheduled slot to Postiz webhook if configured or mark published for manual dispatch."""
+    """Push scheduled slot to Postiz webhook if configured, otherwise hand off for manual posting."""
     row = db.get(ContentScheduleItem, item_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Schedule item not found.")
 
     settings = get_settings()
     dispatched_remote = False
-    detail = "Marked published in Content Calendar (configure POSTIZ_API_URL in .env for remote push)."
     if settings.postiz_api_url:
         headers = {"Content-Type": "application/json"}
         if settings.postiz_api_key:
@@ -631,9 +643,12 @@ def dispatch_schedule_item(item_id: int, db: Session = Depends(get_db), _user: s
         resp = httpx.post(settings.postiz_api_url, json=row.postiz_payload_json, headers=headers, timeout=12.0)
         resp.raise_for_status()
         dispatched_remote = True
-        detail = f"Pushed to Postiz ({resp.status_code}) at {datetime.now(timezone.utc).isoformat()}."
+        row.status = "sent"
+        detail = f"Confirmed by Postiz ({resp.status_code}) at {datetime.now(timezone.utc).isoformat()}."
+    else:
+        row.status = "handed_off"
+        detail = "Postiz not configured: marked handed_off for manual posting (not auto-published)."
 
-    row.status = "published"
     db.commit()
     db.refresh(row)
     return {"id": row.id, "status": row.status, "dispatched_remote": dispatched_remote, "detail": detail}

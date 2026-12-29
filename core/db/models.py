@@ -72,6 +72,7 @@ class QAOpportunity(Base):
     matched_case_study_id: Mapped[str] = mapped_column(String(64), default="")
     triage_rationale: Mapped[str] = mapped_column(Text, default="")
     region_match: Mapped[str] = mapped_column(String(64), default="global")
+    origin: Mapped[str] = mapped_column(String(24), default="live")
     status: Mapped[str] = mapped_column(String(32), default="new", index=True)
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     raw_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
@@ -98,6 +99,9 @@ class ApprovalItem(Base):
     intent_score: Mapped[int] = mapped_column(Integer, default=0)
     safety_flags_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    origin: Mapped[str] = mapped_column(String(24), default="manual")  # live | sample | manual | import
+    ai_mode: Mapped[str] = mapped_column(String(24), default="practice")  # real | practice | none
+    send_mode: Mapped[str] = mapped_column(String(24), default="not_sent")  # api | manual | not_sent
     reviewer_notes: Mapped[str] = mapped_column(Text, default="")
     reviewed_by: Mapped[str] = mapped_column(String(64), default="")
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -202,6 +206,7 @@ class OutboundLead(Base):
     region: Mapped[str] = mapped_column(String(64), default="")
     icp_score: Mapped[int] = mapped_column(Integer, default=0)
     audit_summary: Mapped[str] = mapped_column(Text, default="")
+    origin: Mapped[str] = mapped_column(String(24), default="manual")
     status: Mapped[str] = mapped_column(String(32), default="new")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

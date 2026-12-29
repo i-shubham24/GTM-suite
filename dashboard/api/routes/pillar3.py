@@ -221,6 +221,7 @@ def list_opportunities(
             "matched_case_study_id": o.matched_case_study_id,
             "triage_rationale": o.triage_rationale,
             "region_match": o.region_match,
+            "origin": o.origin,
             "status": o.status,
             "discovered_at": o.discovered_at,
         }
@@ -278,7 +279,7 @@ def get_pillar3_radar(
                 ApprovalItem.status == "pending",
             )
         ) or 0
-        safety = get_platform_safety_snapshot(db, plat)
+        safety = get_platform_safety_snapshot(db, plat, entity_id=entity_id)
         channel_telemetry.append(
             {
                 "platform": plat,

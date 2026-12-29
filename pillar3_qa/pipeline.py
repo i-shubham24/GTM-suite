@@ -74,7 +74,7 @@ class Pillar3Pipeline:
             f"TONE_MODIFIER: {tone_modifier}\n"
             "FORMATTING_RULE: Never use em dashes or double-dash horizontal dividers."
         )
-        draft_res = router.run(
+        draft_exec = router.run(
             tier="craft_nuance",
             task_name="qa_reply_drafting",
             pillar="pillar3_qa",
@@ -82,7 +82,9 @@ class Pillar3Pipeline:
             system_prompt=draft_sys,
             user_prompt=draft_usr + controls,
             schema=DraftReplyResult,
-        ).parsed
+        )
+        draft_res = draft_exec.parsed
+        ai_mode = "practice" if draft_exec.meta.provider == "mock" else "real"
         resolved_cs = draft_res.matched_case_study_id or (case_study.id if case_study else "")
         safety_flags = check_safety_flags(
             draft_res.reply_text,
@@ -90,7 +92,7 @@ class Pillar3Pipeline:
             post.platform,
             draft_res.safety_flags,
         )
-        return draft_res, resolved_cs, safety_flags
+        return draft_res, resolved_cs, safety_flags, ai_mode
 
     def _process_post(
         self,
@@ -119,6 +121,11 @@ class Pillar3Pipeline:
         entity = self.kb.get_entity(entity_id)
         entity_ctx = self.kb.build_prompt_context(entity_id)
 
+        payload_meta = post.raw_payload or {}
+        origin = str(
+            payload_meta.get("origin")
+            or ("sample" if payload_meta.get("fixture") or post.external_id.startswith("demo_") else "manual" if payload_meta.get("captured") else "live")
+        )
         opp = QAOpportunity(
             entity_id=entity_id,
             source_id=source_id,
@@ -128,6 +135,7 @@ class Pillar3Pipeline:
             author=post.author,
             title=post.title[:510],
             body=post.body,
+            origin=origin,
             status="new",
             discovered_at=post.discovered_at,
             raw_json=post.raw_payload,
@@ -165,7 +173,7 @@ class Pillar3Pipeline:
             return True, True, False
 
         # Stage 2: Match best case study + draft natural reply with Claude
-        draft_res, case_study_id, safety_flags = self._draft_and_build_reply(
+        draft_res, case_study_id, safety_flags, ai_mode = self._draft_and_build_reply(
             db=db,
             router=router,
             entity_id=entity_id,
@@ -196,6 +204,9 @@ class Pillar3Pipeline:
                 intent_score=triage_res.intent_score,
                 safety_flags_json=safety_flags,
                 status="pending",
+                origin=origin,
+                ai_mode=ai_mode,
+                send_mode="not_sent",
             )
         )
         db.commit()
@@ -496,7 +507,7 @@ class Pillar3Pipeline:
 
         post, triage = self._opportunity_to_post_and_triage(opp)
         router = LLMRouter(db=db, force_mode=self.force_llm_mode)
-        draft_res, resolved_cs, safety_flags = self._draft_and_build_reply(
+        draft_res, resolved_cs, safety_flags, ai_mode = self._draft_and_build_reply(
             db=db,
             router=router,
             entity_id=opp.entity_id,
@@ -523,6 +534,9 @@ class Pillar3Pipeline:
             intent_score=opp.intent_score or 7,
             safety_flags_json=safety_flags,
             status="pending",
+            origin=opp.origin or "live",
+            ai_mode=ai_mode,
+            send_mode="not_sent",
         )
         db.add(item)
         db.commit()
@@ -567,7 +581,7 @@ class Pillar3Pipeline:
             )
 
         router = LLMRouter(db=db, force_mode=self.force_llm_mode)
-        draft_res, resolved_cs, safety_flags = self._draft_and_build_reply(
+        draft_res, resolved_cs, safety_flags, ai_mode = self._draft_and_build_reply(
             db=db,
             router=router,
             entity_id=item.entity_id,
@@ -579,6 +593,7 @@ class Pillar3Pipeline:
             cta_mode=cta_mode,
             tone_modifier=tone_modifier,
         )
+        item.ai_mode = ai_mode
         item.draft_text = draft_res.reply_text
         item.edited_text = draft_res.reply_text
         item.matched_case_study_id = resolved_cs

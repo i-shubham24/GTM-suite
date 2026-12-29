@@ -36,7 +36,7 @@ class GeMMonitor:
             deadline = str(row.get("deadline", "TBD"))
             scope = str(row.get("scope", title))
 
-            res = self.router.run(
+            exec_res = self.router.run(
                 tier="triage_fast",
                 task_name="tender_parsing",
                 pillar="pillar4_outbound",
@@ -44,7 +44,10 @@ class GeMMonitor:
                 system_prompt="Evaluate GeM Portal / Govt tender fit (1-10) and extract eligibility checklist.",
                 user_prompt=f"{entity_ctx}\nTENDER_ID: {tender_id}\nTENDER_TITLE: {title}\nDEPT: {dept}\nSCOPE: {scope}",
                 schema=GeMTenderScoreResult,
-            ).parsed
+            )
+            res = exec_res.parsed
+            ai_mode = "practice" if exec_res.meta.provider == "mock" else "real"
+            origin = str(row.get("origin") or "manual")
 
             if res.fit_score < min_score:
                 continue
@@ -67,6 +70,7 @@ class GeMMonitor:
                     region="IN",
                     icp_score=res.fit_score,
                     audit_summary=f"{tender_id}: {res.eligibility_summary}",
+                    origin=origin,
                     status="qualified",
                 )
             )
@@ -85,6 +89,9 @@ class GeMMonitor:
                     intent_score=res.fit_score,
                     safety_flags_json=["gem_portal", "bid_no_bid"],
                     status="pending",
+                    origin=origin,
+                    ai_mode=ai_mode,
+                    send_mode="not_sent",
                 )
             )
         self.db.commit()

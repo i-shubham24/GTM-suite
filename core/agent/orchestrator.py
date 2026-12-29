@@ -16,10 +16,12 @@ from core.browser import InternalBrowserCrawler
 from core.config import get_settings, load_routing_config
 from core.db.models import (
     ApprovalItem,
+    ContentOutlier,
     ContentRenderJob,
     ContentScheduleItem,
     ContentTrend,
     LLMRun,
+    OutboundLead,
 )
 from core.knowledge_base import KnowledgeBase
 from pillar1_listings.interfaces import JobListing
@@ -1162,30 +1164,36 @@ class ClaudeAgentOrchestrator:
 
             if tool_name == "decode_competitor_outliers":
                 entity_id = str(tool_input.get("entity_id") or "humble_solutions")
-                handles = list(tool_input.get("handles") or ["@agency_growth_lab"])
-                samples = [
-                    CompetitorVideoSample(
-                        profile_handle=h,
-                        platform="youtube",
-                        title=f"How High-Converting Agencies Automate Lead Capture ({h})",
-                        video_url=f"https://youtube.com/@{h.lstrip('@')}/watch?v=outlier",
-                        views_24h=34000,
-                        channel_median_24h=8000,
+                handles = list(tool_input.get("handles") or [])
+                raw_samples = list(tool_input.get("samples") or [])
+                if raw_samples:
+                    samples = [CompetitorVideoSample(**s) for s in raw_samples]
+                    outliers = CompetitorDecoder(self.db, force_llm_mode=llm_mode).scan_outliers(
+                        handles=handles,
+                        samples=samples,
+                        entity_id=entity_id,
                     )
-                    for h in handles
-                ]
-                outliers = CompetitorDecoder(self.db, force_llm_mode=llm_mode).scan_outliers(
-                    handles=handles,
-                    samples=samples,
-                    entity_id=entity_id,
+                    summary = _clean_text(f"Decoded {len(outliers)} competitor outliers from supplied video samples.")
+                    return AgentStepExecution(tool=tool_name, status="ok", summary=summary), {"outliers": len(outliers)}
+
+                existing_outliers = list(
+                    self.db.scalars(
+                        select(ContentOutlier)
+                        .where(ContentOutlier.entity_id == entity_id)
+                        .order_by(ContentOutlier.created_at.desc())
+                        .limit(5)
+                    ).all()
                 )
+                if existing_outliers:
+                    summary = _clean_text(
+                        f"Found {len(existing_outliers)} previously pulled competitor outlier(s) in database."
+                    )
+                    return AgentStepExecution(tool=tool_name, status="ok", summary=summary), {"outliers": len(existing_outliers)}
+
                 summary = _clean_text(
-                    f"Decoded {len(outliers)} competitor viral outliers (>= 2.5x median views)."
+                    "Skipped competitor decode: no real video samples pulled yet. Pull YouTube RSS in Competitor Watcher first."
                 )
-                return (
-                    AgentStepExecution(tool=tool_name, status="ok", summary=summary),
-                    {"outliers": len(outliers)},
-                )
+                return AgentStepExecution(tool=tool_name, status="skipped", summary=summary), {"outliers": 0}
 
             if tool_name == "generate_content_script_and_hooks":
                 entity_id = str(tool_input.get("entity_id") or "humble_solutions")
@@ -1343,45 +1351,57 @@ class ClaudeAgentOrchestrator:
             if tool_name == "enrich_outbound_and_gem":
                 entity_id = str(tool_input.get("entity_id") or "assignxperts")
                 raw_prospects = list(tool_input.get("prospects") or [])
-                if not raw_prospects:
-                    raw_prospects = [
-                        {
-                            "company_name": "NorthOps Logistics",
-                            "website": "https://northops.example",
-                            "contact_name": "Priya Nair",
-                            "contact_role": "VP Operations",
-                            "contact_email": "priya@northops.example",
-                            "region": "UK",
-                            "track": "cold_email",
-                            "notes": "Hiring 4 operations coordinators; manual CRM and SOP handoffs",
-                        },
-                        {
-                            "company_name": "ApexFin Advisory",
-                            "website": "https://apexfin.example",
-                            "contact_name": "Daniel Brooks",
-                            "contact_role": "Managing Partner",
-                            "contact_email": "daniel@apexfin.example",
-                            "region": "US",
-                            "track": "cold_call",
-                            "notes": "Scaling regional client onboarding and reporting workflows",
-                        },
-                    ]
                 raw_tenders = list(tool_input.get("tenders") or [])
-                if not raw_tenders:
-                    raw_tenders = [
-                        {
-                            "tender_id": "GEM/2026/B/74210",
-                            "title": "Web Portal Modernization & Annual Technical Maintenance (AMC)",
-                            "department": "Digital Public Infrastructure Dept",
-                            "deadline": "2027-01-18",
-                            "scope": "Full-stack web portal redesign, API security hardening, and 3-year SLA support",
-                        }
-                    ]
 
-                qualified = OutboundEnricher(self.db, force_llm_mode=llm_mode).enrich_and_score(
-                    raw_prospects,
-                    entity_id=entity_id,
-                    fetch_live_sites=False,
+                if not raw_prospects and not raw_tenders:
+                    existing_leads = list(
+                        self.db.scalars(
+                            select(OutboundLead)
+                            .where(OutboundLead.entity_id == entity_id, OutboundLead.status == "qualified")
+                            .order_by(OutboundLead.created_at.desc())
+                            .limit(3)
+                        ).all()
+                    )
+                    if not existing_leads:
+                        summary = _clean_text(
+                            f"Skipped outbound draft for {entity_id}: no real prospects or tenders supplied yet. Import CSV or crawl a domain first."
+                        )
+                        return (
+                            AgentStepExecution(tool=tool_name, status="skipped", summary=summary),
+                            {"qualified_prospects": 0, "sequences": 0, "gem_alerts": 0},
+                        )
+
+                    studio = OutboundSequenceStudio(self.db, force_llm_mode=llm_mode)
+                    seq_count = 0
+                    for lead in existing_leads[:2]:
+                        prof = ProspectProfile(
+                            entity_id=entity_id,
+                            track=lead.track if lead.track in ("cold_email", "cold_call", "offline_agency") else "cold_email",
+                            company_name=lead.company_name,
+                            contact_name=lead.contact_name or "Team",
+                            contact_email=lead.contact_email,
+                            region=lead.region or "US",
+                            icp_score=lead.icp_score or 8,
+                            trigger_signals=[lead.audit_summary[:120]] if lead.audit_summary else [],
+                        )
+                        studio.build_sequence_and_brief(prof, queue_for_approval=True)
+                        seq_count += 1
+                    summary = _clean_text(
+                        f"Drafted {seq_count} outbound sequence(s) for existing real {entity_id} lead(s)."
+                    )
+                    return (
+                        AgentStepExecution(tool=tool_name, status="ok", summary=summary),
+                        {"qualified_prospects": len(existing_leads), "sequences": seq_count, "gem_alerts": 0},
+                    )
+
+                qualified = (
+                    OutboundEnricher(self.db, force_llm_mode=llm_mode).enrich_and_score(
+                        raw_prospects,
+                        entity_id=entity_id,
+                        fetch_live_sites=False,
+                    )
+                    if raw_prospects
+                    else []
                 )
                 seq_count = 0
                 studio = OutboundSequenceStudio(self.db, force_llm_mode=llm_mode)
@@ -1389,12 +1409,16 @@ class ClaudeAgentOrchestrator:
                     studio.build_sequence_and_brief(prof, queue_for_approval=True)
                     seq_count += 1
 
-                alerts = GeMMonitor(self.db, force_llm_mode=llm_mode).evaluate_tenders(
-                    raw_tenders,
-                    entity_id=entity_id,
+                alerts = (
+                    GeMMonitor(self.db, force_llm_mode=llm_mode).evaluate_tenders(
+                        raw_tenders,
+                        entity_id=entity_id,
+                    )
+                    if raw_tenders
+                    else []
                 )
                 summary = _clean_text(
-                    f"Enriched {len(qualified)} qualified AssignXperts prospects, drafted {seq_count} outbound sequences, and flagged {len(alerts)} GeM tenders."
+                    f"Enriched {len(qualified)} supplied prospects for {entity_id}, drafted {seq_count} sequences, and scored {len(alerts)} supplied tenders."
                 )
                 return (
                     AgentStepExecution(tool=tool_name, status="ok", summary=summary),

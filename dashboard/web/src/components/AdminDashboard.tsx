@@ -527,7 +527,7 @@ export default function AdminDashboard() {
                 className="h-9 px-4 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5 text-emerald-600" />
-                Practice Mode
+                Load Sample Data
               </button>
               <button
                 disabled={busy}
@@ -539,6 +539,26 @@ export default function AdminDashboard() {
               </button>
             </div>
           </div>
+
+          {analytics && analytics.provider_status.mode.mock_fallback_active && (
+            <div className="px-1 sm:px-2">
+              <div className="rounded-2xl px-4 py-2.5 text-xs glass-card border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-amber-800 dark:text-amber-200">
+                <span>
+                  <strong>Practice Mode Active:</strong>{" "}
+                  {!analytics.provider_status.claude.configured ? "Claude key missing (practice AI)" : "Claude ready"} ·{" "}
+                  {!analytics.provider_status.gemini.configured ? "Gemini key missing (practice AI)" : "Gemini ready"}.
+                  Sample outputs and practice sends are clearly labeled on every card.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => selectDomain("clients", "settings")}
+                  className="h-7 px-3 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 font-semibold whitespace-nowrap"
+                >
+                  Open Settings
+                </button>
+              </div>
+            </div>
+          )}
 
           {banner && (
             <div className="px-1 sm:px-2">

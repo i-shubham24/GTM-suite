@@ -33,7 +33,7 @@ from dashboard.api.routes.agent import router as agent_router
 def test_agent_run_command_qa_and_youtube_video_manifest(isolated_db: Session) -> None:
     orchestrator = ClaudeAgentOrchestrator(isolated_db, force_mode="mock")
     result = orchestrator.run_command(
-        "Scan Reddit for high-intent leads, import questions, generate a YouTube Shorts script, build Whisper video render plan, and schedule it",
+        "Scan Reddit for high-intent threads, import questions, generate a YouTube Shorts script, build Whisper video render plan, and schedule it",
         current_domain="content",
         current_sub_option="camera",
         voice_input=True,
@@ -69,13 +69,14 @@ def test_agent_autopilot_sprint_multi_pillar(isolated_db: Session) -> None:
 
     assert result.mode == "mock_agent"
     assert len(result.steps_executed) == 8
-    assert all(step.status == "ok" for step in result.steps_executed)
+    assert all(step.status in ("ok", "skipped") for step in result.steps_executed)
     assert 4 <= len(result.swarm_events) <= 8
     assert result.navigation_hint is not None
     assert "\u2014" not in result.reply
     assert "--" not in result.reply
 
-    assert len(isolated_db.scalars(select(OutboundLead)).all()) >= 2
+    # Autopilot must NOT invent hardcoded fake companies or fake GeM tenders
+    assert len(isolated_db.scalars(select(OutboundLead)).all()) == 0
     assert len(isolated_db.scalars(select(ApprovalItem)).all()) >= 3
 
     # Also test safe approval, daily strategy planner, and platform bid scoring commands
@@ -135,7 +136,20 @@ def test_agent_live_claude_tool_loop_with_mocked_sdk(tmp_path: Path, monkeypatch
                             type="tool_use",
                             id="toolu_01",
                             name="decode_competitor_outliers",
-                            input={"entity_id": "humble_solutions", "handles": ["@agency_growth_lab"]},
+                            input={
+                                "entity_id": "humble_solutions",
+                                "handles": ["@agency_growth_lab"],
+                                "samples": [
+                                    {
+                                        "profile_handle": "@agency_growth_lab",
+                                        "platform": "youtube",
+                                        "title": "Agency Growth Bottleneck",
+                                        "video_url": "https://youtube.com/watch?v=real",
+                                        "views_24h": 24000,
+                                        "channel_median_24h": 6000,
+                                    }
+                                ],
+                            },
                         )
                     ],
                     usage=SimpleNamespace(input_tokens=420, output_tokens=85),
@@ -213,7 +227,7 @@ def test_agent_http_routes_command_autopilot_transcribe(tmp_path: Path, monkeypa
         assert cmd_resp.status_code == 200, cmd_resp.text
         cmd_data = cmd_resp.json()
         assert cmd_data["mode"] == "mock_agent"
-        assert any(s["tool"] == "enrich_outbound_and_gem" for s in cmd_data["steps_executed"])
+        assert any(s["tool"] == "enrich_outbound_and_gem" and s["status"] == "skipped" for s in cmd_data["steps_executed"])
         assert len(cmd_data["swarm_events"]) >= 4
         assert cmd_data["navigation_hint"]["domain"] in ("outbound", "gem_portal")
 

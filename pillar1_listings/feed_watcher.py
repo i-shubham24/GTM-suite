@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+from html import unescape
+import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -13,6 +15,11 @@ from sqlalchemy.orm import Session
 from core.db.models import ApprovalItem
 from pillar1_listings.interfaces import JobListing
 from pillar1_listings.scorer import ListingScorer
+
+
+def _clean_html(raw: str) -> str:
+    txt = re.sub(r"<[^>]+>", " ", unescape(raw or ""))
+    return re.sub(r"\s{2,}", " ", txt).strip()
 
 
 class PlatformFeedWatcher:
@@ -35,18 +42,18 @@ class PlatformFeedWatcher:
         # Support both RSS <item> and Atom <entry>
         nodes = root.findall(".//item") or root.findall(".//{http://www.w3.org/2005/Atom}entry")
         for node in nodes[:limit]:
-            title = (node.findtext("title") or node.findtext("{http://www.w3.org/2005/Atom}title") or "").strip()
+            title = _clean_html(node.findtext("title") or node.findtext("{http://www.w3.org/2005/Atom}title") or "")
             link = (node.findtext("link") or "").strip()
             if not link:
                 link_el = node.find("{http://www.w3.org/2005/Atom}link")
                 if link_el is not None:
                     link = str(link_el.attrib.get("href", "")).strip()
-            desc = (
+            desc = _clean_html(
                 node.findtext("description")
                 or node.findtext("{http://www.w3.org/2005/Atom}summary")
                 or node.findtext("{http://www.w3.org/2005/Atom}content")
                 or title
-            ).strip()
+            )
             if not title:
                 continue
             ext_id = hashlib.sha256(f"{feed_url}:{link or title}".encode("utf-8")).hexdigest()[:16]
@@ -59,6 +66,8 @@ class PlatformFeedWatcher:
                     budget_label="Feed Match",
                     client_region="Global",
                     url=link,
+                    channel_label=f"{platform.title()} RSS",
+                    origin="live",
                 )
             )
         return items
@@ -74,18 +83,21 @@ class PlatformFeedWatcher:
         jobs = resp.json().get("jobs", []) or []
         out: list[JobListing] = []
         for job in jobs[:limit]:
-            title = str(job.get("title", "")).strip()
+            title = _clean_html(str(job.get("title", "")))
             if not title:
                 continue
+            desc = _clean_html(str(job.get("description", "")))
             out.append(
                 JobListing(
-                    platform="upwork",
+                    platform="job_board",
                     external_id=f"remotive_{job.get('id', abs(hash(title)))}",
                     title=title[:200],
-                    description=f"{job.get('company_name', '')}: {str(job.get('description', ''))[:1500]}",
-                    budget_label=str(job.get("salary") or "Contract / Retainer"),
+                    description=f"{job.get('company_name', '')}: {desc[:1500]}",
+                    budget_label=str(job.get("salary") or "Job Board Listing"),
                     client_region=str(job.get("candidate_required_location") or "Worldwide"),
                     url=str(job.get("url") or ""),
+                    channel_label="Remotive Job Board",
+                    origin="live",
                 )
             )
         return out
@@ -100,19 +112,21 @@ class PlatformFeedWatcher:
         hits = resp.json().get("hits", []) or []
         out: list[JobListing] = []
         for h in hits[:limit]:
-            title = str(h.get("title") or "").strip()
+            title = _clean_html(str(h.get("title") or ""))
             if not title:
                 continue
             oid = str(h.get("objectID") or abs(hash(title)))
             out.append(
                 JobListing(
-                    platform="toptal",
+                    platform="job_board",
                     external_id=f"hnjob_{oid}",
                     title=title[:200],
-                    description=str(h.get("story_text") or title)[:1500],
-                    budget_label="YC / Startup Contract",
+                    description=_clean_html(str(h.get("story_text") or title))[:1500],
+                    budget_label="Job Board / YC Startup",
                     client_region="US / Remote",
                     url=str(h.get("url") or f"https://news.ycombinator.com/item?id={oid}"),
+                    channel_label="HN Who's Hiring",
+                    origin="live",
                 )
             )
         return out
@@ -131,10 +145,12 @@ class PlatformFeedWatcher:
         warnings: list[str] = []
 
         if feed_url.strip():
+            if "upwork.com" in feed_url.lower() and "/rss" in feed_url.lower():
+                warnings.append("Upwork RSS was discontinued after Aug 2024; replaced in Phase 2 by Upwork saved-search email alerts.")
             try:
                 candidates.extend(self._fetch_custom_rss(feed_url.strip(), limit=limit))
             except Exception as exc:  # noqa: BLE001
-                warnings.append(f"Custom RSS feed failed: {str(exc)[:80]}")
+                warnings.append(f"Custom RSS feed notice: {str(exc)[:80]}")
 
         if not feed_url.strip() or len(candidates) < limit:
             try:

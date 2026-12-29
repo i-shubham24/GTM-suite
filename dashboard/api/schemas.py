@@ -27,6 +27,9 @@ class ApprovalItemOut(BaseModel):
     intent_score: int
     safety_flags_json: list[str]
     status: str
+    origin: str = "manual"
+    ai_mode: str = "practice"
+    send_mode: str = "not_sent"
     reviewer_notes: str
     reviewed_by: str
     reviewed_at: datetime | None

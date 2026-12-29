@@ -85,6 +85,7 @@ class OutboundEnricher(OutboundEnricherInterface):
             )
 
             status = "qualified" if (res.should_target and res.icp_score >= min_score) else "filtered_out"
+            origin = str(raw.get("origin") or ("live" if fetch_live_sites else "manual"))
             self.db.add(
                 OutboundLead(
                     entity_id=entity_id,
@@ -95,6 +96,7 @@ class OutboundEnricher(OutboundEnricherInterface):
                     region=profile.region,
                     icp_score=res.icp_score,
                     audit_summary=res.pain_hypothesis,
+                    origin=origin,
                     status=status,
                 )
             )

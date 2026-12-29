@@ -27,7 +27,7 @@ class ListingScorer(JobScorerInterface):
         queue_for_approval: bool = True,
     ) -> ProposalDraft:
         entity_ctx = self.kb.build_prompt_context(entity_id, include_case_studies=True)
-        res = self.router.run(
+        exec_res = self.router.run(
             tier="craft_nuance",
             task_name="platform_proposal_draft",
             pillar="pillar1_listings",
@@ -45,7 +45,9 @@ class ListingScorer(JobScorerInterface):
                 f"DESCRIPTION: {listing.description[:2500]}"
             ),
             schema=JobFitDraftResult,
-        ).parsed
+        )
+        res = exec_res.parsed
+        ai_mode = "practice" if exec_res.meta.provider == "mock" else "real"
 
         proposal = ProposalDraft(
             job_external_id=listing.external_id,
@@ -61,7 +63,7 @@ class ListingScorer(JobScorerInterface):
                     entity_id=entity_id,
                     source_ref=f"{listing.platform}:{listing.external_id}",
                     platform=listing.platform,
-                    channel_label=f"{listing.platform.title()} ({listing.budget_label or 'Proposal'})",
+                    channel_label=listing.channel_label or f"{listing.platform.replace('_', ' ').title()} ({listing.budget_label or 'Proposal'})",
                     source_url=listing.url,
                     title=listing.title[:510],
                     context_preview=f"{listing.description[:900]}\n\nAMC Upsell Angle: {res.amc_upsell_angle}",
@@ -69,6 +71,9 @@ class ListingScorer(JobScorerInterface):
                     intent_score=res.fit_score,
                     safety_flags_json=["proposal_draft", "copy_only_platform"],
                     status="pending",
+                    origin=listing.origin or "manual",
+                    ai_mode=ai_mode,
+                    send_mode="not_sent",
                 )
             )
             self.db.commit()

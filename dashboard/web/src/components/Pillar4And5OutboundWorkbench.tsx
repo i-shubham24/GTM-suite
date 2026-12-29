@@ -598,7 +598,7 @@ export default function Pillar4And5OutboundWorkbench({
           {onDiscoverGem && (
             <div className="glass-card rounded-2xl p-3 space-y-2">
               <p className="font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
-                <Rss className="h-3.5 w-3.5 text-emerald-500" /> Auto-Discover Live Tender Alerts
+                <Rss className="h-3.5 w-3.5 text-emerald-500" /> News About Tenders (Not Official GeM)
               </p>
               <div className="flex flex-wrap gap-2">
                 <input
@@ -613,7 +613,7 @@ export default function Pillar4And5OutboundWorkbench({
                   onClick={() => onDiscoverGem(gemDiscoverQuery)}
                   className="h-9 rounded-full bg-emerald-600 text-white px-4 text-xs font-semibold"
                 >
-                  Pull Live GeM RSS
+                  Search Tender News
                 </button>
               </div>
             </div>

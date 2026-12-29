@@ -132,7 +132,8 @@ def test_four_pillar_upgrades_end_to_end(
             assert sched.status_code == 201
             pub = client.post(f"/api/pillar2/schedule/{sched.json()['id']}/publish")
             assert pub.status_code == 200
-            assert pub.json()["status"] == "published"
+            assert pub.json()["status"] == "handed_off"
+            assert pub.json()["dispatched_remote"] is False
 
             # 3. Pillar 4 domain discovery (email + stack extraction) & safe mailto handoff
             monkeypatch.setattr(

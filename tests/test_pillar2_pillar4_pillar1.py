@@ -243,7 +243,22 @@ def test_pillar2_workbench_persistence_routes(tmp_path: Path, monkeypatch: pytes
         comp_id = comp.json()["id"]
         assert any(c["id"] == comp_id for c in client.get("/api/pillar2/competitors").json())
 
-        dec = client.post("/api/pillar2/competitors/decode", json={"handles": ["@cro_teardown"]})
+        dec = client.post(
+            "/api/pillar2/competitors/decode",
+            json={
+                "handles": ["@cro_teardown"],
+                "samples": [
+                    {
+                        "profile_handle": "@cro_teardown",
+                        "platform": "tiktok",
+                        "title": "Why Slow Stores Lose Paid ROAS",
+                        "video_url": "https://example.com/@cro_teardown/v1",
+                        "views_24h": 18000,
+                        "channel_median_24h": 2000,
+                    }
+                ],
+            },
+        )
         assert dec.status_code == 200
         assert len(dec.json()) >= 1
         assert len(client.get("/api/pillar2/outliers").json()) >= 1

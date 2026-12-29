@@ -71,6 +71,9 @@ def create_approval_draft(
         intent_score=payload.intent_score,
         safety_flags_json=payload.safety_flags or ["manual_compose"],
         status="pending",
+        origin="manual",
+        ai_mode="none",
+        send_mode="not_sent",
     )
     db.add(item)
     db.commit()

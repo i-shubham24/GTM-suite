@@ -37,17 +37,9 @@ class CompetitorDecoder(CompetitorDecoderInterface):
         min_multiplier: float = 2.5,
         entity_id: str = "humble_solutions",
     ) -> list[CompetitorOutlier]:
-        feed = samples or [
-            CompetitorVideoSample(
-                profile_handle=h,
-                platform="youtube",
-                title=f"Why Most Agency Websites Lose 60% of Paid Traffic ({h})",
-                video_url=f"https://youtube.com/@{h.lstrip('@')}/watch?v=demo",
-                views_24h=32000,
-                channel_median_24h=8000,
-            )
-            for h in (handles or ["@agency_growth_lab"])
-        ]
+        feed = list(samples or [])
+        if not feed:
+            return []
 
         skill = load_skill("competitor_outlier_decoder")
         entity_ctx = self.kb.build_prompt_context(entity_id, include_case_studies=False)

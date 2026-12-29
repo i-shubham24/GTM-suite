@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import smtplib
@@ -352,7 +353,12 @@ def send_outbound_sequence_email(
     if payload.approval_id is not None:
         item = db.get(ApprovalItem, payload.approval_id)
         if item is not None:
-            item.status = "published" if channel_used in ("smtp", "webhook") else "copy_ready"
+            if channel_used in ("smtp", "webhook"):
+                item.status = "published"
+                item.send_mode = "api"
+            else:
+                item.status = "copy_ready"
+                item.send_mode = "manual"
             db.commit()
 
     mailto_url = f"mailto:{quote_plus(payload.recipient_email)}?subject={quote_plus(payload.subject)}&body={quote_plus(payload.body_text[:1200])}"
@@ -365,31 +371,43 @@ def discover_live_gem_tenders(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
-    """Pull live public procurement / GeM tender RSS signals and score fit with GeMMonitor."""
+    """Pull public Google News articles about tenders (not direct GeM bid filings)."""
     q = quote_plus(f'"{payload.query}" GeM tender OR govt RFP India')
     rss_url = f"https://news.google.com/rss/search?q={q}&hl=en-IN&gl=IN&ceid=IN:en"
     tenders: list[dict[str, str]] = []
     try:
-        resp = httpx.get(rss_url, timeout=10.0, headers={"User-Agent": "GTMSuiteGeM/0.1"})
+        resp = httpx.get(rss_url, timeout=10.0, headers={"User-Agent": "GTMSuiteNews/0.1"})
         resp.raise_for_status()
         root = ET.fromstring(resp.text)
-        for idx, item in enumerate(root.findall(".//item")[: payload.limit], start=1):
+        for item in root.findall(".//item")[: payload.limit]:
             title = (item.findtext("title") or "").strip()
             link = (item.findtext("link") or "").strip()
-            pub = (item.findtext("pubDate") or "Upcoming").strip()
+            pub = (item.findtext("pubDate") or "Unknown publish date").strip()
             if title:
+                uid = hashlib.sha1(f"{link}:{title}".encode("utf-8")).hexdigest()[:8].upper()
                 tenders.append(
                     {
-                        "tender_id": f"GEM-RSS-{idx}",
+                        "tender_id": f"NEWS-{uid}",
                         "title": title[:180],
-                        "department": "Public Procurement Feed",
-                        "deadline": pub[:32],
-                        "scope": f"{title}. Reference: {link}",
+                        "department": "News About Tenders (Not Official GeM)",
+                        "deadline": f"News published: {pub[:22]}",
+                        "scope": f"{title}. Article link (verify official GeM portal separately): {link}",
                         "url": link,
+                        "origin": "live",
                     }
                 )
     except Exception as exc:  # noqa: BLE001
-        return {"pulled": 0, "qualified": 0, "warnings": [f"GeM live feed notice: {str(exc)[:80]}"], "alerts": []}
+        return {
+            "pulled": 0,
+            "qualified": 0,
+            "warnings": [f"Tender news feed unavailable: {str(exc)[:80]}"],
+            "alerts": [],
+        }
 
     alerts = GeMMonitor(db).evaluate_tenders(tenders, entity_id=payload.entity_id)
-    return {"pulled": len(tenders), "qualified": len(alerts), "warnings": [], "alerts": [a.model_dump() for a in alerts]}
+    return {
+        "pulled": len(tenders),
+        "qualified": len(alerts),
+        "warnings": ["News search only: dates are article publish dates, not official GeM bid deadlines."],
+        "alerts": [a.model_dump() for a in alerts],
+    }

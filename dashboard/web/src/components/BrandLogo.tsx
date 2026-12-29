@@ -57,6 +57,10 @@ function normalizeBrand(raw: string): string {
   if (b.includes("cloudflare")) return "cloudflare";
   if (b.includes("n8n")) return "n8n";
   if (b.includes("gem")) return "gem_portal";
+  if (b.includes("hackernews") || b === "hn") return "hackernews";
+  if (b.includes("stackexchange") || b.includes("stackoverflow")) return "stackexchange";
+  if (b.includes("job_board") || b.includes("remotive")) return "job_board";
+  if (b.includes("news")) return "news";
   if (b.includes("email") || b.includes("gmail") || b.includes("cold_email") || b === "assignx") return "email";
   if (b.includes("twenty")) return "twenty";
   if (b.includes("gtm") || b.includes("humble")) return "gtm_suite";

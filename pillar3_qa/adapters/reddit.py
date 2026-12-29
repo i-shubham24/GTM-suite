@@ -20,7 +20,11 @@ class RedditJSONAdapter(BaseQAAdapter):
 
     def fetch(self, source: QASource) -> list[IngestedPost]:
         settings = get_settings()
+        # Reddit shut down RSS feeds (Nov 2026) and rate-limits unauthenticated JSON polling.
+        # Keep adapter disabled unless OAuth credentials are configured or allow_unauthenticated_reddit is passed.
         cfg = source.config_json or {}
+        if not settings.has_reddit_publish_creds and not cfg.get("allow_legacy_json"):
+            return []
         sub = source.source_key.strip().removeprefix("r/").strip("/")
         sort = str(cfg.get("sort", "new"))
         limit = min(int(cfg.get("limit", 15)), 50)

@@ -9,13 +9,15 @@ from pydantic import BaseModel
 
 
 class JobListing(BaseModel):
-    platform: Literal["upwork", "fiverr", "freelancer", "toptal"]
+    platform: Literal["upwork", "fiverr", "freelancer", "toptal", "job_board"]
     external_id: str
     title: str
     description: str
     budget_label: str = ""
     client_region: str = ""
     url: str = ""
+    channel_label: str = ""
+    origin: str = "manual"
 
 
 class ProposalDraft(BaseModel):

@@ -24,9 +24,9 @@ class OutboundSequenceStudio(OutboundWriterInterface):
         self.kb = KnowledgeBase()
         self.router = LLMRouter(db=db, force_mode=force_llm_mode)
 
-    def _generate_pack(self, prospect: ProspectProfile) -> OutboundCopyResult:
+    def _generate_pack(self, prospect: ProspectProfile) -> tuple[OutboundCopyResult, str]:
         entity_ctx = self.kb.build_prompt_context(prospect.entity_id, include_case_studies=True)
-        return self.router.run(
+        exec_res = self.router.run(
             tier="craft_nuance",
             task_name="outbound_email_sequence",
             pillar="pillar4_outbound",
@@ -44,7 +44,9 @@ class OutboundSequenceStudio(OutboundWriterInterface):
                 f"TRIGGERS: {', '.join(prospect.trigger_signals)}"
             ),
             schema=OutboundCopyResult,
-        ).parsed
+        )
+        ai_mode = "practice" if exec_res.meta.provider == "mock" else "real"
+        return exec_res.parsed, ai_mode
 
     def build_sequence_and_brief(
         self,
@@ -52,7 +54,7 @@ class OutboundSequenceStudio(OutboundWriterInterface):
         queue_for_approval: bool = True,
     ) -> tuple[EmailSequence, ColdCallBrief]:
         """Generate email sequence + cold call brief in a single Claude call."""
-        pack = self._generate_pack(prospect)
+        pack, ai_mode = self._generate_pack(prospect)
         subjects = pack.subject_lines or [f"Quick workflow question for {prospect.company_name}"]
         seq = EmailSequence(prospect=prospect, subject_lines=subjects, steps=pack.email_steps)
         if queue_for_approval:
@@ -74,6 +76,9 @@ class OutboundSequenceStudio(OutboundWriterInterface):
                     intent_score=max(1, min(10, prospect.icp_score or 8)),
                     safety_flags_json=["outbound_sequence", prospect.track],
                     status="pending",
+                    origin="live" if prospect.website.startswith("http") else "manual",
+                    ai_mode=ai_mode,
+                    send_mode="not_sent",
                 )
             )
             self.db.commit()
@@ -90,7 +95,7 @@ class OutboundSequenceStudio(OutboundWriterInterface):
         return seq
 
     def build_call_brief(self, prospect: ProspectProfile) -> ColdCallBrief:
-        pack = self._generate_pack(prospect)
+        pack, _ai_mode = self._generate_pack(prospect)
         return ColdCallBrief(
             prospect=prospect,
             opener=pack.call_opener,

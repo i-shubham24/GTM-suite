@@ -90,10 +90,14 @@ def reject_item(
     return item
 
 
-def get_platform_safety_snapshot(db: Session, platform: str) -> dict[str, int]:
-    """Return daily post usage, dynamic safety caps, and remaining cooldown minutes."""
+def get_platform_safety_snapshot(
+    db: Session,
+    platform: str,
+    entity_id: str = "humble_solutions",
+) -> dict[str, int]:
+    """Return daily post usage, dynamic safety caps, and remaining cooldown minutes scoped per client."""
     settings = get_settings()
-    qa_cfg = db.get(QASetting, "humble_solutions")
+    qa_cfg = db.get(QASetting, entity_id)
     daily_limit = qa_cfg.daily_post_cap if qa_cfg is not None else settings.pillar3_daily_auto_post_limit
     cooldown_minutes = qa_cfg.cooldown_minutes if qa_cfg is not None else settings.pillar3_cooldown_minutes
 
@@ -103,6 +107,7 @@ def get_platform_safety_snapshot(db: Session, platform: str) -> dict[str, int]:
     posted_today = (
         db.scalar(
             select(func.count(ApprovalItem.id)).where(
+                ApprovalItem.entity_id == entity_id,
                 ApprovalItem.platform == platform,
                 ApprovalItem.status == "published",
                 ApprovalItem.published_at >= day_start,
@@ -114,6 +119,7 @@ def get_platform_safety_snapshot(db: Session, platform: str) -> dict[str, int]:
     last_published_at = _ensure_utc(
         db.scalar(
             select(func.max(ApprovalItem.published_at)).where(
+                ApprovalItem.entity_id == entity_id,
                 ApprovalItem.platform == platform,
                 ApprovalItem.status == "published",
             )
@@ -134,9 +140,9 @@ def get_platform_safety_snapshot(db: Session, platform: str) -> dict[str, int]:
     }
 
 
-def _check_publish_safety(db: Session, platform: str) -> str | None:
+def _check_publish_safety(db: Session, platform: str, entity_id: str = "humble_solutions") -> str | None:
     """Enforce daily auto-post cap and per-platform cooldown before live API posting."""
-    snap = get_platform_safety_snapshot(db, platform)
+    snap = get_platform_safety_snapshot(db, platform, entity_id=entity_id)
     if snap["posted_today"] >= snap["daily_limit"]:
         return (
             f"Daily auto-post limit reached for {platform} "
@@ -177,25 +183,31 @@ def approve_item(
 
     if mark_posted:
         item.status = "published"
+        item.send_mode = "manual"
         item.published_at = now
-        item.publish_result_json = {"mode": "manual_confirmed", "detail": "Marked as posted by operator."}
+        item.publish_result_json = {"mode": "manual_confirmed", "detail": "Marked as posted manually by operator."}
     elif publish_now and publisher_fn is not None:
-        safety_block = _check_publish_safety(db, item.platform)
+        safety_block = _check_publish_safety(db, item.platform, entity_id=item.entity_id)
         if safety_block:
             item.status = "copy_ready"
+            item.send_mode = "manual"
             item.publish_result_json = {"mode": "safety_downgrade", "detail": safety_block}
         else:
             result = publisher_fn(item, final_text)
             if result.get("published"):
                 item.status = "published"
+                item.send_mode = "api"
                 item.published_at = now
             elif result.get("copy_ready"):
                 item.status = "copy_ready"
+                item.send_mode = "manual"
             else:
                 item.status = "failed"
+                item.send_mode = "not_sent"
             item.publish_result_json = result
     else:
         item.status = "copy_ready"
+        item.send_mode = "manual"
         item.publish_result_json = {
             "mode": "copy_ready",
             "detail": "Approved for 1-click copy and manual posting.",

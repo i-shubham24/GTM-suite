@@ -71,14 +71,14 @@ class InAppLiveFinder:
                 posts.append(
                     IngestedPost(
                         external_id=f"hn_{obj_id}",
-                        platform="quora" if "ask hn" in title.lower() else "linkedin",
+                        platform="hackernews",
                         url=str(hit.get("url") or f"https://news.ycombinator.com/item?id={obj_id}"),
                         author=str(hit.get("author") or "founder"),
                         title=title,
                         body=story_text or title,
-                        channel_label="HN Founders",
+                        channel_label="Hacker News",
                         discovered_at=datetime.now(timezone.utc),
-                        raw_payload={"source": "hn_algolia"},
+                        raw_payload={"source": "hn_algolia", "origin": "live"},
                     )
                 )
         return posts
@@ -109,14 +109,14 @@ class InAppLiveFinder:
                 posts.append(
                     IngestedPost(
                         external_id=f"se_{qid}",
-                        platform="quora",
+                        platform="stackexchange",
                         url=str(item.get("link") or f"https://stackoverflow.com/questions/{qid}"),
                         author=str(owner.get("display_name") or "developer"),
                         title=title,
                         body=f"Tags: {tags}. {title}",
-                        channel_label="StackExchange Q/A",
+                        channel_label="Stack Overflow",
                         discovered_at=datetime.now(timezone.utc),
-                        raw_payload={"source": "stackexchange", "tags": item.get("tags", [])},
+                        raw_payload={"source": "stackexchange", "origin": "live", "tags": item.get("tags", [])},
                     )
                 )
         return posts
@@ -138,14 +138,14 @@ class InAppLiveFinder:
                 posts.append(
                     IngestedPost(
                         external_id=f"gweb_{abs(hash(link or title))}",
-                        platform="substack",
+                        platform="news",
                         url=link,
                         author="web_signal",
                         title=title,
                         body=desc or title,
-                        channel_label="Live Web & Industry",
+                        channel_label="Google News",
                         discovered_at=datetime.now(timezone.utc),
-                        raw_payload={"source": "google_rss"},
+                        raw_payload={"source": "google_rss", "origin": "live"},
                     )
                 )
         return posts
@@ -199,11 +199,7 @@ class InAppLiveFinder:
                 warnings.append(f"Web Signals: {str(exc)[:80]}")
 
         if scope in ("all", "reddit"):
-            rd_posts = self._search_reddit("SaaS", query, limit=limit_per_source)
-            if not rd_posts:
-                warnings.append("Reddit live feed rate-limited; HN, StackExchange, and Web signals pulled instead.")
-            else:
-                raw_posts.extend(rd_posts)
+            warnings.append("Reddit RSS/JSON disabled (Nov 2026 RSS shutdown); replaced in Phase 2 by Web Search API.")
 
         pipeline = Pillar3Pipeline()
         router = LLMRouter(db=db)

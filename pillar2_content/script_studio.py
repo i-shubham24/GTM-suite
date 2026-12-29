@@ -44,7 +44,7 @@ class ScriptStudio(ScriptStudioInterface):
         )
         style_block = "\n".join(f"- [{s.channel}] {s.sample_text[:350]}" for s in samples)
 
-        result = self.router.run(
+        exec_res = self.router.run(
             tier="craft_nuance",
             task_name="content_hook_and_script",
             pillar="pillar2_content",
@@ -60,7 +60,9 @@ class ScriptStudio(ScriptStudioInterface):
                 f"EXTRA_STYLE_NOTES: {style_notes}"
             ),
             schema=ScriptStudioResult,
-        ).parsed
+        )
+        result = exec_res.parsed
+        ai_mode = "practice" if exec_res.meta.provider == "mock" else "real"
 
         spec = ContentDraftSpec(
             entity_id=entity_id,
@@ -87,6 +89,9 @@ class ScriptStudio(ScriptStudioInterface):
                     intent_score=result.best_hook_score,
                     safety_flags_json=["fact_checked", fmt],
                     status="pending",
+                    origin="live",
+                    ai_mode=ai_mode,
+                    send_mode="not_sent",
                 )
             )
             self.db.commit()

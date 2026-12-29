@@ -6,7 +6,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event, select
+from sqlalchemy import Engine, create_engine, event, inspect, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import get_settings, load_pillar3_config
@@ -73,10 +73,30 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _ensure_truth_columns(eng: Engine) -> None:
+    """Idempotently add truth-label columns to existing SQLite/Postgres databases."""
+    insp = inspect(eng)
+    migrations = [
+        ("approval_queue", "origin", "VARCHAR(24) DEFAULT 'manual'"),
+        ("approval_queue", "ai_mode", "VARCHAR(24) DEFAULT 'practice'"),
+        ("approval_queue", "send_mode", "VARCHAR(24) DEFAULT 'not_sent'"),
+        ("qa_opportunities", "origin", "VARCHAR(24) DEFAULT 'live'"),
+        ("outbound_leads", "origin", "VARCHAR(24) DEFAULT 'manual'"),
+    ]
+    with eng.begin() as conn:
+        for table, col, ddl in migrations:
+            if not insp.has_table(table):
+                continue
+            existing = {c["name"] for c in insp.get_columns(table)}
+            if col not in existing:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
+
+
 def init_db(target_engine: Engine | None = None, seed_defaults: bool = True) -> None:
     """Create database tables and idempotently sync entity/source config defaults."""
     eng = target_engine or engine
     Base.metadata.create_all(bind=eng)
+    _ensure_truth_columns(eng)
     if not seed_defaults:
         return
 

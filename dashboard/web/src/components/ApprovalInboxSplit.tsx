@@ -216,6 +216,24 @@ export default function ApprovalInboxSplit({
                     </div>
                   </div>
 
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-semibold">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      origin: {item.origin || "manual"}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full ${
+                        item.ai_mode === "real"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                      }`}
+                    >
+                      ai: {item.ai_mode || "practice"}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      send: {item.send_mode || "not_sent"}
+                    </span>
+                  </div>
+
                   <div className="flex items-center justify-between pt-1 text-xs">
                     <div className="flex items-center gap-2 text-slate-500">
                       <span className="font-semibold text-slate-700 dark:text-slate-200">
@@ -351,7 +369,7 @@ export default function ApprovalInboxSplit({
             <div className="space-y-4">
               <div className="rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 p-3.5 text-xs space-y-1">
                 <p className="font-semibold text-slate-700 dark:text-slate-200">
-                  Why Gemini Qualified ({activeItem.intent_score}/10)
+                  Why Qualified ({activeItem.intent_score}/10) · origin: {activeItem.origin || "manual"} · ai: {activeItem.ai_mode || "practice"} · send: {activeItem.send_mode || "not_sent"}
                 </p>
                 <p className="text-slate-500 dark:text-slate-400">
                   Matched channel: {activeItem.channel_label} · Pillar: {activeItem.pillar}
