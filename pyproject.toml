@@ -30,6 +30,22 @@ browser = [
     "playwright>=1.49.0",
 ]
 
+[tool.setuptools]
+py-modules = ["cli"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "core*",
+    "dashboard*",
+    "pillar1_listings*",
+    "pillar2_content*",
+    "pillar3_qa*",
+    "pillar4_outbound*",
+    "workers*",
+]
+exclude = ["dashboard.web*", "tests*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
