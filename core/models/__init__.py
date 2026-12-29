@@ -3,7 +3,9 @@
 from core.db.models import (
     AICallRecord,
     ApprovalItem,
+    AutoApproveRule,
     Base,
+    ClientDocumentVault,
     ClientHandle,
     ConnectionRecord,
     CRMDeal,
@@ -11,6 +13,7 @@ from core.db.models import (
     EntityRecord,
     FindRecord,
     InboxItemRecord,
+    LearningSuggestion,
     LLMRun,
     OpportunityRecord,
     OutcomeRecord,
@@ -19,7 +22,9 @@ from core.db.models import (
     PipelineRun,
     RunRecord,
     SendRecord,
+    ShopVisitLog,
     SourceRecord,
+    SuppressionEntry,
     UserAccount,
 )
 from core.models.scope import require_client_id, scoped_select, verify_client_record

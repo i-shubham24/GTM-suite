@@ -745,4 +745,34 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   qrImageUrl: (url: string) => `/api/tools/qr?url=${encodeURIComponent(url)}`,
+
+  // Phase 2-4 Governance: Money, Case Studies, Autonomy & Weekly Learning
+  getMoneyOverview: (entityId = "humble_solutions") =>
+    request<import("../components/AutonomyAndMoneySection").MoneyOverviewData>(
+      `/api/money/overview?entity_id=${encodeURIComponent(entityId)}`
+    ),
+  createCaseStudyFromDeal: (dealId: number, entityId = "humble_solutions") =>
+    request<{ approval_id: number; title: string; status: string }>(
+      `/api/case-studies/from-deal/${dealId}?entity_id=${encodeURIComponent(entityId)}`,
+      { method: "POST" }
+    ),
+  getAutonomyRules: (entityId = "humble_solutions") =>
+    request<{
+      rules: import("../components/AutonomyAndMoneySection").AutoApproveRuleItem[];
+      learning_suggestions: import("../components/AutonomyAndMoneySection").LearningSuggestionItem[];
+    }>(`/api/autonomy/rules?entity_id=${encodeURIComponent(entityId)}`),
+  toggleAutonomyRule: (entityId: string, workflow: string, enabled: boolean) =>
+    request<Record<string, unknown>>("/api/autonomy/toggle", {
+      method: "POST",
+      body: JSON.stringify({ entity_id: entityId, workflow, enabled }),
+    }),
+  runWeeklyLearning: (entityId: string) =>
+    request<{ created_count: number }>(`/api/learning/run?entity_id=${encodeURIComponent(entityId)}`, {
+      method: "POST",
+    }),
+  decideLearningSuggestion: (entityId: string, suggestionId: number, approve: boolean) =>
+    request<Record<string, unknown>>(
+      `/api/learning/${suggestionId}/decision?entity_id=${encodeURIComponent(entityId)}&approve=${approve}`,
+      { method: "POST" }
+    ),
 };

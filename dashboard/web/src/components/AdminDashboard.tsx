@@ -47,8 +47,16 @@ import type {
 } from "@/lib/types";
 import AnalyticsDesk from "./AnalyticsDesk";
 import ApprovalInboxSplit from "./ApprovalInboxSplit";
+import {
+  AutonomyLearningPanel,
+  MoneyCashflowPanel,
+  type AutoApproveRuleItem,
+  type LearningSuggestionItem,
+  type MoneyOverviewData,
+} from "./AutonomyAndMoneySection";
 import BrandLogo from "./BrandLogo";
 import ClaudeSiriCopilot from "./ClaudeSiriCopilot";
+import ClientSetupWizardModal from "./ClientSetupWizardModal";
 import ClientsAndHandlesWorkbench from "./ClientsAndHandlesWorkbench";
 import ConnectionsWorkbench from "./ConnectionsWorkbench";
 import CrmDesk from "./CrmDesk";
@@ -90,6 +98,7 @@ export default function AdminDashboard() {
   const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showStudioModal, setShowStudioModal] = useState(false);
+  const [showSetupWizard, setShowSetupWizard] = useState(false);
 
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
   const [allApprovals, setAllApprovals] = useState<ApprovalItem[]>([]);
@@ -132,6 +141,9 @@ export default function AdminDashboard() {
   const [todayTasks, setTodayTasks] = useState<TodayTaskItem[]>([]);
   const [activityRuns, setActivityRuns] = useState<ActivityRunItem[]>([]);
   const [workflowSchedule, setWorkflowSchedule] = useState<WorkflowScheduleItem[]>([]);
+  const [moneyOverview, setMoneyOverview] = useState<MoneyOverviewData | null>(null);
+  const [autonomyRules, setAutonomyRules] = useState<AutoApproveRuleItem[]>([]);
+  const [learningSuggestions, setLearningSuggestions] = useState<LearningSuggestionItem[]>([]);
 
   useEffect(() => {
     try {
@@ -225,6 +237,8 @@ export default function AdminDashboard() {
         connRes,
         todayRes,
         actRes,
+        moneyRes,
+        autRes,
       ] = await Promise.all([
         api.listApprovals({ status: statusFilter, platform: platformFilter, entity_id: activeClient }),
         api.listApprovals({ status: "all", entity_id: activeClient }),
@@ -254,6 +268,8 @@ export default function AdminDashboard() {
         api.listConnections(activeClient),
         api.getToday(activeClient),
         api.getActivity(activeClient),
+        api.getMoneyOverview(activeClient),
+        api.getAutonomyRules(activeClient),
       ]);
       setApprovals(appRes.items);
       setAllApprovals(allAppRes.items);
@@ -289,6 +305,9 @@ export default function AdminDashboard() {
       setTodayTasks(todayRes.tasks);
       setActivityRuns(actRes.runs);
       setWorkflowSchedule(actRes.schedule);
+      setMoneyOverview(moneyRes);
+      setAutonomyRules(autRes.rules);
+      setLearningSuggestions(autRes.learning_suggestions);
     } catch (err) {
       notify("err", err instanceof Error ? err.message : "Failed to load dashboard data");
     }
@@ -471,12 +490,12 @@ export default function AdminDashboard() {
                 />
                 <button
                   type="button"
-                  onClick={() => selectDomain("clients", "projects")}
-                  title="Manage Clients, Accounts & Connections"
+                  onClick={() => setShowSetupWizard(true)}
+                  title="Launch Guided 5-Step Client Setup Wizard"
                   className="h-9 px-3 rounded-full icon-orb text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap inline-flex items-center gap-1"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Clients</span>
+                  <span className="hidden md:inline">New Client</span>
                 </button>
               </div>
               {domain === "command" && (
@@ -772,6 +791,35 @@ export default function AdminDashboard() {
                   setSelectedEntity(entityId);
                   selectDomain("foundation", "knowledge");
                 }}
+              />
+            )}
+
+            {domain === "clients" && subOption === "settings" && (
+              <AutonomyLearningPanel
+                rules={autonomyRules}
+                suggestions={learningSuggestions}
+                busy={busy}
+                onToggleRule={(wf, en) =>
+                  runAction(async () => {
+                    await api.toggleAutonomyRule(activeClient, wf, en);
+                    notify("ok", `${wf}: Auto-approve ${en ? "enabled" : "paused"}.`);
+                    await loadAll();
+                  })
+                }
+                onRunLearning={() =>
+                  runAction(async () => {
+                    const res = await api.runWeeklyLearning(activeClient);
+                    notify("ok", `Compiled ${res.created_count} learning update(s) for review.`);
+                    await loadAll();
+                  })
+                }
+                onDecideSuggestion={(id, approve) =>
+                  runAction(async () => {
+                    await api.decideLearningSuggestion(activeClient, id, approve);
+                    notify("ok", approve ? "Added example to golden set." : "Dismissed suggestion.");
+                    await loadAll();
+                  })
+                }
               />
             )}
 
@@ -1231,6 +1279,13 @@ export default function AdminDashboard() {
                     await loadAll();
                   })
                 }
+                onDraftCaseStudy={(dealId) =>
+                  runAction(async () => {
+                    const res = await api.createCaseStudyFromDeal(dealId, activeClient);
+                    notify("ok", `Case Study draft queued in Inbox: ${res.title}`);
+                    await loadAll();
+                  })
+                }
               />
             )}
 
@@ -1267,18 +1322,28 @@ export default function AdminDashboard() {
                     await loadAll();
                   })
                 }
+                onDraftCaseStudy={(dealId) =>
+                  runAction(async () => {
+                    const res = await api.createCaseStudyFromDeal(dealId, activeClient);
+                    notify("ok", `Case Study draft queued in Inbox: ${res.title}`);
+                    await loadAll();
+                  })
+                }
               />
             )}
 
             {domain === "foundation" && subOption === "analytics" && analytics && <AnalyticsDesk analytics={analytics} />}
 
             {domain === "foundation" && subOption === "services" && (
-              <OfflineAndPortfolioWorkbench
-                mode="services"
-                partners={partners}
-                entities={entities}
-                onNotify={notify}
-              />
+              <>
+                {moneyOverview && <MoneyCashflowPanel data={moneyOverview} />}
+                <OfflineAndPortfolioWorkbench
+                  mode="services"
+                  partners={partners}
+                  entities={entities}
+                  onNotify={notify}
+                />
+              </>
             )}
 
             {domain === "foundation" && subOption === "knowledge" && (
@@ -1348,6 +1413,22 @@ export default function AdminDashboard() {
               await loadAll();
             })
           }
+        />
+      )}
+
+      {showSetupWizard && (
+        <ClientSetupWizardModal
+          busy={busy}
+          onClose={() => setShowSetupWizard(false)}
+          onFinish={(payload) =>
+            runAction(async () => {
+              const res = await api.createClientEntity(payload);
+              switchActiveClient(res.profile.id);
+              notify("ok", `Created & switched to ${res.profile.name}!`);
+              await loadAll();
+            })
+          }
+          onOpenConnections={() => selectDomain("clients", "connections")}
         />
       )}
 

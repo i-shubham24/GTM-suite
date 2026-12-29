@@ -19,6 +19,7 @@ from dashboard.api.routes.approvals import router as approvals_router
 from dashboard.api.routes.core_v1 import router as core_v1_router
 from dashboard.api.routes.crm import router as crm_router
 from dashboard.api.routes.entities import router as entities_router
+from dashboard.api.routes.governance import router as governance_router
 from dashboard.api.routes.partners import admin_partners_router, portal_router
 from dashboard.api.routes.pillar1 import router as pillar1_router
 from dashboard.api.routes.pillar2 import router as pillar2_router
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(portal_router)
     app.include_router(webhooks_router)
     app.include_router(entities_router)
+    app.include_router(governance_router)
     app.include_router(analytics_router)
 
     dist_dir = settings.dashboard_dist_dir

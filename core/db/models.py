@@ -665,3 +665,89 @@ class AICallRecord(Base):
     error: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+# --- Phase 2-4 Governance: Suppression, GeM Document Vault, Shop Visits, Autonomy & Learning ---
+
+
+class SuppressionEntry(Base):
+    """Global per-client opt-out / bounce suppression list preventing re-contact."""
+
+    __tablename__ = "suppression_list"
+    __table_args__ = (UniqueConstraint("client_id", "email", name="uq_suppression_client_email"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="assignxperts", index=True)
+    email: Mapped[str] = mapped_column(String(256), index=True)
+    reason: Mapped[str] = mapped_column(String(64), default="unsubscribe")  # unsubscribe | bounced | manual
+    source_detail: Mapped[str] = mapped_column(String(256), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClientDocumentVault(Base):
+    """Client certificates & eligibility profile (GeM, MSME, GST, PAN, Turnover, Case Studies)."""
+
+    __tablename__ = "client_documents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    doc_type: Mapped[str] = mapped_column(String(48), default="msme")  # pan | gst | msme | startup_india | turnover | experience
+    label: Mapped[str] = mapped_column(String(160), nullable=False)
+    value_or_url: Mapped[str] = mapped_column(String(512), default="")
+    turnover_inr: Mapped[float] = mapped_column(Float, default=0.0)
+    years_experience: Mapped[int] = mapped_column(Integer, default=3)
+    verified: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ShopVisitLog(Base):
+    """Offline pillar shop-visit route tracker feeding local conversion & Deals."""
+
+    __tablename__ = "shop_visits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    shop_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), default="Retail Store")
+    area: Mapped[str] = mapped_column(String(160), default="")
+    phone_or_whatsapp: Mapped[str] = mapped_column(String(64), default="")
+    has_website: Mapped[bool] = mapped_column(Boolean, default=False)
+    visit_status: Mapped[str] = mapped_column(String(32), default="planned", index=True)  # planned | visited | interested | follow_up | won
+    follow_up_date: Mapped[str] = mapped_column(String(32), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    deal_id: Mapped[int | None] = mapped_column(ForeignKey("crm_deals.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AutoApproveRule(Base):
+    """Phase 4 per-workflow autonomy rules gated by measured first-try approval rate (>= 90%)."""
+
+    __tablename__ = "auto_approve_rules"
+    __table_args__ = (UniqueConstraint("client_id", "workflow", name="uq_auto_approve_client_wf"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    workflow: Mapped[str] = mapped_column(String(64), index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    min_approval_rate: Mapped[float] = mapped_column(Float, default=0.90)
+    min_sample_size: Mapped[int] = mapped_column(Integer, default=20)
+    measured_approval_rate: Mapped[float] = mapped_column(Float, default=0.0)
+    sample_size: Mapped[int] = mapped_column(Integer, default=0)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class LearningSuggestion(Base):
+    """Phase 4 human-reviewed golden-set improvements captured from rejections & won deals."""
+
+    __tablename__ = "learning_suggestions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    helper_name: Mapped[str] = mapped_column(String(64), index=True)
+    source_kind: Mapped[str] = mapped_column(String(32), default="rejection")  # rejection | won_deal
+    input_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    suggested_output_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | approved | dismissed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+

@@ -44,6 +44,7 @@ interface CrmDeskProps {
     partnerId: number,
     payload: { invoice_type: string; invoice_amount: number; status: string; notes: string }
   ) => Promise<void>;
+  onDraftCaseStudy?: (dealId: number) => Promise<void>;
 }
 
 const STAGES = ["Lead", "Replied", "Call Booked", "Proposal", "Won", "Lost"];
@@ -65,6 +66,7 @@ export default function CrmDesk({
   onUpdateDeal,
   onCreatePartner,
   onCreateCommission,
+  onDraftCaseStudy,
 }: CrmDeskProps) {
   const [entityFilter, setEntityFilter] = useState<string>("all");
   const [pillarFilter, setPillarFilter] = useState<string>("all");
@@ -589,6 +591,15 @@ export default function CrmDesk({
                 >
                   <Save className="h-3.5 w-3.5" /> Save Deal
                 </button>
+                {onDraftCaseStudy && (
+                  <button
+                    disabled={busy}
+                    onClick={() => void onDraftCaseStudy(activeDeal.id)}
+                    className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full glass-card px-4 text-xs font-semibold whitespace-nowrap"
+                  >
+                    Draft Case Study
+                  </button>
+                )}
                 {activeDeal.partner_id && (
                   <button
                     disabled={busy}

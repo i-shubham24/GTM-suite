@@ -11,9 +11,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from core.ai.runner import HelperRunner
-from core.connectors.practice.client import PracticeConnector
-from core.connectors.registry import check_connection_health, sync_client_connections
-from core.db.models import AICallRecord, EntityRecord, InboxItemRecord, OpportunityRecord, RunRecord
+from core.connectors.factory import resolve_connector
+from core.connectors.registry import sync_client_connections
+from core.db.models import (
+    AICallRecord,
+    ClientDocumentVault,
+    EntityRecord,
+    InboxItemRecord,
+    OpportunityRecord,
+    RunRecord,
+    SuppressionEntry,
+)
 from core.models.scope import require_client_id, scoped_select
 from core.workflow.engine import WorkflowEngine
 
@@ -208,12 +216,21 @@ class UnifiedJobRunner:
         prefer_real: bool,
         text_key: str,
     ) -> tuple[dict[str, int], list[str]]:
-        conn_health = check_connection_health(self.db, client_id=self.client_id, service=service)
-        connector = PracticeConnector(service, display_name=conn_health.display_name, category=conn_health.category)
+        connector = resolve_connector(self.db, self.client_id, service)
         fetched = connector.fetch(client_id=self.client_id, params={"query": query, "limit": limit})
+
+        suppressed_emails: set[str] = set()
+        if pillar == "outbound":
+            suppressed_emails = {
+                s.email.lower()
+                for s in self.db.scalars(scoped_select(SuppressionEntry, self.client_id)).all()
+            }
 
         counts = {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}
         for row in fetched.items:
+            email_val = str(row.get("contact_email") or "").strip().lower()
+            if pillar == "outbound" and email_val and email_val in suppressed_emails:
+                continue
             counts["found"] += 1
             title = str(row.get("title") or row.get("company_name") or "")
             body = str(row.get("body") or row.get("notes") or "")
@@ -253,11 +270,25 @@ class UnifiedJobRunner:
         return counts, fetched.warnings
 
     def _run_tenders(self, *, run_id: int, limit: int, query: str, prefer_real: bool) -> tuple[dict[str, int], list[str]]:
-        fetched = PracticeConnector("gem_apify", "GeM & CPPP Tenders Scraper").fetch(
+        fetched = resolve_connector(self.db, self.client_id, "gem_apify").fetch(
             client_id=self.client_id, params={"query": query, "limit": limit}
         )
+        vault_docs = self.db.scalars(scoped_select(ClientDocumentVault, self.client_id)).all()
+        max_turnover = max([float(d.turnover_inr or 0.0) for d in vault_docs], default=2_500_000.0)
+        has_msme = any(d.doc_type in ("msme", "startup_india") and d.verified for d in vault_docs)
         counts = {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}
         for row in fetched.items:
+            req_turnover = float(row.get("turnover_required_inr") or 0.0)
+            msme_ok = bool(row.get("msme_exemption", False)) and has_msme
+            if req_turnover > 0 and max_turnover < req_turnover and not msme_ok:
+                # Document Vault marks eligibility pass/fail deterministically
+                enriched_checks = list(row.get("eligibility_checks") or [])
+                enriched_checks.append({
+                    "rule": f"Vault Turnover Check (need INR {req_turnover:,.0f}, vault INR {max_turnover:,.0f})",
+                    "passed": False,
+                    "source_page": 1,
+                })
+                row = {**row, "eligibility_checks": enriched_checks}
             counts["found"] += 1
             find, _ = self.engine.ingest_find(
                 pillar="tenders",
@@ -297,7 +328,9 @@ class UnifiedJobRunner:
         return counts, fetched.warnings
 
     def _run_content_competitors(self, *, run_id: int, prefer_real: bool) -> tuple[dict[str, int], list[str]]:
-        fetched = PracticeConnector("youtube", "YouTube Data API v3").fetch(client_id=self.client_id, params={"limit": 5})
+        fetched = resolve_connector(self.db, self.client_id, "youtube").fetch(
+            client_id=self.client_id, params={"limit": 5}
+        )
         counts = {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}
         for ch in fetched.items:
             videos = ch.get("videos", [])
@@ -346,7 +379,7 @@ class UnifiedJobRunner:
         return counts, fetched.warnings
 
     def _run_offline_shops(self, *, run_id: int, limit: int, query: str) -> tuple[dict[str, int], list[str]]:
-        fetched = PracticeConnector("places", "Google Places API").fetch(
+        fetched = resolve_connector(self.db, self.client_id, "places").fetch(
             client_id=self.client_id, params={"query": query, "limit": limit}
         )
         counts = {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}

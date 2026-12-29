@@ -208,6 +208,40 @@ def _examples_for_helper(name: str) -> list[dict]:
                 },
             }
         ]
+    if name == "bid_writer":
+        return [
+            {
+                "input": {"title": "Shopify checkout LCP optimization + monthly AMC", "body": "Need LCP under 2s and monthly monitoring"},
+                "expected_output": {
+                    "proposal_text": "Hi, reviewed your Shopify checkout brief. Plan: 1) Audit blocking app scripts in 48h, 2) Move fixes to staging, 3) Optional monthly Tech AMC. Case study: cut LCP from 4.6s to 1.8s. Ready for staging access?",
+                    "word_count": 37,
+                    "includes_amc_upsell": True,
+                },
+            }
+        ]
+    if name == "email_writer":
+        return [
+            {
+                "input": {"company_name": "Meridian Clinics", "notes": "Hiring 3 branch coordinators; reporting stuck in spreadsheets"},
+                "expected_output": {
+                    "subject": "Quick question on ops handoffs at Meridian Clinics",
+                    "body_text": "Hi team at Meridian Clinics, noticed you are hiring 3 branch coordinators. AssignX replaces spreadsheet chasing with automated branch SLA alerts. Open to a 12-min demo? Reply STOP to opt out.",
+                    "word_count": 31,
+                    "has_opt_out": True,
+                },
+            }
+        ]
+    if name == "fact_checker":
+        return [
+            {
+                "input": {"script_text": "We helped cut checkout LCP from 4.6s to 1.8s via staged releases."},
+                "expected_output": {"passed": True, "unverified_claims": []},
+            },
+            {
+                "input": {"script_text": "We offer a 100% guarantee of $10M revenue next week."},
+                "expected_output": {"passed": False, "unverified_claims": ["Unverified guarantee/revenue claim not present in Business Profile."]},
+            },
+        ]
     if name == "reply_sorter":
         return [
             {"input": {"reply_text": "Please unsubscribe me from this list"}, "expected_output": {"category": "unsubscribe", "suppress_immediately": True, "confidence": 0.99}},

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Briefcase,
@@ -64,6 +64,7 @@ export default function ApprovalInboxSplit({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailTab, setDetailTab] = useState<"draft" | "evidence" | "history">("draft");
   const [sortBy, setSortBy] = useState<"intent" | "recent">("intent");
+  const draftTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const sortedItems = [...items].sort((a, b) => {
     if (sortBy === "intent") return b.intent_score - a.intent_score || b.id - a.id;
@@ -71,6 +72,37 @@ export default function ApprovalInboxSplit({
   });
 
   const activeItem = sortedItems.find((i) => i.id === selectedId) ?? sortedItems[0] ?? null;
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || target?.isContentEditable || !activeItem || busy) {
+        return;
+      }
+      const key = ev.key.toLowerCase();
+      if (key === "a") {
+        ev.preventDefault();
+        onApprove(activeItem, { publishNow: false });
+      } else if (key === "r") {
+        ev.preventDefault();
+        onReject(activeItem.id);
+      } else if (key === "e") {
+        ev.preventDefault();
+        setDetailTab("draft");
+        setTimeout(() => draftTextareaRef.current?.focus(), 30);
+      } else if (key === "j" || key === "k") {
+        ev.preventDefault();
+        const idx = sortedItems.findIndex((x) => x.id === activeItem.id);
+        if (idx >= 0) {
+          const nextIdx = key === "j" ? Math.min(sortedItems.length - 1, idx + 1) : Math.max(0, idx - 1);
+          setSelectedId(sortedItems[nextIdx].id);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeItem, busy, onApprove, onReject, sortedItems]);
   const historyRows = allItemsForHistory.filter((i) => i.status !== "pending").slice(0, 12);
 
   const confidencePct = activeItem ? Math.min(99, activeItem.intent_score * 10) : 0;
@@ -163,14 +195,14 @@ export default function ApprovalInboxSplit({
         <div className="lg:col-span-5 space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
           <div className="flex items-center justify-between px-1 text-xs text-slate-500">
             <span>Total {sortedItems.length} in view</span>
-            <span>Click a card to inspect</span>
+            <span className="hidden sm:inline text-[11px] text-slate-400">Hotkeys: A Approve · E Edit · R Reject · J/K Next/Prev</span>
           </div>
 
           {sortedItems.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center space-y-2">
-              <p className="text-sm font-semibold">Queue is clear</p>
+              <p className="text-sm font-semibold">Inbox is clear</p>
               <p className="text-xs text-slate-500">
-                Run <strong>Demo Scan</strong>, capture a thread, or generate Pillar 2/4 drafts to review here.
+                Open <strong>Today</strong> and click Find Jobs, Find Community Buyers, or Find Leads to fill the queue.
               </p>
             </div>
           ) : (
@@ -494,6 +526,7 @@ export default function ApprovalInboxSplit({
                   </span>
                 </div>
                 <textarea
+                  ref={draftTextareaRef}
                   rows={7}
                   value={draftEdits[activeItem.id] ?? (activeItem.edited_text || activeItem.draft_text)}
                   onChange={(e) => onDraftChange(activeItem.id, e.target.value)}

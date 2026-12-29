@@ -35,6 +35,12 @@ class ClaudeClient:
         tool_name = f"emit_{schema.__name__.lower()}"
         tool_schema = schema.model_json_schema()
 
+        system_payload: str | list[dict] = (
+            [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
+            if len(system_prompt) >= 512
+            else system_prompt
+        )
+
         last_exc: Exception | None = None
         for attempt in range(2):
             started = time.perf_counter()
@@ -43,7 +49,7 @@ class ClaudeClient:
                     model=model,
                     max_tokens=max_output_tokens,
                     temperature=temperature,
-                    system=system_prompt,
+                    system=system_payload,
                     messages=[{"role": "user", "content": user_prompt}],
                     tools=[
                         {
