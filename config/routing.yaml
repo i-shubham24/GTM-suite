@@ -1,0 +1,52 @@
+# Collaborative LLM Router Configuration (Gemini + Claude)
+# Environment variables (LLM_MODE, GEMINI_TRIAGE_MODEL, CLAUDE_CRAFT_MODEL) override these defaults.
+
+tiers:
+  triage_fast:
+    provider: gemini
+    model: gemini-2.5-flash
+    fallback_model: gemini-2.5-flash-lite
+    fallback_models:
+      - gemini-3.1-flash-lite
+    temperature: 0.1
+    max_output_tokens: 1024
+    # Approximate pricing in USD per 1M tokens for dashboard cost estimation
+    input_cost_per_1m_usd: 0.15
+    output_cost_per_1m_usd: 0.60
+    use_cases:
+      - qa_noise_filter
+      - qa_intent_scoring
+      - keyword_extraction
+      - trend_clustering
+      - lead_enrichment
+
+  craft_nuance:
+    provider: claude
+    model: claude-sonnet-4-6
+    fallback_model: gemini-2.5-flash
+    temperature: 0.5
+    max_output_tokens: 1500
+    input_cost_per_1m_usd: 3.00
+    output_cost_per_1m_usd: 15.00
+    use_cases:
+      - qa_reply_drafting
+      - qa_safety_polish
+      - substack_digest_synthesis
+      - content_hook_and_script
+      - outbound_email_sequence
+      - cold_call_brief
+
+  mock:
+    provider: mock
+    model: deterministic-gtm-mock-v1
+    temperature: 0.0
+    max_output_tokens: 1500
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+
+routing_policies:
+  pillar3_qa:
+    min_intent_score_for_claude: 7   # 1-10 scale; only items >= 7 escalate to Claude
+    max_drafts_per_run: 15
+    claude_monthly_budget_usd: 50.0
+    gemini_monthly_budget_usd: 15.0

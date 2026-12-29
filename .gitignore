@@ -1,0 +1,29 @@
+# Environments & secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Data & runtime logs
+data/
+*.db
+*.db-shm
+*.db-wal
+logs/
+
+# Frontend
+dashboard/web/node_modules/
+dashboard/web/dist/
+dashboard/web/.next/
+dashboard/web/out/
+*.tsbuildinfo
+
+# OS / IDE
+.DS_Store
+Thumbs.db

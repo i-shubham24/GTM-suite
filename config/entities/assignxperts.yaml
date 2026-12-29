@@ -1,0 +1,84 @@
+id: assignxperts
+name: AssignXperts (AssignX)
+parent_entity: AssignXperts
+product_name: AssignX
+tagline: Automated B2B outbound & operational execution platform by AssignXperts.  # [CUSTOMIZE POSITIONING]
+website_url: https://assignxperts.example.com  # [REPLACE WITH REAL URL]
+portfolio_url: https://assignxperts.example.com/assignx  # [REPLACE WITH REAL PRODUCT URL]
+target_regions:
+  - America
+  - Canada
+  - Europe
+  - Australia
+  - UK
+  - India (GeM Portal / Govt. Contracts)
+revenue_model:
+  - AssignX B2B SaaS / Enterprise Licensing (via AssignXperts)
+  - Custom deployment / annual contracts (including GeM Portal & Govt. Tenders)
+active_pillars:
+  - pillar4_outbound
+
+service_lines:
+  - id: assignx_core
+    name: AssignX Platform (AssignXperts)
+    billing_model: SaaS / Enterprise Subscription
+    description: Flagship AssignX product built by AssignXperts for Pillar 4 multi-segment outbound, workflow assignment, and operational efficiency. [CUSTOMIZE EXACT FEATURES]
+    keywords:
+      - assignx
+      - workflow automation
+      - task assignment
+      - b2b operations
+      - team delegation
+  - id: gem_contracts
+    name: GeM Portal & Government Procurement
+    billing_model: Tender / Annual Contract
+    description: Targeted bidding and fulfillment for IT, software, and managed services tenders on the GeM Portal and public sector procurement channels.
+    keywords:
+      - gem portal
+      - government tender
+      - public sector contract
+      - annual maintenance bid
+
+icps:
+  - id: ax_icp_b2b_ops
+    name: Mid-Market Operations & Team Leaders [CUSTOMIZE]
+    regions: [America, Canada, Europe, Australia, UK]
+    pain_points:
+      - Manual assignment bottlenecks across distributed teams
+      - Fragmented tracking and SLA slippage
+    offer: AssignX streamlined assignment & execution intelligence
+    buying_signals:
+      - Rapid headcount growth or multi-team operations hiring
+      - Searching for assignment, SLA tracking, or delegation tooling
+  - id: ax_icp_govt
+    name: GeM Portal & Public Sector Procurement Teams
+    regions: [India]
+    pain_points:
+      - Strict compliance, SLA documentation, and turnkey delivery needs
+    offer: Compliant software/AMC bid packages backed by AssignXperts
+    buying_signals:
+      - Published GeM tenders matching software/platform/AMC codes
+
+case_studies:
+  - id: ax_cs_outbound_template
+    title: Multi-Team Workflow Acceleration [CUSTOMIZE WITH REAL ASSIGNX METRIC]
+    service_line: assignx_core
+    client_archetype: Distributed operations team
+    problem: High coordination overhead and missed SLAs across recurring client deliverables.
+    solution: Deployed AssignX structured assignment rules and automated escalation triggers.
+    outcome_metric: Reduced manual coordination time and improved on-time SLA completion.
+    tags: [assignx, operations, automation, workflow, sla]
+    approved_for_public: false
+
+brand_voice:
+  persona: Consultative B2B product specialist at AssignXperts
+  tone_rules:
+    - Reference a concrete prospect observation or trigger event in the opening line
+    - Keep cold emails under 110 words and cold call briefs scannable in 15 seconds
+    - Never fake familiarity or invent metrics
+  banned_phrases:
+    - "Hope this email finds you well"
+    - "Just circling back"
+    - "Revolutionary AI disruptor"
+  link_policy: opt_in_only
+  cta_style: Low-friction interest check (e.g. "Open to a 90-second walkthrough video?")

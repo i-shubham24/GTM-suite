@@ -1,0 +1,125 @@
+# Default Pillar 3 (Q/A & Community Agent) sources & safety configuration
+# Synced into the `qa_sources` table on startup if empty; editable from Dashboard.
+
+safety:
+  daily_auto_post_limit: 5
+  cooldown_minutes: 30
+  min_intent_score: 7
+  require_human_approval: true
+  auto_publish_platforms:
+    - reddit     # Only executes if REDDIT_CLIENT_ID + auth credentials are set; otherwise copy_ready
+    - discord    # Only executes if DISCORD_BOT_TOKEN is set; otherwise copy_ready
+  copy_only_platforms:
+    - quora
+    - linkedin
+    - facebook
+    - substack
+
+default_sources:
+  - entity_id: humble_solutions
+    platform: reddit
+    source_key: r/SaaS
+    display_name: Reddit r/SaaS
+    ingestion_mode: reddit_json
+    publish_mode: api_or_copy
+    enabled: true
+    config:
+      limit: 15
+      sort: new
+      keywords: [developer, agency, website, maintenance, amc, seo, landing page, mvp, slow]
+
+  - entity_id: humble_solutions
+    platform: reddit
+    source_key: r/smallbusiness
+    display_name: Reddit r/smallbusiness
+    ingestion_mode: reddit_json
+    publish_mode: api_or_copy
+    enabled: true
+    config:
+      limit: 15
+      sort: new
+      keywords: [website, seo, marketing, developer, ads, roas, redesign, wordpress, shopify]
+
+  - entity_id: humble_solutions
+    platform: reddit
+    source_key: r/agency
+    display_name: Reddit r/agency
+    ingestion_mode: reddit_json
+    publish_mode: api_or_copy
+    enabled: true
+    config:
+      limit: 15
+      sort: new
+      keywords: [white label, dev partner, outsource, overflow, tech partner, web developer]
+
+  - entity_id: humble_solutions
+    platform: reddit
+    source_key: r/SEO
+    display_name: Reddit r/SEO
+    ingestion_mode: reddit_json
+    publish_mode: api_or_copy
+    enabled: true
+    config:
+      limit: 10
+      sort: new
+      keywords: [technical seo, core web vitals, traffic dropped, audit, agency]
+
+  - entity_id: humble_solutions
+    platform: substack
+    source_key: https://news.ycombinator.com/rss  # Replace with target Substack feed URLs e.g. https://<pub>.substack.com/feed
+    display_name: Industry Substack / RSS Feed
+    ingestion_mode: rss
+    publish_mode: copy_only
+    enabled: false
+    config:
+      limit: 10
+
+  - entity_id: humble_solutions
+    platform: discord
+    source_key: "000000000000000000"  # Replace with opted-in Discord Channel ID
+    display_name: Discord Community Help Channel
+    ingestion_mode: discord_api
+    publish_mode: api_or_copy
+    enabled: false
+    config:
+      limit: 15
+
+  - entity_id: humble_solutions
+    platform: quora
+    source_key: quora-capture-inbox
+    display_name: Quora Alerts & Manual Capture
+    ingestion_mode: web_capture
+    publish_mode: copy_only
+    enabled: true
+    config:
+      notes: Submit Quora thread URLs or text via Dashboard Capture or /api/pillar3/capture webhook.
+
+  - entity_id: humble_solutions
+    platform: linkedin
+    source_key: linkedin-capture-inbox
+    display_name: LinkedIn Groups & Posts Capture
+    ingestion_mode: web_capture
+    publish_mode: copy_only
+    enabled: true
+    config:
+      notes: Safe manual/webhook capture for LinkedIn posts & groups without risking profile bans.
+
+  - entity_id: humble_solutions
+    platform: facebook
+    source_key: fb-groups-capture-inbox
+    display_name: Facebook Groups Capture
+    ingestion_mode: web_capture
+    publish_mode: copy_only
+    enabled: true
+    config:
+      notes: Safe manual/webhook capture for founder/SMB Facebook Groups.
+
+  - entity_id: humble_solutions
+    platform: reddit
+    source_key: fixture-demo-feed
+    display_name: Demo Multi-Channel Seed Feed (Offline Safe)
+    ingestion_mode: fixture
+    publish_mode: copy_only
+    enabled: true
+    config:
+      notes: Provides realistic Reddit, Quora, Discord, LinkedIn, and Facebook threads for offline testing.

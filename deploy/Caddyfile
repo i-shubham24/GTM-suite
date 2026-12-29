@@ -1,0 +1,23 @@
+# Internal & Subdomain Router:
+# - /api/*, /docs, /openapi.json -> FastAPI (gtm-api:8000)
+# - Everything else (/, /partner) -> Next.js (gtm-web:3000)
+# When running behind Cloudflare Tunnel, use `:80` (TLS terminated at Cloudflare edge).
+
+:80, {$APP_DOMAIN:gtm.yourdomain.com} {
+    encode gzip zstd
+
+    @backend path /api/* /docs* /redoc* /openapi.json
+    handle @backend {
+        reverse_proxy gtm-api:8000
+    }
+
+    handle {
+        reverse_proxy gtm-web:3000
+    }
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}

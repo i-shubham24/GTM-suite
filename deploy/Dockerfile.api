@@ -1,0 +1,27 @@
+# Python FastAPI Backend + 24/7 Workers (multi-arch: linux/amd64 & linux/arm64 for Oracle Ampere A1)
+FROM python:3.13-slim
+
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+COPY pyproject.toml ./
+COPY core/ ./core/
+COPY skills/ ./skills/
+COPY workers/ ./workers/
+COPY assets/ ./assets/
+COPY conversion_hub/ ./conversion_hub/
+COPY pillar3_qa/ ./pillar3_qa/
+COPY pillar2_content/ ./pillar2_content/
+COPY pillar4_outbound/ ./pillar4_outbound/
+COPY pillar1_listings/ ./pillar1_listings/
+COPY dashboard/api/ ./dashboard/api/
+COPY config/ ./config/
+COPY cli.py ./
+
+RUN pip install --no-cache-dir ".[browser]" \
+    && playwright install chromium \
+    && (playwright install-deps chromium || true)
+
+EXPOSE 8000
+CMD ["uvicorn", "dashboard.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]

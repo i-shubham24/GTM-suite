@@ -1,0 +1,150 @@
+id: humble_solutions
+name: Humble Solutions
+parent_entity: Humble Solutions
+product_name: Tech & Growth Agency Services
+tagline: Full-stack development, reliable Tech AMC, white-label agency outsourcing, and ROI-driven SEO/SMM/Performance Marketing.
+website_url: https://humblesolutions.example.com  # [REPLACE WITH REAL URL]
+portfolio_url: https://humblesolutions.example.com/portfolio  # [REPLACE WITH REAL PORTFOLIO URL]
+target_regions:
+  - America
+  - Canada
+  - Europe
+  - Australia
+  - UK
+revenue_model:
+  - One-time custom website, app, and conversion hub builds
+  - Monthly Recurring Revenue (MRR) retainers for SEO, SMM, and Performance Marketing
+  - Annual Maintenance Contracts (AMC) and dedicated tech support retainers
+  - White-label marketing agency tech partnership (20% revenue share model)
+active_pillars:
+  - pillar1_listings
+  - pillar2_content
+  - pillar3_qa
+
+service_lines:
+  - id: tech_amc
+    name: Tech AMC & Maintenance Retainers
+    billing_model: MRR / Annual Maintenance Contract
+    description: Proactive uptime monitoring, security patching, speed/Core Web Vitals optimization, bug fixes, and monthly feature sprints for websites, SaaS apps, and e-commerce stores.
+    keywords:
+      - website maintenance
+      - ongoing dev support
+      - site keeps crashing
+      - wordpress hacked
+      - core web vitals
+      - shopify bug
+      - reliable developer retainer
+      - tech amc
+  - id: tech_outsourcing
+    name: White-Label Tech & Agency Outsourcing Partner
+    billing_model: 20% Revenue Share / Dedicated Tech Pod
+    description: Invisible white-label engineering partner for marketing, SEO, and branding agencies that want to ship client websites, landing pages, and custom integrations without hiring in-house devs.
+    keywords:
+      - white label web development
+      - outsourcing tech partner
+      - overflow dev work
+      - agency dev partner
+      - reliable dev shop for agency
+      - revenue share web partner
+  - id: web_portfolio
+    name: Conversion Website & Portfolio Builds
+    billing_model: One-Time Project + Optional AMC
+    description: Fast, conversion-engineered websites, SaaS marketing sites, and e-commerce storefronts built to convert paid and organic traffic.
+    keywords:
+      - rebuild website
+      - website not converting
+      - need a web developer
+      - landing page redesign
+      - nextjs agency
+      - shopify redesign
+      - portfolio website
+  - id: marketing_retainer
+    name: SEO, SMM & Performance Marketing
+    billing_model: Monthly Recurring Retainer
+    description: Technical & content SEO, social media growth, and paid acquisition (Meta/Google Ads) paired directly with landing page CRO.
+    keywords:
+      - seo agency
+      - organic traffic dropped
+      - meta ads roas
+      - google ads management
+      - performance marketing retainer
+      - social media management agency
+
+icps:
+  - id: hs_icp_founder
+    name: Lean Startup Founders & SMB Owners
+    regions: [America, Canada, Europe, Australia, UK]
+    pain_points:
+      - Burned by unreliable freelancers who vanish after launch
+      - Slow or low-converting website hurting paid ad ROI
+      - High local agency retainers with slow turnaround
+    offer: Conversion-focused build + predictable Tech AMC & Growth retainer
+    buying_signals:
+      - Asking for developer/agency recommendations
+      - Frustrated with site speed, bugs, or broken checkout
+      - Launching MVP or redesigning core conversion website
+  - id: hs_icp_agency
+    name: Marketing, SEO & Creative Agencies
+    regions: [America, Canada, Europe, Australia, UK]
+    pain_points:
+      - Losing deals or delaying campaigns due to dev bottlenecks
+      - Freelancer inconsistency risking client retainers
+    offer: White-label Tech Partner program (20% revenue share or dedicated sprint capacity)
+    buying_signals:
+      - Seeking white-label dev partner or overflow engineering
+      - Asking how agencies handle web/tech delivery without full-time devs
+  - id: hs_icp_growth_smb
+    name: E-Commerce & Service Businesses Scaling Traffic
+    regions: [America, Canada, Europe, Australia, UK]
+    pain_points:
+      - Rising CAC and falling Meta/Google Ads ROAS
+      - Technical SEO debt blocking organic rankings
+    offer: Full-funnel CRO + Technical SEO + Performance Marketing retainer
+    buying_signals:
+      - Asking why ad ROAS dropped after iOS/landing changes
+      - Looking for technical SEO audit or monthly marketing partner
+
+case_studies:
+  - id: cs_amc_stability
+    title: E-Commerce Speed & AMC Rescue [CUSTOMIZE METRICS]
+    service_line: tech_amc
+    client_archetype: Mid-market DTC brand (UK / US)
+    problem: Slow page loads (>4.5s LCP), recurring checkout plugin conflicts, and missed updates after previous contractor disappeared.
+    solution: Migrated asset pipeline, eliminated render-blocking scripts, added automated staging + weekly AMC health checks.
+    outcome_metric: Cut mobile load time under 1.8s and eliminated peak-sale checkout downtime under a monthly AMC retainer.
+    tags: [speed, core web vitals, shopify, wordpress, amc, uptime, maintenance]
+    approved_for_public: true
+  - id: cs_agency_whitelabel
+    title: White-Label Tech Fulfillment for Performance Agency [CUSTOMIZE METRICS]
+    service_line: tech_outsourcing
+    client_archetype: 8-person digital marketing agency (Canada / Australia)
+    problem: Agency kept turning away website & landing-page builds because freelance developers missed campaign deadlines.
+    solution: Onboarded as their white-label engineering partner under a transparent rev-share/sprint SLA.
+    outcome_metric: Shipped 10+ client landing systems on schedule and unlocked recurring AMC revenue for the agency.
+    tags: [white-label, agency, outsourcing, partner, landing page, sla]
+    approved_for_public: true
+  - id: cs_web_cro_growth
+    title: Website CRO + Technical SEO & Paid Funnel Overhaul [CUSTOMIZE METRICS]
+    service_line: marketing_retainer
+    client_archetype: B2B service firm (North America / Europe)
+    problem: High Google/Meta ad click volume but <1% lead conversion due to generic pages and crawl/indexing errors.
+    solution: Rebuilt core service + case-study pages, fixed schema/technical SEO, and tightened ad-to-landing-page message match.
+    outcome_metric: Improved qualified inbound demo rate and reduced cost-per-lead within 60 days.
+    tags: [seo, roas, ads, conversion, cro, landing page, lead gen]
+    approved_for_public: true
+
+brand_voice:
+  persona: Practical engineering & growth partner at Humble Solutions (builder-first, never pushy)
+  tone_rules:
+    - Lead with actionable diagnosis or checklist before mentioning experience
+    - Use concrete technical/marketing terms (LCP, schema, staging, message-match, SLA) without buzzword fluff
+    - Adapt tone natively to each community (peer-level on Reddit/Discord, structured on LinkedIn/Quora)
+    - Frame retainers and AMC around reliability and business cash-flow protection
+  banned_phrases:
+    - "We are a leading agency"
+    - "DM me ASAP"
+    - "Guaranteed #1 on Google"
+    - "Check out our amazing services"
+    - "Best-in-class synergy"
+  link_policy: no_unsolicited_links  # Only share portfolio/website URL if explicitly requested in thread
+  cta_style: Offer a helpful checklist, diagnostic question, or invite a zero-pressure follow-up question in comments.

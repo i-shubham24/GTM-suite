@@ -1,0 +1,70 @@
+services:
+  gtm-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    env_file:
+      - ../.env
+    environment:
+      ENVIRONMENT: production
+      AUTH_ENABLED: "true"
+      ALLOWED_HOSTS: localhost,127.0.0.1,gtm-api,${APP_DOMAIN:-gtm.yourdomain.com}
+      DATABASE_URL: sqlite:////app/data/gtm.db
+    volumes:
+      - ../data:/app/data
+      - ../config:/app/config
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+  gtm-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        API_ORIGIN: http://gtm-api:8000
+    environment:
+      API_ORIGIN: http://gtm-api:8000
+    depends_on:
+      - gtm-api
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+  gtm-worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    command: ["python", "cli.py", "worker"]
+    env_file:
+      - ../.env
+    environment:
+      ENVIRONMENT: production
+      WORKER_ENABLED: "true"
+      DATABASE_URL: sqlite:////app/data/gtm.db
+    volumes:
+      - ../data:/app/data
+      - ../config:/app/config
+    depends_on:
+      - gtm-api
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    env_file:
+      - ../.env
+    depends_on:
+      - gtm-api
+      - gtm-web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

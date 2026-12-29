@@ -1,0 +1,16 @@
+# Oracle Cloud (OCI) + Cloudflare Tunnel overlay
+# Usage: docker compose -f docker-compose.yml -f docker-compose.oracle.yml up -d --build
+# Note: Caddy listens internally on :80 behind cloudflared; no public inbound ports needed in OCI VCN.
+
+services:
+  caddy:
+    ports: !reset []  # Strip host 80/443 bindings cleanly in Compose v2; cloudflared terminates public TLS
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - caddy
+    restart: unless-stopped

@@ -1,0 +1,37 @@
+# Segmented Cal.com Booking Event Types for Conversion Hub (yourdomain.com)
+# Configure these slugs in Cal.com and point BOOKING_CREATED webhook to:
+#   https://gtm.yourdomain.com/api/webhooks/calcom
+
+events:
+  - slug: humble-tech-amc-discovery
+    title: "Humble Solutions — Tech / AMC Discovery"
+    entity_id: humble_solutions
+    company_entity: "Humble Solutions"
+    default_revenue_model: "MRR / AMC"
+    duration_minutes: 30
+    hidden_metadata_fields:
+      - utm_source
+      - utm_pillar
+      - partner
+
+  - slug: humble-seo-growth-audit
+    title: "Humble Solutions — SEO / Marketing Growth Audit"
+    entity_id: humble_solutions
+    company_entity: "Humble Solutions"
+    default_revenue_model: "MRR / AMC"
+    duration_minutes: 30
+    hidden_metadata_fields:
+      - utm_source
+      - utm_pillar
+      - partner
+
+  - slug: assignx-product-demo
+    title: "AssignXperts — AssignX Product Demo (Pillar 4)"
+    entity_id: assignxperts
+    company_entity: "AssignXperts (AssignX)"
+    default_revenue_model: "Product License"
+    duration_minutes: 30
+    hidden_metadata_fields:
+      - utm_source
+      - utm_pillar
+      - partner

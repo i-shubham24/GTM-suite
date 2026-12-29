@@ -1,0 +1,99 @@
+"""FastAPI entrypoint serving the GTM API and compiled Approval Desk SPA."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from core.config import get_settings
+from core.db.connection import init_db
+from dashboard.api.auth import auth_router
+from dashboard.api.routes.agent import router as agent_router
+from dashboard.api.routes.analytics import router as analytics_router
+from dashboard.api.routes.approvals import router as approvals_router
+from dashboard.api.routes.crm import router as crm_router
+from dashboard.api.routes.entities import router as entities_router
+from dashboard.api.routes.partners import admin_partners_router, portal_router
+from dashboard.api.routes.pillar1 import router as pillar1_router
+from dashboard.api.routes.pillar2 import router as pillar2_router
+from dashboard.api.routes.pillar3 import router as pillar3_router
+from dashboard.api.routes.pillar4 import router as pillar4_router
+from dashboard.api.routes.webhooks import router as webhooks_router
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="Modular GTM Automation Suite — Approval Desk & Partner Portal",
+        version="0.2.0",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts_list)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health", tags=["system"])
+    def healthcheck() -> dict:
+        return {
+            "status": "ok",
+            "app_domain": settings.app_domain,
+            "environment": settings.environment,
+        }
+
+    app.include_router(auth_router)
+    app.include_router(agent_router)
+    app.include_router(approvals_router)
+    app.include_router(pillar1_router)
+    app.include_router(pillar2_router)
+    app.include_router(pillar3_router)
+    app.include_router(pillar4_router)
+    app.include_router(crm_router)
+    app.include_router(admin_partners_router)
+    app.include_router(portal_router)
+    app.include_router(webhooks_router)
+    app.include_router(entities_router)
+    app.include_router(analytics_router)
+
+    dist_dir = settings.dashboard_dist_dir
+    assets_dir = dist_dir / "assets"
+    index_html = dist_dir / "index.html"
+
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str = ""):
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse({"detail": "API route not found"}, status_code=404)
+        if index_html.exists():
+            return FileResponse(str(index_html))
+        return JSONResponse(
+            {
+                "service": "GTM Approval Desk API",
+                "docs": "/docs",
+                "note": "Build dashboard/web (npm run build) to serve the web UI on /.",
+            }
+        )
+
+    return app
+
+
+app = create_app()

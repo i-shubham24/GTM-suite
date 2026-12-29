@@ -1,0 +1,15 @@
+# Optional file-based cloudflared ingress example (if not configuring routes in Cloudflare Zero Trust UI)
+# Route traffic through Caddy (:80) so /api/* and Next.js share one subdomain cleanly.
+
+tunnel: <YOUR-TUNNEL-UUID>
+credentials-file: /etc/cloudflared/<YOUR-TUNNEL-UUID>.json
+
+ingress:
+  - hostname: gtm.yourdomain.com
+    service: http://caddy:80
+  # Optional companion services on the same Oracle VM:
+  # - hostname: crm.yourdomain.com
+  #   service: http://twenty:3000
+  # - hostname: n8n.yourdomain.com
+  #   service: http://n8n:5678
+  - service: http_status:404
