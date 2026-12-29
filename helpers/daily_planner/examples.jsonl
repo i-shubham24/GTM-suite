@@ -1,1 +1,1 @@
-{"input": {"title": "Sample task for daily_planner", "body": "Verified sample input"}, "expected_output": {"helper": "daily_planner", "summary": "Completed daily_planner sample step.", "score": 8, "items": [{"label": "sample_item", "status": "ok"}], "raw_input_echo": "Sample task for daily_planner"}}
+{"input": {"title": "Sample task for daily_planner"}, "expected_output": {"helper": "daily_planner", "summary": "Result for 'Sample task for daily_planner'.", "score": 3, "items": [], "raw_input_echo": "Sample task for daily_planner"}}

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, CheckCircle2, Loader2, Mic, MicOff, Send, Sparkles, Volume2, X, Zap } from "lucide-react";
-import type { SwarmEventItem } from "./AgentChoreographyOverlay";
+import { ArrowUpRight, CheckCircle2, Loader2, Mic, MicOff, Send, Volume2, X, Zap } from "lucide-react";
 
 export interface AgentStepExecution {
   tool: string;
@@ -19,21 +18,17 @@ export interface AgentCommandResponse {
   reply: string;
   mode: "claude_live" | "mock_agent";
   steps_executed: AgentStepExecution[];
-  swarm_events: SwarmEventItem[];
   navigation_hint?: NavigationHint | null;
 }
 
-export interface ClaudeSiriCopilotProps {
+export interface AssistantDrawerProps {
   currentDomain: string;
   currentSubOption: string;
   activeClientName?: string;
-  swarmActive?: boolean;
-  onToggleSwarm?: () => void;
   onExecuteCommand: (payload: { message: string; voice_input: boolean }) => Promise<AgentCommandResponse>;
   onRunAutopilot: () => Promise<AgentCommandResponse>;
   onNavigate: (domain: string, subOption?: string) => void;
   onReloadAll: () => Promise<void>;
-  onTriggerSwarm: (events: SwarmEventItem[]) => void;
 }
 
 interface ChatEntry {
@@ -41,19 +36,17 @@ interface ChatEntry {
   role: "user" | "assistant";
   text: string;
   voice?: boolean;
-  toolsSummary?: string;
   steps?: AgentStepExecution[];
   navHint?: NavigationHint | null;
-  swarmEvents?: SwarmEventItem[];
 }
 
-const AGENTIC_QUICK_ACTIONS: Array<{ id: string; label: string; prompt: string; isAutopilot?: boolean }> = [
-  { id: "autopilot", label: "Full Autopilot", prompt: "autopilot", isAutopilot: true },
-  { id: "find_buyers", label: "Find Live Buyers", prompt: "Auto find live buyers for web agency and Shopify SEO" },
-  { id: "daily_plan", label: "Daily AI Plan", prompt: "Give me the daily strategy plan and keyword suggestions" },
+const ASSISTANT_QUICK_ACTIONS: Array<{ id: string; label: string; prompt: string; isAutopilot?: boolean }> = [
+  { id: "autopilot", label: "Full Run", prompt: "autopilot", isAutopilot: true },
+  { id: "find_buyers", label: "Find Buyers", prompt: "Auto find live buyers for web agency and Shopify SEO" },
+  { id: "daily_plan", label: "Today Plan", prompt: "Give me the daily strategy plan and keyword suggestions" },
   { id: "spy_hooks", label: "Spy & Hooks", prompt: "Decode competitor viral outliers and generate 3 YouTube hooks" },
-  { id: "outbound", label: "Leads + GeM", prompt: "Enrich outbound prospects and evaluate GeM government tenders" },
-  { id: "upwork", label: "Draft Upwork Bid", prompt: "Score Upwork Next.js and Shopify AMC listing and draft bid" },
+  { id: "outbound", label: "Leads + Tenders", prompt: "Enrich outbound prospects and evaluate GeM government tenders" },
+  { id: "upwork", label: "Draft Job Bid", prompt: "Score Upwork Next.js and Shopify AMC listing and draft bid" },
   { id: "approve3", label: "Approve Top 3", prompt: "Approve top 3 pending items safely" },
 ];
 
@@ -81,16 +74,13 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
-export default function ClaudeSiriCopilot({
+export default function AssistantDrawer({
   activeClientName,
-  swarmActive,
-  onToggleSwarm,
   onExecuteCommand,
   onRunAutopilot,
   onNavigate,
   onReloadAll,
-  onTriggerSwarm,
-}: ClaudeSiriCopilotProps) {
+}: AssistantDrawerProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,7 +91,7 @@ export default function ClaudeSiriCopilot({
     {
       id: "welcome",
       role: "assistant",
-      text: "Speak or type any command to operate the suite automatically.",
+      text: "Speak or type any command to run workflows across your active client.",
     },
   ]);
 
@@ -112,7 +102,6 @@ export default function ClaudeSiriCopilot({
   const transcriptBufferRef = useRef("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Close chatbot cleanly when clicking anywhere outside containerRef
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
@@ -153,15 +142,9 @@ export default function ClaudeSiriCopilot({
           ? await onRunAutopilot()
           : await onExecuteCommand({ message: trimmed, voice_input: voiceInput });
 
-      if (res.swarm_events && res.swarm_events.length > 0) {
-        onTriggerSwarm(res.swarm_events);
-      } else if (res.navigation_hint) {
+      if (res.navigation_hint) {
         onNavigate(res.navigation_hint.domain, res.navigation_hint.subOption);
       }
-
-      const okTools = (res.steps_executed || [])
-        .filter((s) => s.status === "ok")
-        .map((s) => s.tool);
 
       setHistory((prev) => [
         ...prev,
@@ -169,10 +152,8 @@ export default function ClaudeSiriCopilot({
           id: `a-${Date.now()}`,
           role: "assistant",
           text: res.reply,
-          toolsSummary: okTools.length > 0 ? `Executed: ${okTools.join(", ")}` : undefined,
           steps: res.steps_executed,
           navHint: res.navigation_hint,
-          swarmEvents: res.swarm_events,
         },
       ]);
       await onReloadAll();
@@ -315,21 +296,21 @@ export default function ClaudeSiriCopilot({
   return (
     <>
       <style>{`
-        @keyframes gtmSiriSpinSlow {
+        @keyframes gtmOrbSpinSlow {
           0% { transform: rotate(0deg) scale(1.04); }
           50% { transform: rotate(180deg) scale(1.12); }
           100% { transform: rotate(360deg) scale(1.04); }
         }
-        @keyframes gtmSiriSpinReverse {
+        @keyframes gtmOrbSpinReverse {
           0% { transform: rotate(360deg) scale(1.08); }
           50% { transform: rotate(180deg) scale(0.98); }
           100% { transform: rotate(0deg) scale(1.08); }
         }
-        @keyframes gtmSiriVoiceRing {
+        @keyframes gtmOrbVoiceRing {
           0% { transform: scale(0.94); opacity: 0.85; }
           100% { transform: scale(1.85); opacity: 0; }
         }
-        @keyframes gtmSiriWaveBar {
+        @keyframes gtmOrbWaveBar {
           0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
           50% { transform: scaleY(1); opacity: 1; }
         }
@@ -343,16 +324,14 @@ export default function ClaudeSiriCopilot({
           </div>
         )}
 
-        {/* Agentic AI & Swarm Chatbot Popup (Antigravity Charcoal in Dark Mode) */}
         {open && (
           <div className="w-[355px] sm:w-[404px] max-h-[540px] flex flex-col rounded-[26px] border border-white/75 dark:border-white/10 bg-white/95 dark:bg-[#141416]/96 backdrop-blur-2xl shadow-[0_24px_75px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_70px_-14px_rgba(0,0,0,0.88)] overflow-hidden ios-sheet-enter">
-            {/* Header with Client Badge + Swarm Control Button */}
             <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="relative h-5 w-5 rounded-full overflow-hidden shrink-0 shadow-sm">
                   <span
                     className="absolute inset-0 bg-[conic-gradient(from_0deg,#22d3ee,#3b82f6,#ec4899,#8b5cf6,#34d399,#22d3ee)]"
-                    style={{ animation: "gtmSiriSpinSlow 5s linear infinite" }}
+                    style={{ animation: "gtmOrbSpinSlow 5s linear infinite" }}
                   />
                 </span>
                 <div className="min-w-0">
@@ -389,9 +368,8 @@ export default function ClaudeSiriCopilot({
               </div>
             </div>
 
-            {/* 1-Click Agentic AI Quick Actions */}
             <div className="px-3 py-2 border-b border-slate-200/50 dark:border-white/10 flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {AGENTIC_QUICK_ACTIONS.map((act) => (
+              {ASSISTANT_QUICK_ACTIONS.map((act) => (
                 <button
                   key={act.id}
                   type="button"
@@ -409,7 +387,6 @@ export default function ClaudeSiriCopilot({
               ))}
             </div>
 
-            {/* Message Thread */}
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3 min-h-[200px] max-h-[320px]">
               {history.map((entry) => (
                 <div
@@ -472,7 +449,6 @@ export default function ClaudeSiriCopilot({
               )}
             </div>
 
-            {/* Clean Composer: Input + Mic + Send */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -511,7 +487,6 @@ export default function ClaudeSiriCopilot({
           </div>
         )}
 
-        {/* Exact Apple Siri Glowing Iridescent Sphere Orb */}
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -522,7 +497,7 @@ export default function ClaudeSiriCopilot({
           <span
             aria-hidden="true"
             className="pointer-events-none absolute -inset-1.5 rounded-full blur-md opacity-75 group-hover:opacity-100 transition-opacity bg-[conic-gradient(from_0deg,#22d3ee,#3b82f6,#ec4899,#8b5cf6,#34d399,#22d3ee)]"
-            style={{ animation: "gtmSiriSpinSlow 6s linear infinite" }}
+            style={{ animation: "gtmOrbSpinSlow 6s linear infinite" }}
           />
 
           {(listening || busy) && (
@@ -530,12 +505,12 @@ export default function ClaudeSiriCopilot({
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 rounded-full border-2 border-cyan-400"
-                style={{ animation: "gtmSiriVoiceRing 1.2s ease-out infinite" }}
+                style={{ animation: "gtmOrbVoiceRing 1.2s ease-out infinite" }}
               />
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 rounded-full border-2 border-fuchsia-400"
-                style={{ animation: "gtmSiriVoiceRing 1.2s ease-out 0.45s infinite" }}
+                style={{ animation: "gtmOrbVoiceRing 1.2s ease-out 0.45s infinite" }}
               />
             </>
           )}
@@ -543,11 +518,11 @@ export default function ClaudeSiriCopilot({
           <span className="relative h-14 w-14 rounded-full overflow-hidden backdrop-blur-2xl border border-white/60 shadow-[inset_0_2px_10px_rgba(255,255,255,0.65),0_10px_28px_-6px_rgba(79,70,229,0.55)] bg-slate-950/35">
             <span
               className="absolute -inset-2 rounded-full bg-[conic-gradient(from_45deg,rgba(34,211,238,0.92),rgba(59,130,246,0.85),rgba(236,72,153,0.92),rgba(139,92,246,0.85),rgba(34,211,238,0.92))] blur-[3px]"
-              style={{ animation: `gtmSiriSpinSlow ${listening || busy ? "1.8s" : "5.5s"} linear infinite` }}
+              style={{ animation: `gtmOrbSpinSlow ${listening || busy ? "1.8s" : "5.5s"} linear infinite` }}
             />
             <span
               className="absolute -inset-1 rounded-full mix-blend-screen bg-[radial-gradient(circle_at_30%_30%,rgba(52,211,153,0.85),transparent_58%),radial-gradient(circle_at_72%_70%,rgba(244,63,94,0.85),transparent_55%),radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.7),transparent_68%)] blur-[2px]"
-              style={{ animation: `gtmSiriSpinReverse ${listening || busy ? "1.5s" : "4.2s"} ease-in-out infinite` }}
+              style={{ animation: `gtmOrbSpinReverse ${listening || busy ? "1.5s" : "4.2s"} ease-in-out infinite` }}
             />
             <span
               className="absolute inset-0 rounded-full"
@@ -563,7 +538,7 @@ export default function ClaudeSiriCopilot({
                   <span
                     key={idx}
                     className="w-[3px] h-5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]"
-                    style={{ animation: `gtmSiriWaveBar 0.7s ease-in-out ${delay}ms infinite` }}
+                    style={{ animation: `gtmOrbWaveBar 0.7s ease-in-out ${delay}ms infinite` }}
                   />
                 ))}
               </span>

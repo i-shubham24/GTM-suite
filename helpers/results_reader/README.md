@@ -1,6 +1,6 @@
 # results_reader
 
-- Pillar: 2. Content
+- Pillar: content
 - Model Tier: fast_cheap
 
-Review 48h/7d post metrics against channel median and recommend next topic/follow-up actions.
+Evaluate real 48h/7d post performance against channel median and surface follow-up actions.

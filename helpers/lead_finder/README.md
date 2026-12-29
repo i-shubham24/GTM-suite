@@ -1,6 +1,6 @@
 # lead_finder
 
-- Pillar: 4. Outbound
+- Pillar: outbound
 - Model Tier: none
 
-Pull verified B2B ICP prospects and drop risky/unverified email addresses.
+Pull B2B ICP prospects from Apollo/CSV and drop unverified emails before verification.

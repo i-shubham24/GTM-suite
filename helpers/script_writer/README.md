@@ -1,6 +1,6 @@
 # script_writer
 
-- Pillar: 2. Content
+- Pillar: content
 - Model Tier: writer
 
-Write 3 hooks and a channel-formatted script grounded in style samples.
+Write 3 hooks + channel-appropriate script grounded in approved style samples and Business Profile facts.

@@ -629,25 +629,23 @@ def update_schedule_metrics(
 
 @router.post("/schedule/{item_id}/publish")
 def dispatch_schedule_item(item_id: int, db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict:
-    """Push scheduled slot to Postiz webhook if configured, otherwise hand off for manual posting."""
+    """Push scheduled slot via Connector.send() (Postiz), marking sent ONLY when Postiz confirms."""
+    from core.connectors.factory import resolve_connector
+
     row = db.get(ContentScheduleItem, item_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Schedule item not found.")
 
-    settings = get_settings()
-    dispatched_remote = False
-    if settings.postiz_api_url:
-        headers = {"Content-Type": "application/json"}
-        if settings.postiz_api_key:
-            headers["Authorization"] = f"Bearer {settings.postiz_api_key}"
-        resp = httpx.post(settings.postiz_api_url, json=row.postiz_payload_json, headers=headers, timeout=12.0)
-        resp.raise_for_status()
-        dispatched_remote = True
+    conn = resolve_connector(db, row.entity_id, "postiz")
+    res = conn.send(client_id=row.entity_id, payload=row.postiz_payload_json or {})
+    if res.confirmed and res.send_mode == "api":
         row.status = "sent"
-        detail = f"Confirmed by Postiz ({resp.status_code}) at {datetime.now(timezone.utc).isoformat()}."
+        dispatched_remote = True
+        detail = res.detail
     else:
         row.status = "handed_off"
-        detail = "Postiz not configured: marked handed_off for manual posting (not auto-published)."
+        dispatched_remote = False
+        detail = res.detail or "Postiz not in real mode: marked handed_off for manual posting."
 
     db.commit()
     db.refresh(row)

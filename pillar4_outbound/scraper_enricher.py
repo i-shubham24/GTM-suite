@@ -1,4 +1,4 @@
-"""Pillar 4 Prospect Enricher & ICP Scorer for AssignXperts (AssignX) & Agency Partners."""
+"""Pillar 4 Prospect Enricher & ICP Scorer backed by HelperRunner and Gate 1 Dedup."""
 
 from __future__ import annotations
 
@@ -7,11 +7,9 @@ import re
 import httpx
 from sqlalchemy.orm import Session
 
+from core.ai.runner import HelperRunner
 from core.db.models import OutboundLead
-from core.knowledge_base import KnowledgeBase
-from core.llm.router import LLMRouter
-from core.llm.types import OutboundEnrichResult
-from core.skills import load_skill
+from core.workflow.gates import evaluate_lead_gates
 from pillar4_outbound.interfaces import OutboundEnricherInterface, ProspectProfile
 
 
@@ -29,12 +27,11 @@ def _fetch_site_snippet(url: str) -> str:
 
 
 class OutboundEnricher(OutboundEnricherInterface):
-    """Scores prospects (1-10) via Gemini Flash and persists qualified leads into `outbound_leads`."""
+    """Scores prospects (1-10) via HelperRunner, runs Gate 1 dedup, and persists qualified leads."""
 
     def __init__(self, db: Session, force_llm_mode: str | None = None) -> None:
         self.db = db
-        self.kb = KnowledgeBase()
-        self.router = LLMRouter(db=db, force_mode=force_llm_mode)
+        self.force_llm_mode = force_llm_mode
 
     def enrich_and_score(
         self,
@@ -44,32 +41,40 @@ class OutboundEnricher(OutboundEnricherInterface):
         fetch_live_sites: bool = False,
         min_score: int = 7,
     ) -> list[ProspectProfile]:
-        entity_ctx = self.kb.build_prompt_context(entity_id, include_case_studies=True)
-        skill = load_skill("assignx_site_auditor")
+        runner = HelperRunner(self.db, entity_id)
+        prefer_real = self.force_llm_mode != "mock"
         enriched: list[ProspectProfile] = []
 
         for raw in raw_prospects:
             company = str(raw.get("company_name", "")).strip()
             website = str(raw.get("website", "")).strip()
             track = str(raw.get("track", "cold_email"))
+            email = str(raw.get("contact_email", "")).strip()
             site_text = _fetch_site_snippet(website) if (fetch_live_sites and website) else ""
 
-            res = self.router.run(
-                tier="triage_fast",
-                task_name="lead_enrichment",
-                pillar="pillar4_outbound",
-                entity_id=entity_id,
-                system_prompt=skill or "Audit prospect fit against ICP on a 1-10 scale.",
-                user_prompt=(
-                    f"{entity_ctx}\n\n"
-                    f"COMPANY: {company}\n"
-                    f"WEBSITE: {website}\n"
-                    f"TRACK: {track}\n"
-                    f"SIGNALS: {raw.get('notes', '')}\n"
-                    f"SITE_SNAPSHOT: {site_text}"
-                ),
-                schema=OutboundEnrichResult,
-            ).parsed
+            res, _ = runner.run(
+                "lead_checker_companies",
+                {
+                    "company_name": company,
+                    "website": website,
+                    "notes": str(raw.get("notes", "")),
+                    "site_snippet": site_text,
+                    "region": str(raw.get("region", "US")),
+                },
+                prefer_real=prefer_real,
+            )
+            score = int(res["score"])
+            reasons = list(res.get("reasons", []))
+            gate = evaluate_lead_gates(
+                self.db,
+                client_id=entity_id,
+                title=company,
+                body=str(raw.get("notes", "")),
+                score=score,
+                email=email,
+                website_url=website,
+                company_name=company,
+            )
 
             profile = ProspectProfile(
                 entity_id=entity_id,
@@ -79,12 +84,13 @@ class OutboundEnricher(OutboundEnricherInterface):
                 region=str(raw.get("region", "US")),
                 contact_name=str(raw.get("contact_name", "")),
                 contact_role=str(raw.get("contact_role", "")),
-                contact_email=str(raw.get("contact_email", "")),
-                trigger_signals=res.trigger_signals,
-                icp_score=res.icp_score,
+                contact_email=email,
+                trigger_signals=reasons[:3],
+                icp_score=score,
             )
 
-            status = "qualified" if (res.should_target and res.icp_score >= min_score) else "filtered_out"
+            should_keep = score >= min_score and not gate.dedup_matched
+            status = "qualified" if should_keep else "filtered_out"
             origin = str(raw.get("origin") or ("live" if fetch_live_sites else "manual"))
             self.db.add(
                 OutboundLead(
@@ -94,13 +100,13 @@ class OutboundEnricher(OutboundEnricherInterface):
                     contact_name=profile.contact_name,
                     contact_email=profile.contact_email,
                     region=profile.region,
-                    icp_score=res.icp_score,
-                    audit_summary=res.pain_hypothesis,
+                    icp_score=score,
+                    audit_summary="; ".join(reasons) + (f" ({gate.dedup_audit_note})" if gate.dedup_audit_note else ""),
                     origin=origin,
                     status=status,
                 )
             )
-            if status == "qualified":
+            if should_keep:
                 enriched.append(profile)
 
         self.db.commit()

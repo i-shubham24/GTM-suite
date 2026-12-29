@@ -1,4 +1,4 @@
-"""Unified scheduler & job runner across all 6 GTM pillars with RunRecord logs and client isolation."""
+"""Unified multi-pillar job runner enforcing active_pillars, 3 Lead Gates, honest counts & Run logs."""
 
 from __future__ import annotations
 
@@ -7,33 +7,49 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from core.ai.runner import HelperRunner
 from core.connectors.factory import resolve_connector
 from core.connectors.registry import sync_client_connections
 from core.db.models import (
-    AICallRecord,
     ClientDocumentVault,
-    EntityRecord,
     InboxItemRecord,
-    OpportunityRecord,
+    OutboundLead,
     RunRecord,
+    SendRecord,
     SuppressionEntry,
 )
 from core.models.scope import require_client_id, scoped_select
 from core.workflow.engine import WorkflowEngine
+from core.workflow.gates import evaluate_lead_gates
+from core.workflow.pillars import get_client_active_pillars, is_pillar_active_for_client
 
-DEFAULT_WORKFLOW_SCHEDULE: list[dict[str, str]] = [
-    {"workflow": "jobs_find_check", "pillar": "jobs", "schedule": "every 30 min", "label": "Jobs: Find + Check"},
-    {"workflow": "communities_find_check", "pillar": "communities", "schedule": "every 30 min", "label": "Communities: Find + Check"},
-    {"workflow": "content_competitor_watch", "pillar": "content", "schedule": "daily 07:00", "label": "Content: Competitor Watch"},
-    {"workflow": "content_results_reader", "pillar": "content", "schedule": "48h & 7d post", "label": "Content: Results Reader"},
-    {"workflow": "outbound_reply_sorter", "pillar": "outbound", "schedule": "every 15 min", "label": "Outbound: Leads + Reply Sorter"},
-    {"workflow": "tenders_find_read", "pillar": "tenders", "schedule": "daily 08:00 & 18:00 IST", "label": "Tenders: Find + Read"},
-    {"workflow": "offline_shop_scan", "pillar": "offline", "schedule": "daily 09:00", "label": "Offline: Shop Finder"},
-    {"workflow": "daily_planner", "pillar": "shared", "schedule": "daily 08:30", "label": "Daily Planner (Today list)"},
+WORKFLOW_PILLARS: dict[str, str] = {
+    "jobs_find_check": "jobs",
+    "communities_find_check": "communities",
+    "content_competitor_watch": "content",
+    "content_results_reader": "content",
+    "outbound_lead_find": "outbound",
+    "outbound_reply_sorter": "outbound",
+    "tenders_find_read": "tenders",
+    "offline_shop_scan": "offline",
+    "inbound_desk": "inbound",
+    "daily_planner": "shared",
+}
+
+DEFAULT_WORKFLOW_SCHEDULE: list[dict[str, Any]] = [
+    {"workflow": "jobs_find_check", "pillar": "jobs", "schedule": "every 30 min", "cadence_minutes": 30, "label": "Jobs: Find + Check"},
+    {"workflow": "communities_find_check", "pillar": "communities", "schedule": "every 30 min", "cadence_minutes": 30, "label": "Communities: Find + Check"},
+    {"workflow": "content_competitor_watch", "pillar": "content", "schedule": "daily 07:00", "cadence_minutes": 1440, "label": "Content: Competitor Watch"},
+    {"workflow": "content_results_reader", "pillar": "content", "schedule": "48h & 7d post", "cadence_minutes": 720, "label": "Content: Results Reader"},
+    {"workflow": "outbound_lead_find", "pillar": "outbound", "schedule": "daily 09:00", "cadence_minutes": 1440, "label": "Outbound: Find Leads"},
+    {"workflow": "outbound_reply_sorter", "pillar": "outbound", "schedule": "every 15 min", "cadence_minutes": 15, "label": "Outbound: Reply Sorter"},
+    {"workflow": "tenders_find_read", "pillar": "tenders", "schedule": "daily 08:00 & 18:00 IST", "cadence_minutes": 720, "label": "Tenders: Find + Read"},
+    {"workflow": "offline_shop_scan", "pillar": "offline", "schedule": "daily 09:00", "cadence_minutes": 1440, "label": "Offline: Shop Finder"},
+    {"workflow": "inbound_desk", "pillar": "inbound", "schedule": "real-time / 5 min", "cadence_minutes": 5, "label": "Inbound Desk: First Reply"},
+    {"workflow": "daily_planner", "pillar": "shared", "schedule": "daily 08:30", "cadence_minutes": 1440, "label": "Daily Planner (Today list)"},
 ]
 
 
@@ -42,7 +58,7 @@ def utcnow() -> datetime:
 
 
 class UnifiedJobRunner:
-    """Runs any pillar workflow through 7-step WorkflowEngine, HelperRunner, and Practice/Real connectors."""
+    """Runs any pillar workflow through 7-step WorkflowEngine, 3 Lead Gates, HelperRunner & Connectors."""
 
     def __init__(self, db: Session, client_id: str) -> None:
         self.db = db
@@ -50,21 +66,6 @@ class UnifiedJobRunner:
         sync_client_connections(self.db, self.client_id)
         self.engine = WorkflowEngine(self.db, self.client_id)
         self.helpers = HelperRunner(self.db, self.client_id)
-
-    def _check_budget_ok(self) -> tuple[bool, str]:
-        ent = self.db.get(EntityRecord, self.client_id)
-        monthly_cap = float(ent.monthly_ai_budget_usd if ent else 65.0)
-        spent = float(
-            self.db.scalar(
-                select(func.coalesce(func.sum(AICallRecord.cost_usd), 0.0)).where(
-                    AICallRecord.client_id == self.client_id
-                )
-            )
-            or 0.0
-        )
-        if monthly_cap > 0 and spent >= monthly_cap:
-            return False, f"AI budget cap (${monthly_cap:.2f}) reached; paused real AI calls."
-        return True, ""
 
     def run_workflow(
         self,
@@ -75,7 +76,10 @@ class UnifiedJobRunner:
         query: str = "",
         max_retries: int = 2,
     ) -> RunRecord:
-        """Execute a workflow with retry support and full RunRecord logging."""
+        pillar = WORKFLOW_PILLARS.get(workflow)
+        if pillar is None:
+            raise ValueError(f"Unknown workflow '{workflow}'")
+
         run = RunRecord(
             client_id=self.client_id,
             workflow=workflow,
@@ -87,9 +91,21 @@ class UnifiedJobRunner:
         self.db.add(run)
         self.db.flush()
 
+        # Rule 9: Only run workflows belonging to client's active_pillars
+        if pillar != "shared" and not is_pillar_active_for_client(self.db, self.client_id, pillar):
+            run.status = "skipped"
+            run.summary = f"Skipped '{workflow}': pillar '{pillar}' is inactive for {self.client_id}."
+            run.warnings_json = [run.summary]
+            run.finished_at = utcnow()
+            self.db.commit()
+            self.db.refresh(run)
+            return run
+
         started = time.perf_counter()
-        budget_ok, budget_warn = self._check_budget_ok()
-        warnings: list[str] = [budget_warn] if budget_warn else []
+        within_budget, alert_90, spent_mo, cap_mo = self.helpers._monthly_budget_status()
+        warnings: list[str] = []
+        if alert_90 and within_budget:
+            warnings.append(f"Monthly AI budget >= 90% (${spent_mo:.2f} / ${cap_mo:.2f}).")
 
         last_err = ""
         for attempt in range(max_retries):
@@ -99,12 +115,14 @@ class UnifiedJobRunner:
                     run_id=run.id,
                     limit=limit,
                     query=query,
-                    prefer_real=budget_ok,
+                    prefer_real=within_budget,
                 )
                 warnings.extend(wf_warnings)
                 run.counts_json = counts
                 run.warnings_json = warnings
-                run.status = "completed"
+                # Mark completed_with_warnings whenever an AI error or fallback warning occurred
+                has_ai_error = any("ai error" in w.lower() for w in warnings)
+                run.status = "completed_with_warnings" if has_ai_error else "completed"
                 run.duration_ms = max(1, int((time.perf_counter() - started) * 1000))
                 run.finished_at = utcnow()
                 run.summary = self._plain_summary(workflow, counts)
@@ -132,11 +150,13 @@ class UnifiedJobRunner:
             "jobs_find_check": f"Job Finder checked {found} jobs, {qual} good, {drafted} bids drafted",
             "communities_find_check": f"Buyer Finder checked {found} threads, {qual} qualified, {drafted} replies drafted",
             "content_competitor_watch": f"Competitor Watcher checked {found} videos, found {qual} real outliers",
-            "content_results_reader": f"Results Reader reviewed {found} scheduled posts",
-            "outbound_reply_sorter": f"Lead Finder checked {found} companies, {qual} verified ICP fits, {drafted} emails drafted",
+            "content_results_reader": f"Results Reader checked {found} posted item(s)",
+            "outbound_lead_find": f"Lead Finder checked {found} companies, {qual} verified ICP fits, {drafted} emails drafted",
+            "outbound_reply_sorter": f"Reply Sorter checked {found} reply item(s)",
             "tenders_find_read": f"Tender Finder checked {found} tenders, {qual} eligible bids prepared",
             "offline_shop_scan": f"Shop Finder checked {found} local stores, {qual} strong website pitches",
-            "daily_planner": f"Daily Planner organized {qual} priority Today tasks",
+            "inbound_desk": f"Inbound Desk checked {found} message(s), drafted {drafted} fast replies",
+            "daily_planner": f"Daily Planner organized {found} Today task(s)",
         }
         return labels.get(workflow, f"{workflow}: checked {found}, qualified {qual}, drafted {drafted}")
 
@@ -152,6 +172,7 @@ class UnifiedJobRunner:
         if workflow == "jobs_find_check":
             return self._run_find_score_draft(
                 pillar="jobs",
+                workflow=workflow,
                 service="upwork",
                 check_helper="lead_checker_jobs",
                 write_helper="bid_writer",
@@ -165,6 +186,7 @@ class UnifiedJobRunner:
         if workflow == "communities_find_check":
             return self._run_find_score_draft(
                 pillar="communities",
+                workflow=workflow,
                 service="search_api",
                 check_helper="lead_checker_threads",
                 write_helper="reply_writer",
@@ -175,9 +197,10 @@ class UnifiedJobRunner:
                 prefer_real=prefer_real,
                 text_key="reply_text",
             )
-        if workflow == "outbound_reply_sorter":
+        if workflow == "outbound_lead_find":
             return self._run_find_score_draft(
                 pillar="outbound",
+                workflow=workflow,
                 service="apollo",
                 check_helper="lead_checker_companies",
                 write_helper="email_writer",
@@ -188,6 +211,24 @@ class UnifiedJobRunner:
                 prefer_real=prefer_real,
                 text_key="body_text",
             )
+        if workflow == "outbound_reply_sorter":
+            return {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}, [
+                "No buffered outbound webhook replies pending; real-time classification runs via /api/webhooks/outbound-reply."
+            ]
+        if workflow == "inbound_desk":
+            return self._run_find_score_draft(
+                pillar="inbound",
+                workflow=workflow,
+                service="inbound",
+                check_helper="lead_checker_threads",
+                write_helper="inbound_replier",
+                draft_kind="reply",
+                run_id=run_id,
+                limit=limit,
+                query=query,
+                prefer_real=prefer_real,
+                text_key="reply_text",
+            )
         if workflow == "tenders_find_read":
             return self._run_tenders(run_id=run_id, limit=limit, query=query, prefer_real=prefer_real)
         if workflow == "content_competitor_watch":
@@ -195,10 +236,25 @@ class UnifiedJobRunner:
         if workflow == "offline_shop_scan":
             return self._run_offline_shops(run_id=run_id, limit=limit, query=query)
         if workflow == "content_results_reader":
-            out, _ = self.helpers.run("results_reader", {"title": "48h post check"}, run_id=run_id, prefer_real=False)
-            return {"found": 1, "qualified": 1, "skipped": 0, "drafted": 0, "in_inbox": 0}, []
+            posted = self.db.scalars(
+                scoped_select(
+                    SendRecord,
+                    self.client_id,
+                    SendRecord.pillar == "content",
+                    SendRecord.send_mode == "api",
+                )
+            ).all()
+            if not posted:
+                return {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}, []
+            out, _, wf_w = self.helpers.run_with_meta(
+                "results_reader",
+                {"title": f"Analyze {len(posted)} live content posts", "post_ids": [p.id for p in posted]},
+                run_id=run_id,
+                prefer_real=prefer_real,
+            )
+            return {"found": len(posted), "qualified": len(posted), "skipped": 0, "drafted": 0, "in_inbox": 0}, wf_w
         if workflow == "daily_planner":
-            tasks = self.build_today_tasks()
+            tasks = self.build_today_tasks(max_items=15)
             return {"found": len(tasks), "qualified": len(tasks), "skipped": 0, "drafted": 0, "in_inbox": 0}, []
         raise ValueError(f"Unknown workflow '{workflow}'")
 
@@ -206,6 +262,7 @@ class UnifiedJobRunner:
         self,
         *,
         pillar: str,
+        workflow: str,
         service: str,
         check_helper: str,
         write_helper: str,
@@ -218,6 +275,7 @@ class UnifiedJobRunner:
     ) -> tuple[dict[str, int], list[str]]:
         connector = resolve_connector(self.db, self.client_id, service)
         fetched = connector.fetch(client_id=self.client_id, params={"query": query, "limit": limit})
+        run_warnings = list(fetched.warnings)
 
         suppressed_emails: set[str] = set()
         if pillar == "outbound":
@@ -232,7 +290,7 @@ class UnifiedJobRunner:
             if pillar == "outbound" and email_val and email_val in suppressed_emails:
                 continue
             counts["found"] += 1
-            title = str(row.get("title") or row.get("company_name") or "")
+            title = str(row.get("title") or row.get("company_name") or row.get("requested_service") or "")
             body = str(row.get("body") or row.get("notes") or "")
             find, _ = self.engine.ingest_find(
                 pillar=pillar,
@@ -244,44 +302,104 @@ class UnifiedJobRunner:
                 origin=fetched.origin,
                 raw_json=row,
             )
-            scored, _ = self.helpers.run(check_helper, row, run_id=run_id, prefer_real=prefer_real)
+
+            scored, _, score_w = self.helpers.run_with_meta(
+                check_helper, row, run_id=run_id, prefer_real=prefer_real
+            )
+            run_warnings.extend(score_w)
+            raw_score = int(scored["score"])
+
+            gate = evaluate_lead_gates(
+                self.db,
+                client_id=self.client_id,
+                title=title,
+                body=body,
+                score=raw_score,
+                email=email_val,
+                website_url=str(row.get("website") or row.get("url") or ""),
+                company_name=str(row.get("company_name") or ""),
+                inquiry_type=str(row.get("inquiry_type") or ""),
+                requested_service=str(row.get("requested_service") or scored.get("matched_service") or ""),
+                current_find_id=find.id,
+            )
+
+            reasons = list(scored.get("reasons", []))
+            if gate.dedup_audit_note:
+                reasons.append(gate.dedup_audit_note)
+
             opp = self.engine.score_find(
                 find,
-                score=int(scored["score"]),
-                reasons=list(scored.get("reasons", [])),
+                score=raw_score,
+                reasons=reasons,
                 matched_service=str(scored.get("matched_service", "")),
                 region=str(scored.get("region", "global")),
+                tier=gate.tier,
+                tier_signals=list(scored.get("tier_signals", [])) or gate.tier_signals,
+                assigned_owner=gate.kept_owner,
             )
+
             if opp.status == "qualified":
+                # Gate 1 rule: Outbound never cold-emails a company already in talks elsewhere
+                if pillar == "outbound" and gate.dedup_matched:
+                    counts["skipped"] += 1
+                    continue
+
                 counts["qualified"] += 1
-                written, ai_mode = self.helpers.run(
-                    write_helper,
-                    {**row, "matched_service": opp.matched_service},
-                    run_id=run_id,
-                    prefer_real=prefer_real,
+                item_warnings = list(score_w)
+
+                if not gate.may_ai_speak:
+                    draft_text = f"[HUMAN HANDOFF REQUIRED] {gate.ai_block_reason}\nOriginal message: {body[:300]}"
+                    ai_mode = "none"
+                    safety_flags = ["human_only_gate"]
+                else:
+                    written, ai_mode, write_w = self.helpers.run_with_meta(
+                        write_helper,
+                        {**row, "matched_service": opp.matched_service},
+                        run_id=run_id,
+                        prefer_real=prefer_real,
+                    )
+                    run_warnings.extend(write_w)
+                    item_warnings.extend(write_w)
+                    draft_text = str(written.get(text_key) or written.get("summary") or "")
+                    safety_flags = [f"tier_{gate.tier}"]
+
+                draft = self.engine.save_draft(
+                    opp,
+                    kind=draft_kind,
+                    text=draft_text,
+                    ai_mode=ai_mode,
+                    checks_passed={"warnings": item_warnings} if item_warnings else {},
                 )
-                draft_text = str(written.get(text_key) or written.get("summary") or "")
-                draft = self.engine.save_draft(opp, kind=draft_kind, text=draft_text, ai_mode=ai_mode)
                 counts["drafted"] += 1
-                self.engine.push_to_inbox(opp, draft, channel_label=str(row.get("channel_label") or find.platform))
+                self.engine.push_to_inbox(
+                    opp,
+                    draft,
+                    assignee=gate.kept_owner,
+                    priority=9 if gate.tier == 1 else 5,
+                    channel_label=str(row.get("channel_label") or email_val or find.platform),
+                    safety_flags=safety_flags,
+                    workflow_name=workflow,
+                )
                 counts["in_inbox"] += 1
             elif opp.status == "skipped":
                 counts["skipped"] += 1
-        return counts, fetched.warnings
+        return counts, run_warnings
 
     def _run_tenders(self, *, run_id: int, limit: int, query: str, prefer_real: bool) -> tuple[dict[str, int], list[str]]:
         fetched = resolve_connector(self.db, self.client_id, "gem_apify").fetch(
             client_id=self.client_id, params={"query": query, "limit": limit}
         )
+        run_warnings = list(fetched.warnings)
         vault_docs = self.db.scalars(scoped_select(ClientDocumentVault, self.client_id)).all()
         max_turnover = max([float(d.turnover_inr or 0.0) for d in vault_docs], default=2_500_000.0)
         has_msme = any(d.doc_type in ("msme", "startup_india") and d.verified for d in vault_docs)
+
         counts = {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}
         for row in fetched.items:
+            counts["found"] += 1
             req_turnover = float(row.get("turnover_required_inr") or 0.0)
             msme_ok = bool(row.get("msme_exemption", False)) and has_msme
             if req_turnover > 0 and max_turnover < req_turnover and not msme_ok:
-                # Document Vault marks eligibility pass/fail deterministically
                 enriched_checks = list(row.get("eligibility_checks") or [])
                 enriched_checks.append({
                     "rule": f"Vault Turnover Check (need INR {req_turnover:,.0f}, vault INR {max_turnover:,.0f})",
@@ -289,10 +407,10 @@ class UnifiedJobRunner:
                     "source_page": 1,
                 })
                 row = {**row, "eligibility_checks": enriched_checks}
-            counts["found"] += 1
+
             find, _ = self.engine.ingest_find(
                 pillar="tenders",
-                platform="gem",
+                platform="gem_portal",
                 external_id=str(row["bid_number"]),
                 url=str(row.get("url") or ""),
                 title=f"{row['bid_number']} · {row['title']}",
@@ -300,7 +418,8 @@ class UnifiedJobRunner:
                 origin=fetched.origin,
                 raw_json=row,
             )
-            res, ai_mode = self.helpers.run("tender_reader", row, run_id=run_id, prefer_real=prefer_real)
+            res, ai_mode, tw = self.helpers.run_with_meta("tender_reader", row, run_id=run_id, prefer_real=prefer_real)
+            run_warnings.extend(tw)
             opp = self.engine.score_find(
                 find,
                 score=int(res["score"]),
@@ -319,18 +438,25 @@ class UnifiedJobRunner:
                     kind="checklist",
                     text=f"Bid Pack Checklist for {row['bid_number']} (Deadline: {row.get('deadline')}):\n{checklist}",
                     ai_mode=ai_mode,
+                    checks_passed={"warnings": tw} if tw else {},
                 )
                 counts["drafted"] += 1
-                self.engine.push_to_inbox(opp, draft, channel_label=row.get("department", "GeM Portal"))
+                self.engine.push_to_inbox(
+                    opp,
+                    draft,
+                    channel_label=row.get("department", "GeM Portal"),
+                    workflow_name="tenders_find_read",
+                )
                 counts["in_inbox"] += 1
             else:
                 counts["skipped"] += 1
-        return counts, fetched.warnings
+        return counts, run_warnings
 
     def _run_content_competitors(self, *, run_id: int, prefer_real: bool) -> tuple[dict[str, int], list[str]]:
         fetched = resolve_connector(self.db, self.client_id, "youtube").fetch(
             client_id=self.client_id, params={"limit": 5}
         )
+        run_warnings = list(fetched.warnings)
         counts = {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}
         for ch in fetched.items:
             videos = ch.get("videos", [])
@@ -347,7 +473,7 @@ class UnifiedJobRunner:
                     url=str(v.get("url") or ""),
                     title=str(v.get("title") or ""),
                     body=f"{ch.get('profile_handle')} | {v.get('views')} views vs {int(median_views)} channel median ({mult}x)",
-                    origin="sample",
+                    origin=fetched.origin,
                     raw_json=v,
                 )
                 score = 9 if mult >= 2.5 else (6 if mult >= 1.8 else 4)
@@ -359,24 +485,31 @@ class UnifiedJobRunner:
                 )
                 if opp.status == "qualified":
                     counts["qualified"] += 1
-                    res, ai_mode = self.helpers.run(
+                    res, ai_mode, sw = self.helpers.run_with_meta(
                         "script_writer",
                         {"title": find.title, "body": find.body},
                         run_id=run_id,
                         prefer_real=prefer_real,
                     )
+                    run_warnings.extend(sw)
                     draft = self.engine.save_draft(
                         opp,
                         kind="script",
                         text=f"Adapted Script Draft for Outlier '{find.title}' ({mult}x):\n{res.get('summary', '')}",
                         ai_mode=ai_mode,
+                        checks_passed={"warnings": sw} if sw else {},
                     )
                     counts["drafted"] += 1
-                    self.engine.push_to_inbox(opp, draft, channel_label=ch.get("profile_handle", "YouTube"))
+                    self.engine.push_to_inbox(
+                        opp,
+                        draft,
+                        channel_label=ch.get("profile_handle", "YouTube"),
+                        workflow_name="content_competitor_watch",
+                    )
                     counts["in_inbox"] += 1
                 else:
                     counts["skipped"] += 1
-        return counts, fetched.warnings
+        return counts, run_warnings
 
     def _run_offline_shops(self, *, run_id: int, limit: int, query: str) -> tuple[dict[str, int], list[str]]:
         fetched = resolve_connector(self.db, self.client_id, "places").fetch(
@@ -411,30 +544,68 @@ class UnifiedJobRunner:
                     ai_mode="practice",
                 )
                 counts["drafted"] += 1
-                self.engine.push_to_inbox(opp, draft, channel_label=row.get("area", "Local Route"))
+                self.engine.push_to_inbox(
+                    opp,
+                    draft,
+                    channel_label=row.get("area", "Local Route"),
+                    workflow_name="offline_shop_scan",
+                )
                 counts["in_inbox"] += 1
             else:
                 counts["skipped"] += 1
         return counts, fetched.warnings
 
     def build_today_tasks(self, max_items: int = 15) -> list[dict[str, Any]]:
-        """Compile up to 15 actionable plain-language Today tasks strictly scoped to self.client_id."""
+        """Compile up to 15 actionable plain-English Today tasks strictly from unified Inbox + open scoped Leads."""
         tasks: list[dict[str, Any]] = []
+        active_pillars = set(get_client_active_pillars(self.db, self.client_id))
+
         pending_inbox = self.db.scalars(
             scoped_select(InboxItemRecord, self.client_id, InboxItemRecord.decision == "pending")
-            .order_by(InboxItemRecord.priority.desc(), InboxItemRecord.id.desc())
-            .limit(max_items)
+            .order_by(desc(InboxItemRecord.intent_score), desc(InboxItemRecord.id))
+            .limit(8)
         ).all()
         for item in pending_inbox:
-            opp = self.db.get(OpportunityRecord, item.opportunity_id)
             tasks.append({
                 "id": f"inbox-{item.id}",
-                "title": f"Approve or reject {item.pillar} draft #{item.id}",
+                "title": f"Review & Approve ({item.platform}): {item.title[:80]}",
                 "pillar": item.pillar,
+                "origin": item.origin,
+                "score": item.intent_score,
                 "action_label": "Open Inbox",
                 "target_tab": "inbox",
-                "score": opp.score if opp else 7,
             })
-            if len(tasks) >= max_items:
-                return tasks
-        return tasks
+
+        if len(tasks) < max_items:
+            leads = self.db.scalars(
+                scoped_select(OutboundLead, self.client_id, OutboundLead.status.in_(("new", "qualified", "drafted")))
+                .order_by(desc(OutboundLead.icp_score), desc(OutboundLead.id))
+                .limit(max_items - len(tasks))
+            ).all()
+            for lead in leads:
+                is_gem = lead.track == "gem_portal"
+                lead_pillar = "tenders" if is_gem else "outbound"
+                if lead_pillar not in active_pillars:
+                    continue
+                tasks.append({
+                    "id": f"lead-{lead.id}",
+                    "title": f"{'Review tender' if is_gem else 'Check lead'}: {lead.company_name}",
+                    "pillar": lead_pillar,
+                    "origin": lead.origin,
+                    "score": lead.icp_score,
+                    "action_label": "Open Govt Tenders" if is_gem else "Open Outbound",
+                    "target_tab": "gem_portal" if is_gem else "outbound",
+                })
+
+        if not tasks:
+            tasks.append({
+                "id": "starter-scan",
+                "title": "Run Find + Check across active workflows to fill today's Inbox",
+                "pillar": "shared",
+                "origin": "manual",
+                "score": 8,
+                "action_label": "Open Connections",
+                "target_tab": "clients",
+            })
+
+        return tasks[:max_items]

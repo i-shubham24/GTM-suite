@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 from core.config import get_settings
-from core.db.models import ApprovalItem, QASource
+from core.db.models import InboxItemRecord, QASource
 from pillar3_qa.adapters.base import BaseQAAdapter, IngestedPost
 
 
@@ -58,7 +58,7 @@ class DiscordAdapter(BaseQAAdapter):
             )
         return posts
 
-    def publish(self, item: ApprovalItem, text: str) -> dict[str, Any]:
+    def publish(self, item: InboxItemRecord, text: str) -> dict[str, Any]:
         settings = get_settings()
         if not settings.has_discord_creds:
             return {

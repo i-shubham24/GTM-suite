@@ -1,15 +1,12 @@
-"""Pillar 2 Competitor Researcher: flags 24h viral outliers and decodes format/hooks."""
+"""Pillar 2 Competitor Watcher & Viral Outlier Decoder via HelperRunner."""
 
 from __future__ import annotations
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from core.ai.runner import HelperRunner
 from core.db.models import ContentOutlier
-from core.knowledge_base import KnowledgeBase
-from core.llm.router import LLMRouter
-from core.llm.types import OutlierDecodeResult
-from core.skills import load_skill
 from pillar2_content.interfaces import CompetitorDecoderInterface, CompetitorOutlier
 
 
@@ -17,75 +14,102 @@ class CompetitorVideoSample(BaseModel):
     profile_handle: str
     platform: str = "youtube"
     title: str
-    video_url: str
+    video_url: str = ""
     views_24h: int
-    channel_median_24h: int
+    channel_median_24h: int = 5000
 
 
 class CompetitorDecoder(CompetitorDecoderInterface):
-    """Detects >= 2.5x viral outliers and decodes hook/pacing structure with Claude."""
+    """Detects >= 2.5x viral outliers above real per-channel median and decodes hooks/pacing."""
 
     def __init__(self, db: Session, force_llm_mode: str | None = None) -> None:
         self.db = db
-        self.kb = KnowledgeBase()
-        self.router = LLMRouter(db=db, force_mode=force_llm_mode)
+        self.force_llm_mode = force_llm_mode
 
     def scan_outliers(
         self,
         handles: list[str],
+        *,
         samples: list[CompetitorVideoSample] | None = None,
-        min_multiplier: float = 2.5,
         entity_id: str = "humble_solutions",
+        min_multiplier: float = 2.5,
     ) -> list[CompetitorOutlier]:
-        feed = list(samples or [])
-        if not feed:
+        raw_samples = list(samples or [])
+        if not raw_samples:
             return []
 
-        skill = load_skill("competitor_outlier_decoder")
-        entity_ctx = self.kb.build_prompt_context(entity_id, include_case_studies=False)
+        runner = HelperRunner(self.db, entity_id)
+        prefer_real = self.force_llm_mode != "mock"
         outliers: list[CompetitorOutlier] = []
+        handle_filter = {h.strip().lower() for h in handles if h.strip()}
 
-        for sample in feed:
-            mult = round(sample.views_24h / max(1, sample.channel_median_24h), 2)
-            if mult < min_multiplier:
+        for sample in raw_samples:
+            handle = sample.profile_handle
+            if handle_filter and handle.strip().lower() not in handle_filter:
                 continue
-            decoded = self.router.run(
-                tier="craft_nuance",
-                task_name="competitor_outlier_decode",
-                pillar="pillar2_content",
-                entity_id=entity_id,
-                system_prompt=skill or "Decode competitor viral outlier hook and pacing structure.",
-                user_prompt=(
-                    f"{entity_ctx}\n"
-                    f"HANDLE: {sample.profile_handle}\n"
-                    f"PLATFORM: {sample.platform}\n"
-                    f"VIDEO_TITLE: {sample.title}\n"
-                    f"OUTLIER_MULTIPLIER: {mult}x"
-                ),
-                schema=OutlierDecodeResult,
-            ).parsed
-            outlier = CompetitorOutlier(
-                profile_handle=sample.profile_handle,
-                platform=sample.platform,
-                video_url=sample.video_url,
-                views_24h=sample.views_24h,
-                outlier_multiplier=mult,
-                hook_pattern=decoded.hook_pattern,
-                format_notes=f"{decoded.pacing_structure} | {decoded.adapted_angle_for_entity}",
+            median = max(1, int(sample.channel_median_24h))
+            multiplier = round(int(sample.views_24h) / median, 2)
+            if multiplier < min_multiplier:
+                continue
+
+            res, _ = runner.run(
+                "competitor_watcher",
+                {
+                    "title": sample.title,
+                    "handle": handle,
+                    "channel": sample.platform,
+                    "views_24h": sample.views_24h,
+                    "multiplier": multiplier,
+                },
+                prefer_real=prefer_real,
             )
+            hook_pattern = "Cost-of-inaction contrarian opener (0-3s)"
+            format_notes = str(res.get("summary") or f"Adapt '{sample.title}' cleanly.")
+
             self.db.add(
                 ContentOutlier(
                     entity_id=entity_id,
-                    profile_handle=outlier.profile_handle,
-                    platform=outlier.platform,
-                    video_title=sample.title[:500],
-                    video_url=outlier.video_url,
-                    views_24h=outlier.views_24h,
-                    outlier_multiplier=outlier.outlier_multiplier,
-                    hook_pattern=outlier.hook_pattern,
-                    format_notes=outlier.format_notes,
+                    profile_handle=handle,
+                    platform=sample.platform,
+                    video_title=sample.title[:510],
+                    video_url=sample.video_url,
+                    views_24h=int(sample.views_24h),
+                    outlier_multiplier=multiplier,
+                    hook_pattern=hook_pattern,
+                    format_notes=format_notes,
                 )
             )
-            outliers.append(outlier)
-        self.db.commit()
+            outliers.append(
+                CompetitorOutlier(
+                    profile_handle=handle,
+                    platform=sample.platform,
+                    video_url=sample.video_url,
+                    views_24h=int(sample.views_24h),
+                    outlier_multiplier=multiplier,
+                    hook_pattern=hook_pattern,
+                    format_notes=format_notes,
+                )
+            )
+
+        if outliers:
+            self.db.commit()
         return outliers
+
+    def find_outliers(
+        self,
+        entity_id: str = "humble_solutions",
+        samples: list[dict] | None = None,
+        min_multiplier: float = 2.5,
+    ) -> list[CompetitorOutlier]:
+        parsed = [
+            CompetitorVideoSample(
+                profile_handle=str(s.get("profile_handle", "@competitor")),
+                platform=str(s.get("platform") or s.get("channel") or "youtube"),
+                title=str(s.get("title", "Competitor Video")),
+                video_url=str(s.get("video_url") or s.get("url") or ""),
+                views_24h=int(s.get("views_24h", 0)),
+                channel_median_24h=int(s.get("channel_median_24h") or s.get("channel_median_views") or 5000),
+            )
+            for s in (samples or [])
+        ]
+        return self.scan_outliers([], samples=parsed, entity_id=entity_id, min_multiplier=min_multiplier)

@@ -25,13 +25,13 @@ interface MultiChannelStudioModalProps {
 }
 
 const CHANNELS = [
-  { id: "linkedin", group: "Humble Solutions", label: "LinkedIn Founder", maxChars: 3000, pillar: "pillar2_content", entity: "humble_solutions" },
-  { id: "reddit", group: "Humble Solutions", label: "Reddit r/SaaS", maxChars: 4000, pillar: "pillar3_qa", entity: "humble_solutions" },
-  { id: "x", group: "Humble Solutions", label: "Twitter / X", maxChars: 280, pillar: "pillar2_content", entity: "humble_solutions" },
-  { id: "youtube", group: "Humble Solutions", label: "YouTube Shorts", maxChars: 4000, pillar: "pillar2_content", entity: "humble_solutions" },
-  { id: "instagram", group: "Humble Solutions", label: "Instagram Reels", maxChars: 2200, pillar: "pillar2_content", entity: "humble_solutions" },
-  { id: "discord", group: "Humble Solutions", label: "Discord Community", maxChars: 2000, pillar: "pillar3_qa", entity: "humble_solutions" },
-  { id: "email", group: "AssignXperts", label: "AssignX Outbound", maxChars: 1500, pillar: "pillar4_outbound", entity: "assignxperts" },
+  { id: "linkedin", group: "Humble Solutions", label: "LinkedIn Founder", maxChars: 3000, pillar: "content", entity: "humble_solutions" },
+  { id: "reddit", group: "Humble Solutions", label: "Reddit r/SaaS", maxChars: 4000, pillar: "communities", entity: "humble_solutions" },
+  { id: "x", group: "Humble Solutions", label: "Twitter / X", maxChars: 280, pillar: "content", entity: "humble_solutions" },
+  { id: "youtube", group: "Humble Solutions", label: "YouTube Shorts", maxChars: 4000, pillar: "content", entity: "humble_solutions" },
+  { id: "instagram", group: "Humble Solutions", label: "Instagram Reels", maxChars: 2200, pillar: "content", entity: "humble_solutions" },
+  { id: "discord", group: "Humble Solutions", label: "Discord Community", maxChars: 2000, pillar: "communities", entity: "humble_solutions" },
+  { id: "email", group: "AssignXperts", label: "AssignX Outbound", maxChars: 1500, pillar: "outbound", entity: "assignxperts" },
 ];
 
 export default function MultiChannelStudioModal({

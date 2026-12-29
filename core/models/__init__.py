@@ -2,7 +2,6 @@
 
 from core.db.models import (
     AICallRecord,
-    ApprovalItem,
     AutoApproveRule,
     Base,
     ClientDocumentVault,
@@ -19,7 +18,6 @@ from core.db.models import (
     OutcomeRecord,
     PartnerAccount,
     PartnerCommission,
-    PipelineRun,
     RunRecord,
     SendRecord,
     ShopVisitLog,
@@ -50,7 +48,6 @@ __all__ = [
     "AICall",
     "AICallRecord",
     "Account",
-    "ApprovalItem",
     "Base",
     "Client",
     "ClientHandle",
@@ -73,7 +70,6 @@ __all__ = [
     "OutcomeRecord",
     "PartnerAccount",
     "PartnerCommission",
-    "PipelineRun",
     "Run",
     "RunRecord",
     "Send",

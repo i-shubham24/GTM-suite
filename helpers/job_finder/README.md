@@ -1,6 +1,6 @@
 # job_finder
 
-- Pillar: 1. Get Listed & Win Jobs
+- Pillar: jobs
 - Model Tier: none
 
-Pull jobs from Upwork alerts, Freelancer API, and job boards with honest platform labels and deduplication.
+Pull jobs from Upwork saved-search alerts, Freelancer API, and job boards with honest platform labels and deduplication.

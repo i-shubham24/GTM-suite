@@ -1,6 +1,6 @@
 # reply_writer
 
-- Pillar: 3. Communities
+- Pillar: communities
 - Model Tier: writer
 
-Draft helpful diagnosis-first community reply with no links unless asked and zero em dashes.
+Draft diagnosis-first helpful community reply matching client voice with no links unless asked and zero em dashes.

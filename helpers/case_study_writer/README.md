@@ -1,6 +1,6 @@
 # case_study_writer
 
-- Pillar: Shared
+- Pillar: content
 - Model Tier: writer
 
-Draft verified Problem -> Solution -> Result portfolio case study from won deals using real numbers.
+Write verified Problem -> Solution -> Result case study strictly from Won Deal DB numbers.

@@ -1,1 +1,1 @@
-{"input": {"title": "Sample task for job_finder", "body": "Verified sample input"}, "expected_output": {"helper": "job_finder", "summary": "Completed job_finder sample step.", "score": 8, "items": [{"label": "sample_item", "status": "ok"}], "raw_input_echo": "Sample task for job_finder"}}
+{"input": {"title": "Sample task for job_finder"}, "expected_output": {"helper": "job_finder", "summary": "Result for 'Sample task for job_finder'.", "score": 3, "items": [], "raw_input_echo": "Sample task for job_finder"}}

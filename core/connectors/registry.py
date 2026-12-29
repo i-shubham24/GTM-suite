@@ -23,12 +23,12 @@ CONNECTOR_CATALOG: list[dict[str, Any]] = [
     {"service": "gemini", "display_name": "Gemini API", "category": "ai", "env_vars": ["GEMINI_API_KEY"], "notes": "Fast scoring, extraction & bulk checks"},
     {"service": "search_api", "display_name": "Web Search API", "category": "discovery", "env_vars": ["BRAVE_SEARCH_API_KEY"], "notes": "Replaces dead Reddit RSS for community search"},
     {"service": "freelancer", "display_name": "Freelancer.com API", "category": "discovery", "env_vars": ["FREELANCER_OAUTH_TOKEN"], "notes": "Official public project search"},
-    {"service": "upwork", "display_name": "Upwork Email Alerts / GraphQL", "category": "discovery", "env_vars": ["UPWORK_CLIENT_ID"], "notes": "RSS ended Aug 2024; manual bid submit"},
+    {"service": "upwork", "display_name": "Upwork Email Alerts / GraphQL", "category": "discovery", "env_vars": ["UPWORK_CLIENT_ID", "UPWORK_ALERT_WEBHOOK_URL"], "notes": "RSS ended Aug 2024; requires GraphQL token + email-alert feed"},
     {"service": "youtube", "display_name": "YouTube Data API v3", "category": "discovery", "env_vars": ["YOUTUBE_API_KEY"], "notes": "Real channel medians and topic stats"},
     {"service": "postiz", "display_name": "Postiz Social Scheduler", "category": "delivery", "env_vars": ["POSTIZ_API_URL", "POSTIZ_API_KEY"], "notes": "Publishes YT, TikTok, IG, LinkedIn, X, FB"},
     {"service": "apollo", "display_name": "Apollo Lead Data", "category": "discovery", "env_vars": ["APOLLO_API_KEY"], "notes": "Verified B2B ICP companies and contacts"},
     {"service": "email_verifier", "display_name": "Email Verifier", "category": "discovery", "env_vars": ["HUNTER_API_KEY"], "notes": "Drops risky emails before sequence push"},
-    {"service": "instantly", "display_name": "Cold Email Sender (Instantly/Smartlead)", "category": "delivery", "env_vars": ["OUTBOUND_WEBHOOK_URL"], "notes": "Secondary warmed domains only"},
+    {"service": "instantly", "display_name": "Cold Email Sender (Instantly/Smartlead)", "category": "delivery", "env_vars": ["INSTANTLY_API_KEY"], "notes": "Instantly/Smartlead API on warmed secondary domains"},
     {"service": "crawl4ai", "display_name": "Website Reader (Crawl4AI / Playwright)", "category": "discovery", "env_vars": [], "notes": "Extracts clean site facts for outbound personalization"},
     {"service": "gem_apify", "display_name": "GeM & CPPP Tenders Scraper", "category": "discovery", "env_vars": ["APIFY_API_TOKEN"], "notes": "Pulls public bid lists + PDF requirements"},
     {"service": "places", "display_name": "Google Places API", "category": "discovery", "env_vars": ["GOOGLE_PLACES_API_KEY"], "notes": "Finds local shops for Offline visits"},
@@ -73,13 +73,14 @@ def evaluate_health(row: ConnectionRecord) -> ConnectorHealth:
         )
 
     if missing:
+        status_label = "incomplete" if row.service == "upwork" else "missing_key"
         return ConnectorHealth(
             service=row.service,
             display_name=row.display_name or spec.get("display_name", row.service),
             category=row.category or spec.get("category", "connector"),
             mode="real",
             healthy=False,
-            status="missing_key",
+            status=status_label,
             detail=f"Missing required key(s): {', '.join(missing)}. Add key or switch back to Practice.",
             requires_env_vars=req_vars,
         )

@@ -1,6 +1,6 @@
 # shop_finder
 
-- Pillar: 6. Offline & Partners
+- Pillar: offline
 - Model Tier: none
 
-Pull local businesses by area/category and score missing-website/GBP opportunity.
+Find local stores by area/category and prioritize businesses lacking websites or strong Google Maps presence.

@@ -79,20 +79,25 @@ class UpworkRealConnector(BaseConnector):
     display_name = "Upwork GraphQL / Alerts"
     category = "discovery"
 
-    def __init__(self, client_id_token: str) -> None:
+    def __init__(self, client_id_token: str, alert_feed_url: str = "") -> None:
         self.token = client_id_token
+        self.alert_feed_url = alert_feed_url
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.token)
+        ok = bool(self.token and self.alert_feed_url)
         return ConnectorHealth(
             service=self.service,
             display_name=self.display_name,
             category=self.category,
             mode="real",
             healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Upwork OAuth / saved-alert feed configured (manual bid submission only)." if ok else "UPWORK_CLIENT_ID missing.",
-            requires_env_vars=["UPWORK_CLIENT_ID"],
+            status="healthy" if ok else "incomplete",
+            detail=(
+                "Upwork GraphQL + Gmail alert parser feed active (manual bid submission)."
+                if ok
+                else "Upwork needs both UPWORK_CLIENT_ID and UPWORK_ALERT_WEBHOOK_URL (Gmail alert parser)."
+            ),
+            requires_env_vars=["UPWORK_CLIENT_ID", "UPWORK_ALERT_WEBHOOK_URL"],
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002

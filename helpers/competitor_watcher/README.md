@@ -1,6 +1,6 @@
 # competitor_watcher
 
-- Pillar: 2. Content
+- Pillar: content
 - Model Tier: writer
 
-Identify true >= 2.5x per-channel median video outliers and decode hook/format patterns.
+Find genuine >= 2.5x per-channel median video outliers and decode hook/pacing formats.

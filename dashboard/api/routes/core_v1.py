@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from core.ai.runner import HelperRunner
 from core.connectors.registry import (
     check_connection_health,
     is_practice_mode_active,
@@ -19,9 +20,11 @@ from core.connectors.registry import (
     toggle_connection_mode,
 )
 from core.db.connection import get_db
-from core.db.models import ApprovalItem, OutboundLead, RunRecord, UserAccount
+from core.db.models import RunRecord, UserAccount
 from core.jobs.runner import DEFAULT_WORKFLOW_SCHEDULE, UnifiedJobRunner
 from core.models.scope import require_client_id, scoped_select
+from core.workflow.engine import WorkflowEngine
+from core.workflow.gates import evaluate_lead_gates
 from dashboard.api.auth import require_auth
 
 router = APIRouter(prefix="/api", tags=["core_v1"])
@@ -155,57 +158,97 @@ def get_today_tasks(
     entity_id: str = Query(default="humble_solutions"),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Build up to 15 plain-English Today tasks strictly scoped to the selected client."""
-    cid = require_client_id(entity_id)
-    tasks: list[dict[str, Any]] = []
+    """Build up to 15 plain-English Today tasks identically to UnifiedJobRunner.daily_planner."""
+    runner = UnifiedJobRunner(db, entity_id)
+    tasks = runner.build_today_tasks(max_items=15)
+    return {"entity_id": runner.client_id, "count": len(tasks), "tasks": tasks}
 
-    pending_approvals = db.scalars(
-        scoped_select(ApprovalItem, cid, ApprovalItem.status == "pending")
-        .order_by(desc(ApprovalItem.intent_score), desc(ApprovalItem.id))
-        .limit(8)
-    ).all()
-    for item in pending_approvals:
-        tab = "inbox"
-        tasks.append({
-            "id": f"approval-{item.id}",
-            "title": f"Review & Approve ({item.platform}): {item.title[:80]}",
-            "pillar": item.pillar,
-            "origin": item.origin,
-            "score": item.intent_score,
-            "action_label": "Open Inbox",
-            "target_tab": tab,
-        })
 
-    if len(tasks) < 15:
-        leads = db.scalars(
-            scoped_select(OutboundLead, cid, OutboundLead.status.in_(("new", "qualified", "drafted")))
-            .order_by(desc(OutboundLead.icp_score), desc(OutboundLead.id))
-            .limit(15 - len(tasks))
-        ).all()
-        for lead in leads:
-            is_gem = lead.track == "gem_portal"
-            tasks.append({
-                "id": f"lead-{lead.id}",
-                "title": f"{'Review tender' if is_gem else 'Check lead'}: {lead.company_name}",
-                "pillar": "tenders" if is_gem else "outbound",
-                "origin": lead.origin,
-                "score": lead.icp_score,
-                "action_label": "Open Govt Tenders" if is_gem else "Open Outbound",
-                "target_tab": "gem_portal" if is_gem else "outbound",
-            })
+class InboundCaptureIn(BaseModel):
+    entity_id: str = "humble_solutions"
+    contact_name: str = ""
+    contact_email: str = ""
+    company_name: str = ""
+    requested_service: str = ""
+    inquiry_type: str = "demo"
+    body: str
 
-    if not tasks:
-        tasks.append({
-            "id": "starter-scan",
-            "title": "Run Find + Check across Jobs or Communities to fill today's Inbox",
-            "pillar": "shared",
-            "origin": "manual",
-            "score": 8,
-            "action_label": "Open Settings -> Connections",
-            "target_tab": "clients_handles",
-        })
 
-    return {"entity_id": cid, "count": len(tasks[:15]), "tasks": tasks[:15]}
+@router.post("/inbound/capture", dependencies=[Depends(require_auth)])
+def capture_inbound_lead(payload: InboundCaptureIn, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Section 5.7 Inbound Desk: 3 Lead Gates -> safe <120w first reply -> Inbox / Telegram alert."""
+    cid = require_client_id(payload.entity_id)
+    runner = HelperRunner(db, cid)
+    scored, _, _ = runner.run_with_meta(
+        "lead_checker_threads",
+        {"title": payload.requested_service or payload.company_name, "body": payload.body},
+        prefer_real=True,
+    )
+    score = int(scored["score"])
+    gate = evaluate_lead_gates(
+        db,
+        client_id=cid,
+        title=payload.company_name or payload.contact_name,
+        body=payload.body,
+        score=score,
+        email=payload.contact_email,
+        company_name=payload.company_name,
+        inquiry_type=payload.inquiry_type,
+        requested_service=payload.requested_service,
+    )
+    engine = WorkflowEngine(db, cid)
+    ext_id = f"inb-{abs(hash((cid, payload.contact_email, payload.body[:80]))) % 10_000_000}"
+    find, _ = engine.ingest_find(
+        pillar="inbound",
+        platform="website_form",
+        external_id=ext_id,
+        title=f"Inbound: {payload.company_name or payload.contact_name or payload.contact_email}",
+        body=payload.body,
+        origin="manual",
+    )
+    opp = engine.score_find(
+        find,
+        score=max(score, 7) if not gate.ai_block_reason else score,
+        reasons=list(scored.get("reasons", [])) + ([gate.dedup_audit_note] if gate.dedup_audit_note else []),
+        matched_service=payload.requested_service or scored.get("matched_service", ""),
+        tier=gate.tier,
+        tier_signals=gate.tier_signals,
+        assigned_owner=gate.kept_owner,
+    )
+    if opp.status == "skipped":
+        # Inbound traps still enter human Inbox flagged for clarifying check
+        opp.status = "qualified"
+
+    if not gate.may_ai_speak:
+        reply_text = f"Hi {payload.contact_name.split()[0] if payload.contact_name else 'there'}, I am routing your request to our founder so we can give you an accurate answer."
+        ai_mode = "none"
+    else:
+        written, ai_mode, _ = runner.run_with_meta(
+            "inbound_replier",
+            payload.model_dump(),
+            prefer_real=True,
+        )
+        reply_text = str(written["reply_text"])
+
+    draft = engine.save_draft(opp, kind="reply", text=reply_text, ai_mode=ai_mode)
+    inbox = engine.push_to_inbox(
+        opp,
+        draft,
+        assignee=gate.kept_owner,
+        priority=9 if gate.tier == 1 else 6,
+        channel_label=payload.contact_email or "Inbound Form",
+        safety_flags=[f"tier_{gate.tier}", "human_only" if not gate.may_ai_speak else "inbound_fast_reply"],
+        workflow_name="inbound_desk",
+    )
+    db.commit()
+    return {
+        "inbox_id": inbox.id,
+        "tier": gate.tier,
+        "owner": gate.kept_owner,
+        "may_ai_speak": gate.may_ai_speak,
+        "dedup_matched": gate.dedup_matched,
+        "reply_text": reply_text,
+    }
 
 
 @router.get("/users", dependencies=[Depends(require_auth)])

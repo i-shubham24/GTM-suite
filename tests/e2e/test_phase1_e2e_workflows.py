@@ -17,19 +17,23 @@ def test_all_6_pillars_end_to_end_workflows_and_client_isolation(isolated_db: Se
     humble_runner = UnifiedJobRunner(isolated_db, "humble_solutions")
     assignx_runner = UnifiedJobRunner(isolated_db, "assignxperts")
 
-    # Run all workflows in Practice Mode for Humble Solutions
+    # Run Humble Solutions active workflows cleanly
     for wf in (
         "jobs_find_check",
         "communities_find_check",
         "content_competitor_watch",
-        "outbound_reply_sorter",
-        "tenders_find_read",
         "offline_shop_scan",
+        "inbound_desk",
         "daily_planner",
     ):
         run = humble_runner.run_workflow(wf, trigger="button", limit=8)
         assert run.status == "completed"
         assert run.client_id == "humble_solutions"
+
+    # Out-of-scope AssignXperts workflows are skipped for Humble Solutions
+    for inactive_wf in ("outbound_reply_sorter", "tenders_find_read"):
+        skipped = humble_runner.run_workflow(inactive_wf, trigger="button", limit=5)
+        assert skipped.status == "skipped"
 
     # Competitor watcher must NOT flag all videos (true >= 2.5x median yields ~15% of 100 videos)
     content_opps = isolated_db.scalars(
@@ -47,7 +51,7 @@ def test_all_6_pillars_end_to_end_workflows_and_client_isolation(isolated_db: Se
     assert len(humble_finds) > 0
 
     # Verify AssignXperts run stays completely isolated
-    ax_run = assignx_runner.run_workflow("outbound_reply_sorter", trigger="button", limit=5)
+    ax_run = assignx_runner.run_workflow("outbound_lead_find", trigger="button", limit=5)
     assert ax_run.status == "completed"
     ax_inbox = isolated_db.scalars(scoped_select(InboxItemRecord, "assignxperts")).all()
     assert len(ax_inbox) >= 1
@@ -60,7 +64,7 @@ def test_all_6_pillars_end_to_end_workflows_and_client_isolation(isolated_db: Se
     assert first_opp is not None and first_opp.status == "in_inbox"
 
     eng.decide_inbox_item(first_inbox, decision="approved", edited_text="Updated approved outbound email.")
-    assert first_opp.status == "approved"
+    assert first_opp.status in ("approved", "handed_off")
 
     practice_send = eng.record_send(first_opp, channel="instantly", send_mode="practice", inbox_item=first_inbox)
     assert practice_send.send_mode == "practice"

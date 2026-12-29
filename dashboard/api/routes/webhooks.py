@@ -15,6 +15,7 @@ from core.crm.webhooks import process_calcom_booking, verify_calcom_signature
 from core.db.connection import get_db
 from core.db.models import CRMDeal, SuppressionEntry
 from core.models.scope import scoped_select
+from core.workflow.inbox_service import to_ui_item_dict
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
@@ -135,8 +136,8 @@ async def telegram_callback_webhook(request: Request, db: Session = Depends(get_
 
     if action == "approve":
         item = approve_item(db, approval_id, publish_now=False, reviewed_by="telegram_mobile")
-        return {"ok": True, "approval_id": item.id, "status": item.status}
+        return {"ok": True, "approval_id": item.id, "status": to_ui_item_dict(item)["status"]}
     if action == "reject":
         item = reject_item(db, approval_id, reason="Rejected via Telegram", reviewed_by="telegram_mobile")
-        return {"ok": True, "approval_id": item.id, "status": item.status}
+        return {"ok": True, "approval_id": item.id, "status": to_ui_item_dict(item)["status"]}
     return {"ok": True, "ignored": True}

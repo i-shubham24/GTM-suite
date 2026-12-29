@@ -1,4 +1,4 @@
-"""Deterministic generator for realistic recorded Phase 1 practice fixtures."""
+"""Recorded-style realistic Practice fixtures strictly scoped by target_client."""
 
 from __future__ import annotations
 
@@ -15,58 +15,30 @@ def _write_jsonl(name: str, rows: list[dict]) -> None:
 
 
 def build_jobs_fixture() -> list[dict]:
-    """60 realistic job posts across Upwork, Freelancer, and Job Boards with labelled fit scores (2..9)."""
-    anchors = [
-        ("job-01", "upwork", "Need Shopify Plus developer to speed up checkout LCP from 4.6s to under 2s", "US Shopify store losing mobile conversion on checkout; need full Core Web Vitals optimization and monthly AMC support. Budget $3,500 + retainer.", 9, "tech_amc", "US", "contract"),
-        ("job-02", "freelancer", "Looking for white-label Next.js and FastAPI partner for marketing agency overflow", "UK digital agency needs ongoing development partner for client builds and maintenance retainers.", 9, "tech_outsourcing", "UK", "contract"),
-        ("job-03", "upwork", "Payments Operations Specialist (Full-time W2 Payroll Role)", "Handle daily payment reconciliation, chargeback queues, ACH settlement spreadsheets, and banking compliance.", 2, "none", "US", "full_time"),
-        ("job-04", "job_board", "Remotive: Senior Backend Security Auditor (Kubernetes & Go)", "Full-time remote security engineer managing internal IAM and SOC2 controls.", 2, "none", "EU", "full_time"),
-        ("job-05", "upwork", "Monthly WordPress Security & Uptime Maintenance Retainer (12 client sites)", "Australian agency wants fixed monthly AMC covering backups, malware monitoring, and plugin updates.", 9, "tech_amc", "AU", "contract"),
-        ("job-06", "freelancer", "B2B SaaS SEO & Technical Content Retainer ($2,000/mo)", "Canadian SaaS team wants organic search audit, schema cleanup, and monthly growth execution.", 8, "marketing_retainer", "CA", "contract"),
-        ("job-07", "upwork", "Free unpaid internship for student React learner", "Zero budget student school project looking for free volunteer tutor.", 1, "none", "global", "unpaid"),
-        ("job-08", "freelancer", "React + Node SaaS MVP rebuild + conversion portfolio site", "London fintech startup needs production UI overhaul and lead capture funnel in 6 weeks.", 8, "web_portfolio", "UK", "contract"),
-        ("job-09", "upwork", "Manual Data Entry Clerk for PDF Invoices ($4/hr)", "Copy rows from scanned invoices into Excel overnight.", 2, "none", "global", "contract"),
-        ("job-10", "job_board", "HN Who's Hiring: Contract Next.js + Python Platform Lead", "Series A US B2B SaaS open to external agency sprint pod ($12k/mo contract).", 8, "tech_outsourcing", "US", "contract"),
+    """Diverse job posts across Upwork, Freelancer, and Remotive/HN Job Boards for Humble Solutions."""
+    entries = [
+        ("job-01", "upwork", "humble_solutions", "Shopify Plus Checkout LCP Speed Optimization + Monthly AMC", "US storefront losing Apple Pay mobile orders at 4.6s LCP. Need theme audit, staging pipeline, and ongoing maintenance retainer ($3,200 + $800/mo).", 9, "tech_amc", "US", "contract"),
+        ("job-02", "freelancer", "humble_solutions", "White-Label Next.js & FastAPI Partner for UK Digital Agency", "We run SEO/PPC retainers for 14 clients and need an invisible engineering pod for builds and monthly upkeep.", 9, "tech_outsourcing", "UK", "contract"),
+        ("job-03", "upwork", "humble_solutions", "Payments Operations Specialist (Full-time W2 Payroll Role)", "Handle daily payment reconciliation, chargeback queues, ACH settlement spreadsheets, and banking compliance.", 2, "none", "US", "full_time"),
+        ("job-04", "job_board", "humble_solutions", "Remotive: Staff Kubernetes IAM Security Engineer (Full-time)", "Internal salaried security engineer for SOC2 audits and enterprise IAM.", 2, "none", "EU", "full_time"),
+        ("job-05", "upwork", "humble_solutions", "WordPress Multi-Site Security & Uptime Maintenance Retainer (12 sites)", "Australian agency wants fixed monthly AMC covering off-site backups, malware scans, and staged plugin updates.", 9, "tech_amc", "AU", "contract"),
+        ("job-06", "freelancer", "humble_solutions", "Technical SEO & Landing Conversion Audit for Canadian SaaS", "Organic traffic stalled after migration; need Core Web Vitals cleanup and monthly SEO retainer.", 8, "marketing_retainer", "CA", "contract"),
+        ("job-07", "upwork", "humble_solutions", "Free unpaid volunteer tutor for college React assignment", "Student project with zero budget looking for free mentorship.", 1, "none", "global", "unpaid"),
+        ("job-08", "freelancer", "humble_solutions", "SaaS Conversion Website Redesign + Cal.com Booking Funnel", "London fintech startup needs Next.js conversion hub before Series A press.", 8, "web_portfolio", "UK", "contract"),
+        ("job-09", "upwork", "humble_solutions", "Overnight PDF Invoice Data Entry Clerk ($4/hr)", "Manual copy-paste from scanned PDF receipts into spreadsheets.", 2, "none", "global", "contract"),
+        ("job-10", "job_board", "humble_solutions", "HN Who's Hiring: Contract Frontend + Python Sprint Pod ($10k/mo)", "US logistics SaaS open to external agency sprint pod for dashboard revamp.", 8, "tech_outsourcing", "US", "contract"),
+        ("job-11", "upwork", "assignxperts", "Enterprise Ops Task Assignment & SLA Workflow Consultant", "Looking for software solution like AssignX to track multi-branch SOP handoffs.", 9, "assignx_saas", "US", "contract"),
+        ("job-12", "freelancer", "humble_solutions", "Shopify Checkout Bugfix After App Install (Urgent Fix)", "Mobile cart drawer throws 500 error in UK store; need reliable developer ASAP.", 9, "tech_amc", "UK", "contract"),
     ]
     rows: list[dict] = []
-    domains = [
-        ("Shopify checkout speed optimization", "tech_amc", 9, "US"),
-        ("Next.js agency white-label development", "tech_outsourcing", 9, "UK"),
-        ("Technical SEO & performance marketing retainer", "marketing_retainer", 8, "CA"),
-        ("Website redesign & Cal.com conversion funnel", "web_portfolio", 8, "AU"),
-        ("Legacy PHP CRM maintenance & bugfix AMC", "tech_amc", 7, "EU"),
-        ("SaaS analytics dashboard sprint pod", "tech_outsourcing", 7, "US"),
-        ("Customer Support Tier-1 Call Center Rep", "none", 2, "US"),
-        ("Graphic T-Shirt Illustrator for Etsy Store", "none", 2, "global"),
-        ("Desktop IT Helpdesk Cable Installer (On-site)", "none", 1, "CA"),
-        ("Crypto Meme Token Community Moderator", "none", 2, "global"),
-    ]
-    for eid, plat, title, body, label, svc, reg, jtype in anchors:
+    for eid, plat, target_client, title, body, score, svc, reg, jtype in entries:
         rows.append({
             "external_id": eid,
             "platform": plat,
+            "target_client": target_client,
             "title": title,
             "body": body,
             "url": f"https://example.invalid/jobs/{eid}",
-            "expected_score": label,
-            "expected_service": svc,
-            "region": reg,
-            "job_type": jtype,
-            "origin": "sample",
-        })
-    platforms = ("upwork", "freelancer", "job_board")
-    for idx in range(11, 61):
-        topic, svc, score, reg = domains[(idx - 11) % len(domains)]
-        plat = platforms[idx % len(platforms)]
-        is_trap = score <= 3
-        jtype = "full_time" if is_trap and idx % 2 == 0 else "contract"
-        budget = "$20/hr" if is_trap else "$2,800 project + $900/mo AMC"
-        rows.append({
-            "external_id": f"job-{idx:02d}",
-            "platform": plat,
-            "title": f"{topic} ({reg} #{idx})",
-            "body": f"{'Internal salaried role' if is_trap else 'Agency / client project'} seeking {topic}. Estimated {budget}.",
-            "url": f"https://example.invalid/jobs/job-{idx:02d}",
             "expected_score": score,
             "expected_service": svc,
             "region": reg,
@@ -77,89 +49,64 @@ def build_jobs_fixture() -> list[dict]:
 
 
 def build_threads_fixture() -> list[dict]:
-    """80 realistic community Q/A threads incl. traps (Show HN, homework, memes, job seekers) and strong buyer pain."""
-    anchors = [
-        ("th-01", "reddit", "r/shopify", "Need a reliable dev to fix my Shopify checkout before Friday promos", "Checkout throws 502 on mobile Apple Pay and Lighthouse LCP is 5.1s. Ready to hire a contractor or agency.", 9, "tech_amc", "US"),
-        ("th-02", "reddit", "r/WordPress", "Anyone know how to stop WordPress sites getting hacked after plugin updates?", "Two client sites in Berlin got hit with redirect malware this month. Looking for an ongoing maintenance & security partner.", 9, "tech_amc", "EU"),
-        ("th-03", "hackernews", "Hacker News", "Show HN: I built a tiny Rust CLI for parsing TOML files over the weekend", "Open source side project just for fun, curious what folks think of the syntax.", 2, "none", "global"),
-        ("th-04", "stackexchange", "Stack Overflow", "Homework help: Why does my React useEffect infinite loop in CS101 lab?", "My professor wants me to fix state updates in a toy todo assignment due tonight.", 1, "none", "global"),
-        ("th-05", "linkedin", "LinkedIn Founder Post", "Drowning in client dev overflow — need white-label Next.js agency partner (UK)", "We signed 4 SEO retainers this month and our web team is booked solid for 8 weeks.", 9, "tech_outsourcing", "UK"),
-        ("th-06", "reddit", "r/SaaS", "Fresh CS graduate looking for a frontend internship in Canada", "Attached my resume below, happy to work anywhere for experience.", 2, "none", "CA"),
-        ("th-07", "quora", "Quora Business", "Why are we spending $4k/mo on Google Ads when our landing page converts at 0.4%?", "Australian B2B clinic wants conversion audit, website redesign, and technical SEO.", 8, "marketing_retainer", "AU"),
-        ("th-08", "discord", "Discord #founders-help", "Funny SaaS pricing meme thread — drop your best screenshots", "Just sharing memes from SaaStr today, nothing serious.", 1, "none", "global"),
-        ("th-09", "reddit", "r/operations", "Multi-branch clinics wasting 14 hours/week tracking handoffs in spreadsheets", "Looking for task assignment and SOP compliance software with role permissions.", 9, "assignx_saas", "US"),
-        ("th-10", "substack", "Substack Founder Notes", "Looking for an external tech partner to handle ongoing client AMC retainers", "Our creative agency keeps losing hosting/maintenance tickets and needs a 20% partner.", 8, "tech_outsourcing", "US"),
+    """Diverse community Q/A threads incl. non-buyer coding traps, student homework, Show HN, and real buyer pain."""
+    entries = [
+        ("th-01", "reddit", "humble_solutions", "r/shopify", "Need a reliable dev to fix my Shopify checkout before Friday promos", "Checkout throws 502 on mobile Apple Pay and Lighthouse LCP is 5.1s. Ready to hire a contractor or agency.", 9, "tech_amc", "US"),
+        ("th-02", "reddit", "humble_solutions", "r/WordPress", "Anyone know how to stop WordPress sites getting hacked after plugin updates?", "Two client sites in Berlin got hit with redirect malware this month. Looking for an ongoing maintenance & security partner.", 9, "tech_amc", "EU"),
+        ("th-03", "hackernews", "both", "Hacker News", "Show HN: I built a tiny Rust CLI for parsing TOML files over the weekend", "Open source side project just for fun, MIT licensed, curious what folks think.", 2, "none", "global"),
+        ("th-04", "stackexchange", "both", "Stack Overflow", "Why does my React useEffect infinite loop run on state update?", "Trying to learn JavaScript async fetch in my semester lab assignment.", 1, "none", "global"),
+        ("th-05", "stackexchange", "both", "Stack Overflow", "Python asyncio TypeError: coroutine was never awaited", "How do I await this helper inside my unit script? Compile error in local IDE.", 1, "none", "global"),
+        ("th-06", "stackexchange", "both", "Stack Overflow", "Java NullPointerException inside stream map filter", "Student assignment throwing exception on line 14.", 1, "none", "global"),
+        ("th-07", "linkedin", "humble_solutions", "LinkedIn Founder Post", "Drowning in client dev overflow — need white-label Next.js agency partner (UK)", "We signed 4 SEO retainers this month and our web team is booked solid for 8 weeks.", 9, "tech_outsourcing", "UK"),
+        ("th-08", "reddit", "both", "r/SaaS", "Fresh CS graduate looking for a frontend internship in Canada", "Attached my resume below, happy to work for mentorship.", 2, "none", "CA"),
+        ("th-09", "quora", "humble_solutions", "Quora Business", "Spending $4k/mo on Google Ads while landing page converts at 0.4%", "Australian clinic wants conversion audit, website redesign, and technical SEO retainer.", 8, "marketing_retainer", "AU"),
+        ("th-10", "discord", "both", "Discord #founders-help", "Funny SaaS pricing meme thread — drop your screenshots", "Just sharing memes today, nothing serious.", 1, "none", "global"),
+        ("th-11", "reddit", "assignxperts", "r/operations", "Multi-branch clinics wasting 14 hours/week tracking handoffs in spreadsheets", "Looking for task assignment and SLA compliance software with branch audit logs.", 9, "assignx_saas", "US"),
+        ("th-12", "substack", "humble_solutions", "Substack Founder Notes", "Need an invisible tech partner for ongoing client AMC retainers (20% share)", "Creative agency losing maintenance tickets and looking for white-label engineering.", 8, "tech_outsourcing", "US"),
     ]
-    rows: list[dict] = []
-    for eid, plat, ch, title, body, label, svc, reg in anchors:
-        rows.append({
+    return [
+        {
             "external_id": eid,
             "platform": plat,
+            "target_client": target_client,
             "channel_label": ch,
             "title": title,
             "body": body,
             "url": f"https://example.invalid/threads/{eid}",
-            "expected_intent": label,
-            "expected_service": svc,
-            "region": reg,
-            "origin": "sample",
-        })
-    patterns = [
-        ("reddit", "r/agency", "White-label React & FastAPI overflow partner needed for Q1 client sprints", "Seeking reliable dev shop in US/UK timezones for recurring build + AMC work.", 9, "tech_outsourcing", "UK"),
-        ("reddit", "r/ecommerce", "Shopify store speed crashed after app installs — agency recommendation?", "Conversion dropped 22% in Canada; need speed rescue and monthly monitoring.", 8, "tech_amc", "CA"),
-        ("linkedin", "LinkedIn B2B", "Looking for technical SEO + performance marketing agency on monthly retainer", "Need clear reporting and conversion rate fixes for our US SaaS.", 8, "marketing_retainer", "US"),
-        ("quora", "Quora SaaS", "How do growing logistics teams eliminate spreadsheet task chasing?", "Need structured task delegation, SLA timers, and branch audit logs.", 8, "assignx_saas", "AU"),
-        ("hackernews", "Hacker News", "Show HN: Minimalist Pomodoro timer written in Zig", "Built this for fun, MIT licensed, feedback welcome.", 2, "none", "global"),
-        ("stackexchange", "Stack Overflow", "University Data Structures Homework: Dijkstra shortest path bug", "Getting NullPointerException in Java lab assignment.", 1, "none", "global"),
-        ("reddit", "r/webdev", "Meme Monday: CSS centering struggles in 2026", "Haha just venting about flexbox memes.", 1, "none", "global"),
-        ("reddit", "r/forhire", "Junior dev looking for $15/hr part-time mentorship", "Looking to get hired as an apprentice.", 2, "none", "global"),
-        ("facebook", "FB Shopify Founders", "Website keeps going down under Meta ad traffic — need emergency dev + AMC", "Looking for permanent technical team on monthly retainer.", 9, "tech_amc", "AU"),
-        ("discord", "Discord #ops-leads", "We keep missing branch SOP handoffs every Monday shift", "Is there a lightweight ops tool like AssignX to track team tasks?", 8, "assignx_saas", "UK"),
-    ]
-    for idx in range(11, 81):
-        plat, ch, title, body, intent, svc, reg = patterns[(idx - 11) % len(patterns)]
-        rows.append({
-            "external_id": f"th-{idx:02d}",
-            "platform": plat,
-            "channel_label": ch,
-            "title": f"{title} (#{idx})",
-            "body": body,
-            "url": f"https://example.invalid/threads/th-{idx:02d}",
             "expected_intent": intent,
             "expected_service": svc,
             "region": reg,
             "origin": "sample",
-        })
-    return rows
+        }
+        for eid, plat, target_client, ch, title, body, intent, svc, reg in entries
+    ]
 
 
 def build_youtube_fixture() -> list[dict]:
-    """5 real-shaped YouTube competitor channels x 20 videos each (only ~15% >= 2.5x channel median)."""
+    """Client-isolated YouTube competitor stats (20 videos each; true >= 2.5x median outliers only)."""
     channels = [
-        ("@agency_growth_lab", 4200, "B2B agency retainers & white-label delivery"),
-        ("@shopify_cro_insider", 6800, "Shopify checkout speed & CRO teardowns"),
-        ("@ops_automation_hq", 3100, "Multi-branch SOP & AssignX workflow automation"),
-        ("@saas_seo_sprint", 5400, "Technical SEO & conversion funnels"),
-        ("@gov_tender_desk", 2600, "GeM & enterprise compliance walkthroughs"),
+        ("@agency_growth_lab", "humble_solutions", 4200, "Agency white-label retainers & delivery SLAs"),
+        ("@shopify_cro_insider", "humble_solutions", 6800, "Shopify checkout speed & Core Web Vitals rescues"),
+        ("@saas_seo_sprint", "humble_solutions", 5400, "Technical SEO & conversion funnels"),
+        ("@ops_automation_hq", "assignxperts", 3100, "Multi-branch SOP & AssignX workflow automation"),
+        ("@gov_tender_desk", "assignxperts", 2600, "GeM & enterprise procurement workflows"),
     ]
     rows: list[dict] = []
-    for c_idx, (handle, base_median, theme) in enumerate(channels):
-        videos: list[dict] = []
+    for c_idx, (handle, target_client, base_median, theme) in enumerate(channels):
+        videos = []
         for v_idx in range(1, 21):
-            # True outlier distribution: only 3 out of 20 videos are >= 2.5x median
-            if v_idx in (4, 11, 18):
-                views = int(base_median * (2.7 + (v_idx % 3) * 0.4))
-            else:
-                views = int(base_median * (0.65 + ((v_idx + c_idx) % 7) * 0.14))
+            is_outlier = v_idx in (4, 11, 18)
+            views = int(base_median * (2.8 + (v_idx % 3) * 0.35)) if is_outlier else int(base_median * (0.65 + ((v_idx + c_idx) % 7) * 0.12))
             videos.append({
                 "video_id": f"yt-{c_idx+1}-{v_idx:02d}",
-                "title": f"{theme}: Case Breakdown #{v_idx}",
+                "title": f"{theme} teardown episode {v_idx}",
                 "url": f"https://youtube.com/watch?v=sample_{c_idx+1}_{v_idx:02d}",
                 "views": views,
                 "published_days_ago": v_idx * 3,
             })
         rows.append({
             "profile_handle": handle,
+            "target_client": target_client,
             "platform": "youtube",
             "profile_url": f"https://www.youtube.com/{handle}",
             "recorded_median_views": base_median,
@@ -170,87 +117,115 @@ def build_youtube_fixture() -> list[dict]:
 
 
 def build_apollo_fixture() -> list[dict]:
-    """25 Apollo-shaped B2B ICP prospects clearly marked origin=sample."""
-    companies = [
-        ("Meridian Clinics Group", "https://meridianclinics.example", "ops@meridianclinics.example", "US", "Healthcare Ops", 9, "Hiring 3 branch coordinators; reporting stuck in spreadsheets"),
-        ("Thames Logistics Ltd", "https://thameslogistics.example", "coo@thameslogistics.example", "UK", "Supply Chain", 9, "Multi-depot dispatch delays and SLA misses"),
-        ("MaplePeak Commerce", "https://maplepeak.example", "founder@maplepeak.example", "CA", "Ecommerce Agency", 8, "Agency scaling retainers needing white-label Next.js & AMC support"),
-        ("HarbourBridge Accounting", "https://harbourbridge.example", "admin@harbourbridge.example", "AU", "Multi-office Finance", 8, "Manual client onboarding checklists across 4 offices"),
-        ("NordicCraft Retail", "https://nordiccraft.example", "tech@nordiccraft.example", "EU", "Retail Ops", 7, "Legacy store maintenance and task tracking friction"),
+    """Client-isolated Apollo-shaped sample leads."""
+    entries = [
+        ("apollo-ax-1", "assignxperts", "Meridian Clinics Group", "https://meridianclinics.example", "ops@meridianclinics.example", True, "US", "Healthcare Ops", 9, "Hiring 3 branch coordinators; manual spreadsheet SLA tracking"),
+        ("apollo-ax-2", "assignxperts", "Thames Logistics Ltd", "https://thameslogistics.example", "coo@thameslogistics.example", True, "UK", "Supply Chain", 9, "Multi-depot dispatch delays and recurring escalation bottlenecks"),
+        ("apollo-ax-3", "assignxperts", "HarbourBridge Accounting", "https://harbourbridge.example", "admin@harbourbridge.example", True, "AU", "Multi-office Finance", 8, "Manual client onboarding checklists across 4 offices"),
+        ("apollo-ax-4", "assignxperts", "CatchAll Unverified Co", "https://catchall.example", "info@catchall.example", False, "US", "General", 3, "Unverified catch-all mailbox; skip outbound push"),
+        ("apollo-hs-1", "humble_solutions", "MaplePeak Creative Agency", "https://maplepeak.example", "founder@maplepeak.example", True, "CA", "Marketing Agency", 9, "SEO agency scaling client retainers needing white-label Next.js & AMC pod"),
     ]
-    rows: list[dict] = []
-    for idx in range(1, 26):
-        comp, site, email, reg, ind, score, note = companies[(idx - 1) % len(companies)]
-        suffix = "" if idx <= 5 else f" Division {idx}"
-        rows.append({
-            "external_id": f"apollo-{idx:02d}",
-            "company_name": f"{comp}{suffix}",
+    return [
+        {
+            "external_id": eid,
+            "target_client": tc,
+            "company_name": comp,
             "website": site,
             "contact_email": email,
-            "email_verified": idx % 5 != 0,
+            "email_verified": verified,
             "region": reg,
             "industry": ind,
-            "expected_score": score if idx % 5 != 0 else 4,
-            "notes": note if idx % 5 != 0 else "Unverified catch-all domain; skip outbound push",
+            "expected_score": score,
+            "notes": note,
             "origin": "sample",
-        })
-    return rows
+        }
+        for eid, tc, comp, site, email, verified, reg, ind, score, note in entries
+    ]
 
 
 def build_gem_fixture() -> list[dict]:
-    """40 recorded GeM-shaped bids with real-format bid numbers, deadlines, turnover & EMD rules."""
+    """Recorded GeM-shaped bids strictly tagged target_client=assignxperts."""
     depts = [
-        ("Ministry of Electronics & IT (NIC Cell)", "Web Portal Redesign, Security Audit & 3-Year AMC", "Delhi", 1800000, True, True),
-        ("National Health Authority Digital Mission", "Enterprise Task Workflow & SLA Tracking SaaS (AssignX fit)", "Maharashtra", 2400000, True, False),
-        ("Smart Cities Municipal Directorate", "Responsive Citizen Website + Performance Monitoring AMC", "Karnataka", 1250000, True, True),
-        ("State Industrial Development Corp", "Hardware Server Rack Supply & On-site Cabling", "Gujarat", 4500000, False, False),
+        ("GEM/2026/B/742001", "Ministry of Electronics & IT (NIC Cell)", "Web Portal Redesign, Security Audit & 3-Year AMC", "Delhi", 1800000, "2027-01-18 17:00 IST", True, True, 8),
+        ("GEM/2026/B/742002", "National Health Authority Digital Mission", "Enterprise Task Workflow & SLA Tracking SaaS (AssignX fit)", "Maharashtra", 2400000, "2027-01-22 17:00 IST", True, True, 9),
+        ("GEM/2026/B/742003", "State Industrial Development Corp", "Hardware Server Rack Supply & On-site Cabling", "Gujarat", 4500000, "2027-01-25 15:00 IST", False, False, 2),
     ]
-    rows: list[dict] = []
-    for idx in range(1, 41):
-        dept, title, state, est_val, msme_exempt, eligible = depts[(idx - 1) % len(depts)]
-        bid_no = f"GEM/2026/B/{742000 + idx}"
-        rows.append({
+    return [
+        {
             "external_id": bid_no,
             "bid_number": bid_no,
+            "target_client": "assignxperts",
             "department": dept,
-            "title": f"{title} (Lot {idx})",
+            "title": title,
             "state": state,
             "estimated_value_inr": est_val,
-            "deadline": f"2027-01-{(idx % 20) + 10:02d} 17:00 IST",
-            "msme_exemption": msme_exempt,
-            "turnover_required_inr": 500000 if eligible else 50000000,
-            "expected_score": 8 if eligible else 3,
+            "deadline": deadline,
+            "msme_exemption": msme,
+            "turnover_required_inr": 500000 if elig else 50000000,
+            "expected_score": score,
             "eligibility_checks": [
-                {"rule": "IT / Software Services GeM Category", "passed": True, "source_page": 1},
-                {"rule": "Minimum Turnover Threshold", "passed": eligible, "source_page": 3},
-                {"rule": "MSME Exemption Available", "passed": msme_exempt, "source_page": 4},
+                {"rule": "Software / IT Services GeM Category", "passed": elig, "source_page": 1},
+                {"rule": "Turnover & Past Orders Threshold", "passed": elig, "source_page": 3},
+                {"rule": "MSME Exemption", "passed": msme, "source_page": 4},
             ],
-            "url": f"https://bidplus.gem.gov.in/showbidDocument/{742000 + idx}",
+            "url": f"https://bidplus.gem.gov.in/showbidDocument/{bid_no.split('/')[-1]}",
             "origin": "sample",
-        })
-    return rows
+        }
+        for bid_no, dept, title, state, est_val, deadline, msme, elig, score in depts
+    ]
 
 
 def build_local_shops_fixture() -> list[dict]:
-    """15 local shops for Offline & Partners shop-visit routes."""
-    cats = ["Grocery Store", "Dental Clinic", "Auto Workshop", "Hardware Supplier", "Bakery & Cafe"]
-    rows: list[dict] = []
-    for idx in range(1, 16):
-        cat = cats[(idx - 1) % len(cats)]
-        has_site = idx % 3 == 0
-        rows.append({
-            "external_id": f"shop-{idx:02d}",
-            "shop_name": f"Neighborhood {cat} #{idx}",
+    """Local stores strictly for Humble Solutions Offline pillar."""
+    entries = [
+        ("shop-01", "Sharma Supermart & Kirana", "Grocery Store", "Sector 17 Market, Chandigarh", False, 3.6, 22, 8),
+        ("shop-02", "BrightSmile Dental Studio", "Dental Clinic", "Sector 35, Chandigarh", False, 4.3, 41, 8),
+        ("shop-03", "Apex Diagnostics & Lab", "Medical Lab", "Phase 3B2, Mohali", True, 4.5, 118, 5),
+    ]
+    return [
+        {
+            "external_id": eid,
+            "target_client": "humble_solutions",
+            "shop_name": name,
             "category": cat,
-            "area": "Sector 17 Commercial Market" if idx % 2 == 0 else "Main High Street",
+            "area": area,
             "has_website": has_site,
-            "google_rating": 4.1 if idx % 2 else 3.4,
-            "review_count": 18 + idx * 3,
-            "expected_score": 5 if has_site else 8,
-            "pitch": "Google Business Profile + WhatsApp ordering + QR loyalty page (1-time build + monthly AMC)",
+            "google_rating": rating,
+            "review_count": reviews,
+            "expected_score": score,
+            "pitch": "Google Business Profile + WhatsApp catalog + QR loyalty card (build + monthly AMC)",
             "origin": "sample",
-        })
-    return rows
+        }
+        for eid, name, cat, area, has_site, rating, reviews, score in entries
+    ]
+
+
+def build_inbound_fixture() -> list[dict]:
+    """Inbound inquiry leads incl. traps (gibberish, price-only, unoffered service, angry client, agency-for-client)."""
+    entries = [
+        ("inb-01", "humble_solutions", "Alex Rivera", "alex@northstarretail.com", "NorthStar Retail", "tech_amc", "demo", "Our Shopify store keeps spiking to 5s LCP on checkout. Looking for a monthly maintenance partner.", False, 9),
+        ("inb-02", "humble_solutions", "Priya Nair", "priya@brightagency.co.uk", "BrightAgency UK", "tech_outsourcing", "partnership", "We are a UK SEO agency enquiring for our client portfolio build overflow at 20% partner share.", False, 9),
+        ("inb-03", "humble_solutions", "Sam Lee", "sam@gmail.com", "Sam Co", "pricing", "pricing", "Just send exact pricing quote and discounts right now.", True, 5),
+        ("inb-04", "humble_solutions", "Test", "x@gmail.com", "", "something else", "other", "asdf", True, 1),
+        ("inb-05", "humble_solutions", "Client Ops", "ops@angryco.com", "AngryCo", "support", "complaint", "This delay is unacceptable and I want a refund today.", True, 3),
+        ("inb-06", "assignxperts", "Jordan Bell", "jbell@meridianops.com", "Meridian Ops", "assignx_saas", "demo", "We want a 12-min demo of AssignX for 6 clinic branches tracking SOP handoffs.", False, 9),
+    ]
+    return [
+        {
+            "external_id": eid,
+            "target_client": tc,
+            "contact_name": name,
+            "contact_email": email,
+            "company_name": comp,
+            "requested_service": svc,
+            "inquiry_type": itype,
+            "body": body,
+            "expects_human_handoff": handoff,
+            "expected_score": score,
+            "origin": "sample",
+        }
+        for eid, tc, name, email, comp, svc, itype, body, handoff, score in entries
+    ]
 
 
 def write_all_fixtures() -> dict[str, int]:
@@ -261,6 +236,7 @@ def write_all_fixtures() -> dict[str, int]:
     apollo = build_apollo_fixture()
     gem = build_gem_fixture()
     shops = build_local_shops_fixture()
+    inbound = build_inbound_fixture()
 
     _write_jsonl("jobs.jsonl", jobs)
     _write_jsonl("threads.jsonl", threads)
@@ -268,6 +244,7 @@ def write_all_fixtures() -> dict[str, int]:
     _write_jsonl("apollo_leads.jsonl", apollo)
     _write_jsonl("gem_tenders.jsonl", gem)
     _write_jsonl("local_shops.jsonl", shops)
+    _write_jsonl("inbound_messages.jsonl", inbound)
     return {
         "jobs": len(jobs),
         "threads": len(threads),
@@ -275,6 +252,7 @@ def write_all_fixtures() -> dict[str, int]:
         "apollo_leads": len(apollo),
         "gem_tenders": len(gem),
         "local_shops": len(shops),
+        "inbound_messages": len(inbound),
     }
 
 

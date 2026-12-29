@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from core.config import get_settings
 from core.db import connection as db_conn
 from core.db.connection import build_engine, init_db
-from core.db.models import ApprovalItem, ContentQuestion, ContentTrend, OutboundLead
+from core.db.models import ContentQuestion, ContentTrend, InboxItemRecord, OutboundLead
 from dashboard.api.main import create_app
 from pillar1_listings import JobListing, ListingScorer
 from pillar2_content import (
@@ -65,7 +65,7 @@ def test_pillar2_content_pipeline_with_pillar3_questions(isolated_db: Session) -
     assert len(spec.hooks) >= 3
 
     p2_queued = isolated_db.scalars(
-        select(ApprovalItem).where(ApprovalItem.pillar == "pillar2_content")
+        select(InboxItemRecord).where(InboxItemRecord.pillar == "content")
     ).all()
     assert len(p2_queued) == 1
 
@@ -119,9 +119,11 @@ def test_pillar4_assignxperts_gem_and_pillar1_listings(isolated_db: Session) -> 
     )
     assert proposal.fit_score >= 7
 
-    p4_items = isolated_db.scalars(select(ApprovalItem).where(ApprovalItem.pillar == "pillar4_outbound")).all()
-    p1_items = isolated_db.scalars(select(ApprovalItem).where(ApprovalItem.pillar == "pillar1_listings")).all()
-    assert len(p4_items) == 2  # Outbound sequence + GeM bid checklist
+    p4_items = isolated_db.scalars(select(InboxItemRecord).where(InboxItemRecord.pillar == "outbound")).all()
+    tenders_items = isolated_db.scalars(select(InboxItemRecord).where(InboxItemRecord.pillar == "tenders")).all()
+    p1_items = isolated_db.scalars(select(InboxItemRecord).where(InboxItemRecord.pillar == "jobs")).all()
+    assert len(p4_items) == 1  # Outbound sequence
+    assert len(tenders_items) == 1  # GeM bid checklist
     assert len(p1_items) == 1
 
 

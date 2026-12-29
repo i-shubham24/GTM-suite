@@ -26,13 +26,15 @@ def evaluate_all_helpers(
     for spec in HELPER_SPECS:
         name = spec["name"]
         examples = load_examples(HELPERS_DIR / name / "examples.jsonl")
-        if not examples:
+        holdout = load_examples(HELPERS_DIR / name / "holdout.jsonl")
+        eval_rows = holdout if holdout else examples
+        if not eval_rows:
             results.append({"helper": name, "count": 0, "passed": 0, "accuracy": 1.0, "go_live_ready": True})
             continue
 
         passed = 0
         failures: list[str] = []
-        for idx, row in enumerate(examples):
+        for idx, row in enumerate(eval_rows):
             try:
                 out, ai_mode = runner.run(name, row["input"], prefer_real=prefer_real)
                 exp = row["expected_output"]
@@ -50,13 +52,14 @@ def evaluate_all_helpers(
             except Exception as exc:  # noqa: BLE001
                 failures.append(f"#{idx}: schema/error {exc}")
 
-        acc = round(passed / len(examples), 4)
+        acc = round(passed / len(eval_rows), 4)
         ready = acc >= pass_threshold
         if not ready:
             all_passed = False
         results.append({
             "helper": name,
-            "count": len(examples),
+            "count": len(eval_rows),
+            "evaluated_set": "holdout" if holdout else "examples",
             "passed": passed,
             "accuracy": acc,
             "go_live_ready": ready,

@@ -8,14 +8,13 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from core.approvals.service import get_platform_safety_snapshot
 from core.browser import InternalBrowserCrawler
 from core.config import get_settings
 from core.db.connection import get_db
-from core.db.models import ApprovalItem, PipelineRun, QACommunityDirectory, QAOpportunity, QAOutcome, QASetting, QASource, QAWatchlist, SubstackDigest
+from core.db.models import InboxItemRecord, QACommunityDirectory, QAOpportunity, QAOutcome, QASetting, QASource, QAWatchlist, RunRecord, SubstackDigest
+from core.workflow.inbox_service import get_platform_safety_snapshot, to_ui_item_dict
 from dashboard.api.auth import require_auth
 from dashboard.api.schemas import (
-    ApprovalItemOut,
     DigestGenerateRequest,
     DraftRegenerateRequest,
     FollowUpGenerateRequest,
@@ -189,7 +188,7 @@ def capture_thread(
         }
         if opp
         else None,
-        "approval": ApprovalItemOut.model_validate(approval).model_dump() if approval else None,
+        "approval": to_ui_item_dict(approval) if approval else None,
     }
 
 
@@ -272,11 +271,11 @@ def get_pillar3_radar(
             )
         ) or 0
         pending_items = db.scalar(
-            select(func.count(ApprovalItem.id)).where(
-                ApprovalItem.pillar == "pillar3_qa",
-                ApprovalItem.entity_id == entity_id,
-                ApprovalItem.platform == plat,
-                ApprovalItem.status == "pending",
+            select(func.count(InboxItemRecord.id)).where(
+                InboxItemRecord.pillar == "communities",
+                InboxItemRecord.client_id == entity_id,
+                InboxItemRecord.platform == plat,
+                InboxItemRecord.decision == "pending",
             )
         ) or 0
         safety = get_platform_safety_snapshot(db, plat, entity_id=entity_id)
@@ -305,9 +304,9 @@ def get_pillar3_radar(
         for w in db.scalars(select(QAWatchlist).where(QAWatchlist.entity_id == entity_id).order_by(QAWatchlist.is_negative, QAWatchlist.id)).all()
     ]
     last_run = db.scalar(
-        select(PipelineRun)
-        .where(PipelineRun.pillar == "pillar3_qa", PipelineRun.entity_id == entity_id)
-        .order_by(PipelineRun.started_at.desc())
+        select(RunRecord)
+        .where(RunRecord.workflow == "communities_find_check", RunRecord.client_id == entity_id)
+        .order_by(RunRecord.started_at.desc())
     )
     return {
         "settings": settings_out,
@@ -450,28 +449,29 @@ def triage_dry_run(payload: TriageDryRunRequest, db: Session = Depends(get_db), 
     )
 
 
-@router.post("/opportunities/{opp_id}/promote", response_model=ApprovalItemOut)
+@router.post("/opportunities/{opp_id}/promote")
 def promote_rejected_opportunity(
     opp_id: int,
     payload: PromoteOpportunityRequest,
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
-) -> ApprovalItem:
+) -> dict:
     try:
-        return Pillar3Pipeline().promote_opportunity(db, opp_id, angle=payload.angle, case_study_id=payload.case_study_id)
+        item = Pillar3Pipeline().promote_opportunity(db, opp_id, angle=payload.angle, case_study_id=payload.case_study_id)
+        return to_ui_item_dict(item)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/drafts/{approval_id}/regenerate", response_model=ApprovalItemOut)
+@router.post("/drafts/{approval_id}/regenerate")
 def regenerate_approval_draft(
     approval_id: int,
     payload: DraftRegenerateRequest,
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
-) -> ApprovalItem:
+) -> dict:
     try:
-        return Pillar3Pipeline().regenerate_draft(
+        item = Pillar3Pipeline().regenerate_draft(
             db,
             approval_id,
             angle=payload.angle,
@@ -480,6 +480,7 @@ def regenerate_approval_draft(
             cta_mode=payload.cta_mode,
             tone_modifier=payload.tone_modifier,
         )
+        return to_ui_item_dict(item)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -518,7 +519,7 @@ def list_outcomes(
 ) -> list[dict]:
     stmt = select(QAOutcome).order_by(QAOutcome.logged_at.desc()).limit(50)
     if entity_id:
-        app_ids = select(ApprovalItem.id).where(ApprovalItem.entity_id == entity_id)
+        app_ids = select(InboxItemRecord.id).where(InboxItemRecord.client_id == entity_id)
         opp_ids = select(QAOpportunity.id).where(QAOpportunity.entity_id == entity_id)
         stmt = stmt.where(or_(QAOutcome.approval_id.in_(app_ids), QAOutcome.opportunity_id.in_(opp_ids)))
     rows = db.scalars(stmt).all()

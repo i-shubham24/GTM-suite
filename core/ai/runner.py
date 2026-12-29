@@ -1,11 +1,13 @@
-"""Unified HelperRunner executing folder-based AI helpers across Practice and Real SDK modes."""
+"""Unified HelperRunner: full Business Profile context, examples, strict tiers, monthly budget, explicit warnings."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from core.ai.practice import generate_practice_output, load_examples
 from core.config import BASE_DIR, get_settings
 from core.connectors.registry import _resolve_secret, check_connection_health
 from core.db.models import AICallRecord, ConnectionRecord, EntityRecord
+from core.knowledge_base import KnowledgeBase
 from core.llm.claude_client import ClaudeClient
 from core.llm.gemini_client import GeminiClient
 from core.models.scope import require_client_id, scoped_select
@@ -56,6 +59,19 @@ def _tier_for_helper(helper_name: str, tiers: dict[str, Any]) -> str:
     return "fast_cheap"
 
 
+def _resolve_model_for_tier(tier_name: str, tier_cfg: dict[str, Any]) -> str:
+    settings = get_settings()
+    base = str(tier_cfg.get("model", "gemini-2.5-flash"))
+    if tier_name == "fast_cheap":
+        return settings.gemini_triage_model or base
+    if tier_name == "writer":
+        return settings.claude_craft_model or base
+    if tier_name == "thinker":
+        # Thinker stays independent from CLAUDE_CRAFT_MODEL
+        return os.environ.get("CLAUDE_THINKER_MODEL", "").strip() or base
+    return base
+
+
 def _record_langfuse_optional(
     *,
     client_id: str,
@@ -66,9 +82,6 @@ def _record_langfuse_optional(
     latency_ms: int,
     schema_valid: bool,
 ) -> None:
-    """Optionally emit a Langfuse trace when LANGFUSE_PUBLIC_KEY & LANGFUSE_SECRET_KEY exist."""
-    import os
-
     pub = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
     sec = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
     if not (pub and sec):
@@ -87,24 +100,30 @@ def _record_langfuse_optional(
 
 
 class HelperRunner:
-    """Executes any folder-based helper under helpers/<name>/ with schema validation, budget guard & AI_Call logging."""
+    """Executes any folder-based helper under helpers/<name>/ with full client Business Profile context."""
 
     def __init__(self, db: Session, client_id: str) -> None:
         self.db = db
         self.client_id = require_client_id(client_id)
 
-    def _budget_status(self) -> tuple[bool, float, float]:
+    def _monthly_budget_status(self) -> tuple[bool, bool, float, float]:
+        """Return (within_budget, alert_90_pct, spent_this_month, cap)."""
         ent = self.db.get(EntityRecord, self.client_id)
         cap = float(ent.monthly_ai_budget_usd if ent else 65.0)
+        now = datetime.now(timezone.utc)
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         spent = float(
             self.db.scalar(
                 select(func.coalesce(func.sum(AICallRecord.cost_usd), 0.0)).where(
-                    AICallRecord.client_id == self.client_id
+                    AICallRecord.client_id == self.client_id,
+                    AICallRecord.created_at >= month_start,
                 )
             )
             or 0.0
         )
-        return (cap <= 0 or spent < cap), spent, cap
+        if cap <= 0:
+            return True, False, spent, cap
+        return (spent < cap), (spent >= cap * 0.90), spent, cap
 
     def _resolve_provider_key(self, service: str, env_var: str) -> str:
         conn = self.db.scalars(
@@ -112,33 +131,63 @@ class HelperRunner:
         ).first()
         return _resolve_secret(env_var, conn.config_json if conn else {})
 
-    def run(
+    def _build_full_system_prompt(self, helper_prompt: str, examples: list[dict[str, Any]]) -> str:
+        """Assemble cached-ready system context: helper prompt + full client Business Profile + Reply Rules + 3-5 examples."""
+        kb = KnowledgeBase()
+        try:
+            business_block = kb.build_prompt_context(self.client_id, include_case_studies=True)
+        except Exception:  # noqa: BLE001
+            business_block = f"CLIENT_ID: {self.client_id}"
+
+        ent = self.db.get(EntityRecord, self.client_id)
+        do_not_offer = list(ent.do_not_offer_json or []) if ent else []
+        reply_rules = dict(ent.reply_rules_json or {}) if ent else {}
+
+        sample_slice = examples[:4]
+        examples_block = ""
+        if sample_slice:
+            examples_block = "\n\nFEW-SHOT EXAMPLES:\n" + "\n".join(
+                json.dumps(ex, ensure_ascii=False) for ex in sample_slice
+            )
+
+        rules_block = (
+            f"\n\nDO NOT OFFER: {', '.join(do_not_offer) or 'Anything outside approved services'}\n"
+            f"REPLY RULES: {json.dumps(reply_rules, ensure_ascii=False) if reply_rules else 'Never invent pricing, timelines, legal terms, or calendar confirmation.'}"
+        )
+        return f"{helper_prompt.strip()}\n\n=== CLIENT BUSINESS PROFILE ===\n{business_block}{rules_block}{examples_block}"
+
+    def run_with_meta(
         self,
         helper_name: str,
         payload: dict[str, Any],
         *,
         run_id: int | None = None,
         prefer_real: bool = False,
-    ) -> tuple[dict[str, Any], str]:
-        """Run helper in Real SDK mode (when Connection=real & key present & within budget) or Practice AI v2."""
+    ) -> tuple[dict[str, Any], str, list[str]]:
+        """Run helper and return (validated_output, ai_mode, warnings)."""
         helper_dir = HELPERS_DIR / helper_name
         if not helper_dir.exists():
             raise FileNotFoundError(f"Helper folder missing: {helper_dir}")
 
         examples = load_examples(helper_dir / "examples.jsonl")
         schema_cls = _load_schema(helper_dir)
-        prompt_text = (helper_dir / "prompt.md").read_text(encoding="utf-8")
+        helper_prompt = (helper_dir / "prompt.md").read_text(encoding="utf-8")
 
         tiers = _load_routing_tiers()
         tier_name = _tier_for_helper(helper_name, tiers)
         tier_cfg = tiers.get(tier_name, {})
         provider = str(tier_cfg.get("provider", "gemini"))
-        model_id = str(tier_cfg.get("model", "gemini-2.5-flash"))
+        model_id = _resolve_model_for_tier(tier_name, tier_cfg)
 
         settings = get_settings()
-        within_budget, _, _ = self._budget_status()
-        started = time.perf_counter()
+        within_budget, alert_90, spent_mo, cap_mo = self._monthly_budget_status()
+        warnings: list[str] = []
+        if alert_90 and within_budget:
+            warnings.append(f"Monthly AI budget >= 90% used (${spent_mo:.2f} / ${cap_mo:.2f}).")
+        if prefer_real and not within_budget:
+            warnings.append(f"Monthly AI budget reached (${spent_mo:.2f} / ${cap_mo:.2f}); stopped real AI calls.")
 
+        started = time.perf_counter()
         use_real = False
         if prefer_real and within_budget and settings.llm_mode != "mock":
             target_service = "claude" if provider == "claude" else "gemini"
@@ -154,17 +203,15 @@ class HelperRunner:
         output_dict: dict[str, Any] | None = None
 
         if use_real and schema_cls is not None:
-            user_prompt = (
-                f"CLIENT_ID: {self.client_id}\n"
-                f"INPUT_JSON:\n{json.dumps(payload, ensure_ascii=False)}"
-            )
+            full_system = self._build_full_system_prompt(helper_prompt, examples)
+            user_prompt = f"CLIENT_ID: {self.client_id}\nINPUT_JSON:\n{json.dumps(payload, ensure_ascii=False)}"
             try:
                 if provider == "claude":
                     api_key = self._resolve_provider_key("claude", "ANTHROPIC_API_KEY")
                     client = ClaudeClient(api_key)
                     res = client.generate_structured(
-                        model=settings.claude_craft_model or model_id,
-                        system_prompt=prompt_text,
+                        model=model_id,
+                        system_prompt=full_system,
                         user_prompt=user_prompt,
                         schema=schema_cls,
                         temperature=float(tier_cfg.get("temperature", 0.3)),
@@ -174,8 +221,8 @@ class HelperRunner:
                     api_key = self._resolve_provider_key("gemini", "GEMINI_API_KEY")
                     g_client = GeminiClient(api_key)
                     res = g_client.generate_structured(
-                        model=settings.gemini_triage_model or model_id,
-                        system_prompt=prompt_text,
+                        model=model_id,
+                        system_prompt=full_system,
                         user_prompt=user_prompt,
                         schema=schema_cls,
                         temperature=float(tier_cfg.get("temperature", 0.1)),
@@ -193,6 +240,8 @@ class HelperRunner:
                 cost_usd = round((in_tok / 1_000_000) * in_rate + (out_tok / 1_000_000) * out_rate, 6)
             except Exception as exc:  # noqa: BLE001
                 err_msg = str(exc)
+                # Rule 4.3 #12: Never fall back silently when a real call fails
+                warnings.append(f"AI error ({provider} {model_id}): using practice answer. Error: {err_msg[:120]}")
 
         if output_dict is None:
             output_dict = generate_practice_output(helper_name, payload, examples)
@@ -232,4 +281,17 @@ class HelperRunner:
             latency_ms=latency_ms,
             schema_valid=schema_valid,
         )
-        return output_dict, ai_mode
+        return output_dict, ai_mode, warnings
+
+    def run(
+        self,
+        helper_name: str,
+        payload: dict[str, Any],
+        *,
+        run_id: int | None = None,
+        prefer_real: bool = False,
+    ) -> tuple[dict[str, Any], str]:
+        out, mode, _warnings = self.run_with_meta(
+            helper_name, payload, run_id=run_id, prefer_real=prefer_real
+        )
+        return out, mode

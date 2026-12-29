@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import type { ClientHandleItem, ClientSettingsItem, EntityProfile } from "@/lib/types";
+import { api } from "@/lib/api";
 import BrandLogo from "./BrandLogo";
 import GlassSelect from "./GlassSelect";
 
@@ -80,6 +81,28 @@ export default function ClientsAndHandlesWorkbench({
   onOpenKnowledgeBase,
 }: ClientsAndHandlesWorkbenchProps) {
   const activeEntity = entities.find((e) => e.id === activeClientId) ?? entities[0];
+  const [offerCheck, setOfferCheck] = useState<{
+    ready_for_live: boolean;
+    checks: Record<string, boolean | number>;
+    missing: string[];
+    warnings: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!activeClientId) return;
+    void api
+      .getEntityOfferCheck(activeClientId)
+      .then((res) => {
+        if (active) setOfferCheck(res);
+      })
+      .catch(() => {
+        if (active) setOfferCheck(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeClientId, entities]);
 
   // Add client form state
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -310,6 +333,30 @@ export default function ClientsAndHandlesWorkbench({
           </h3>
           {activeEntity ? (
             <div className="space-y-3">
+              {offerCheck && (
+                <div
+                  className={`rounded-2xl p-3.5 border text-xs space-y-1.5 ${
+                    offerCheck.ready_for_live
+                      ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-200"
+                      : "bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      Offer Check: {offerCheck.ready_for_live ? "Ready for Live" : "Needs Details"}
+                    </span>
+                    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold bg-white/70 dark:bg-black/30">
+                      {Number(offerCheck.checks?.top_10_faq_count ?? 0)} FAQs
+                    </span>
+                  </div>
+                  {offerCheck.missing.length > 0 && (
+                    <p className="text-[11px] opacity-90">{offerCheck.missing.join(" · ")}</p>
+                  )}
+                  {offerCheck.warnings.length > 0 && (
+                    <p className="text-[11px] opacity-90">{offerCheck.warnings.join(" · ")}</p>
+                  )}
+                </div>
+              )}
               <div className="rounded-2xl glass-card p-3.5 space-y-1">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
                   Positioning

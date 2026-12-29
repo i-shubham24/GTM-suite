@@ -7,4 +7,5 @@ class OutputSchema(BaseModel):
     matched_service: str = "none"
     region: str = "global"
     reasons: list[str] = Field(default_factory=list)
+    tier_signals: list[str] = Field(default_factory=list)
     red_flags: list[str] = Field(default_factory=list)

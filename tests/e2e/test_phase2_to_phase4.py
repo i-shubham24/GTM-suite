@@ -17,7 +17,7 @@ from core.connectors.real import (
 )
 from core.connectors.registry import toggle_connection_mode
 from core.db.connection import get_db
-from core.db.models import ApprovalItem, CRMDeal
+from core.db.models import CRMDeal, InboxItemRecord
 from dashboard.api.main import create_app
 
 
@@ -57,10 +57,10 @@ def test_real_connector_factory_and_eval_helpers_gate(isolated_db: Session) -> N
     assert isinstance(resolve_connector(isolated_db, "humble_solutions", "youtube"), YouTubeRealConnector)
     assert isinstance(resolve_connector(isolated_db, "humble_solutions", "postiz"), PostizRealConnector)
 
-    # 2. Full 23-helper golden gate must pass >= 85% across all helpers
+    # 2. Full 28-helper golden gate must pass >= 85% across all helpers
     report = evaluate_all_helpers(isolated_db, client_id="humble_solutions", prefer_real=False, pass_threshold=0.85)
     assert report["all_passed"] is True
-    assert len(report["helpers"]) >= 23
+    assert len(report["helpers"]) >= 28
 
 
 def test_phase2_to_phase4_webhooks_suppression_money_and_autonomy(isolated_db: Session) -> None:
@@ -158,16 +158,16 @@ def test_phase2_to_phase4_webhooks_suppression_money_and_autonomy(isolated_db: S
     )
     assert blocked.status_code == 400
 
-    # Add 20 first-try approved Pillar 1 items -> unlocks >= 90% threshold
+    # Add 20 first-try approved Jobs items -> unlocks >= 90% threshold
     for idx in range(20):
         isolated_db.add(
-            ApprovalItem(
-                pillar="pillar1_listings",
-                entity_id="humble_solutions",
+            InboxItemRecord(
+                pillar="jobs",
+                client_id="humble_solutions",
                 platform="upwork",
                 title=f"High-fit item {idx}",
                 draft_text="Proposal copy",
-                status="approved",
+                decision="approved",
             )
         )
     isolated_db.commit()
@@ -177,14 +177,14 @@ def test_phase2_to_phase4_webhooks_suppression_money_and_autonomy(isolated_db: S
 
     # 6. Weekly learning loop -> stage & approve suggestion
     isolated_db.add(
-        ApprovalItem(
-            pillar="pillar3_qa",
-            entity_id="humble_solutions",
+        InboxItemRecord(
+            pillar="communities",
+            client_id="humble_solutions",
             platform="reddit",
             title="Show HN weekend tool",
             draft_text="Unneeded draft",
-            reviewer_notes="Show HN non-buyer trap",
-            status="rejected",
+            reason="Show HN non-buyer trap",
+            decision="rejected",
         )
     )
     isolated_db.commit()

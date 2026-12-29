@@ -55,7 +55,7 @@ import {
   type MoneyOverviewData,
 } from "./AutonomyAndMoneySection";
 import BrandLogo from "./BrandLogo";
-import ClaudeSiriCopilot from "./ClaudeSiriCopilot";
+import AssistantDrawer from "./AssistantDrawer";
 import ClientSetupWizardModal from "./ClientSetupWizardModal";
 import ClientsAndHandlesWorkbench from "./ClientsAndHandlesWorkbench";
 import ConnectionsWorkbench from "./ConnectionsWorkbench";
@@ -1021,14 +1021,14 @@ export default function AdminDashboard() {
                 onRunResearch={(targetChannel, seedSignals) =>
                   runAction(async () => {
                     const res = await api.runPillar2Research(targetChannel, seedSignals, activeClient);
-                    notify("ok", `Gemini Researcher ranked ${res.discovered} topic(s) into trends.db.`);
+                    notify("ok", `AI Researcher ranked ${res.discovered} topic(s) into Content Topics.`);
                     await loadAll();
                   })
                 }
                 onDeleteTrend={(trendId) =>
                   runAction(async () => {
                     await api.deletePillar2Trend(trendId);
-                    notify("ok", "Topic removed from trends.db.");
+                    notify("ok", "Topic removed from Content Topics.");
                     await loadAll();
                   })
                 }
@@ -1432,12 +1432,10 @@ export default function AdminDashboard() {
         />
       )}
 
-      <ClaudeSiriCopilot
+      <AssistantDrawer
         currentDomain={domain}
         currentSubOption={subOption}
         activeClientName={activeEntityProfile?.name}
-        swarmActive={false}
-        onToggleSwarm={() => selectDomain("command", "activity")}
         onExecuteCommand={(payload) =>
           api.runAgentCommand({
             ...payload,
@@ -1449,7 +1447,6 @@ export default function AdminDashboard() {
         onRunAutopilot={() => api.runAgentAutopilot(activeClient)}
         onNavigate={(nextDomain, nextSub) => selectDomain(nextDomain as DomainId, nextSub)}
         onReloadAll={loadAll}
-        onTriggerSwarm={() => selectDomain("command", "activity")}
       />
     </div>
   );

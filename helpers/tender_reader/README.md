@@ -1,6 +1,6 @@
 # tender_reader
 
-- Pillar: 5. Govt Tenders
+- Pillar: tenders
 - Model Tier: thinker
 
-Extract GeM/CPPP eligibility requirements, deadlines, and document pass/fail checks quoting source pages.
+Extract GeM/CPPP bid eligibility requirements quoting source page numbers against client Document Vault.

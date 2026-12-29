@@ -18,11 +18,11 @@ from core.config import get_settings
 from core.db import connection as db_conn
 from core.db.connection import init_db
 from core.db.models import (
-    ApprovalItem,
     ContentQuestion,
     ContentRenderJob,
     ContentScheduleItem,
     ContentTrend,
+    InboxItemRecord,
     LLMRun,
     OutboundLead,
     QAOpportunity,
@@ -77,12 +77,12 @@ def test_agent_autopilot_sprint_multi_pillar(isolated_db: Session) -> None:
 
     # Autopilot must NOT invent hardcoded fake companies or fake GeM tenders
     assert len(isolated_db.scalars(select(OutboundLead)).all()) == 0
-    assert len(isolated_db.scalars(select(ApprovalItem)).all()) >= 3
+    assert len(isolated_db.scalars(select(InboxItemRecord)).all()) >= 3
 
     # Also test safe approval, daily strategy planner, and platform bid scoring commands
     approve_res = orchestrator.run_command("Approve top 2 pending items", voice_input=False)
     assert any(s.tool == "approve_top_pending_items" and s.status == "ok" for s in approve_res.steps_executed)
-    copy_ready = isolated_db.scalars(select(ApprovalItem).where(ApprovalItem.status == "copy_ready")).all()
+    copy_ready = isolated_db.scalars(select(InboxItemRecord).where(InboxItemRecord.decision.in_(("handed_off", "sent")))).all()
     assert len(copy_ready) >= 2
 
     strat_res = orchestrator.run_command("Give me the daily strategy plan", voice_input=False)

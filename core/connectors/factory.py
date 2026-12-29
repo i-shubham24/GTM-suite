@@ -45,11 +45,17 @@ def resolve_connector(db: Session, client_id: str, service: str) -> BaseConnecto
     if service == "crawl4ai":
         return Crawl4AIWebsiteReader()
     if service == "instantly":
-        return InstantlyRealConnector(_resolve_secret("OUTBOUND_WEBHOOK_URL", cfg))
+        return InstantlyRealConnector(
+            api_key=_resolve_secret("INSTANTLY_API_KEY", cfg),
+            webhook_url=_resolve_secret("OUTBOUND_WEBHOOK_URL", cfg),
+        )
     if service == "freelancer":
         return FreelancerRealConnector(_resolve_secret("FREELANCER_OAUTH_TOKEN", cfg))
     if service == "upwork":
-        return UpworkRealConnector(_resolve_secret("UPWORK_CLIENT_ID", cfg))
+        return UpworkRealConnector(
+            _resolve_secret("UPWORK_CLIENT_ID", cfg),
+            _resolve_secret("UPWORK_ALERT_WEBHOOK_URL", cfg),
+        )
     if service == "search_api":
         return WebSearchRealConnector(
             brave_key=_resolve_secret("BRAVE_SEARCH_API_KEY", cfg),

@@ -1,4 +1,4 @@
-"""Phase 3 & Phase 4 services: Money metrics, Case Study Writer, Auto-Approve gates, and Weekly Learning."""
+"""Phase 3 & Phase 4 services backed strictly by InboxItemRecord (zero legacy queue bridge)."""
 
 from __future__ import annotations
 
@@ -11,47 +11,50 @@ from sqlalchemy.orm import Session
 from core.ai.runner import HELPERS_DIR, HelperRunner
 from core.db.models import (
     AICallRecord,
-    ApprovalItem,
     AutoApproveRule,
     CRMDeal,
+    FindRecord,
+    InboxItemRecord,
     LearningSuggestion,
-    LLMRun,
     OpportunityRecord,
     PartnerCommission,
 )
 from core.models.scope import require_client_id, scoped_select, verify_client_record
+from core.workflow.inbox_service import create_manual_inbox_item
+from core.workflow.pillars import normalize_pillar
 
 DEFAULT_WORKFLOWS = (
     "jobs_find_check",
     "communities_find_check",
     "content_competitor_watch",
-    "outbound_reply_sorter",
+    "outbound_lead_find",
     "tenders_find_read",
+    "inbound_desk",
 )
 
 
 def measure_approval_rates(db: Session, client_id: str) -> list[dict[str, Any]]:
-    """Measure first-try approval rate per workflow strictly within client_id and sync AutoApproveRule."""
+    """Measure first-try approval rate per workflow strictly from InboxItemRecord."""
     cid = require_client_id(client_id)
     decided = db.scalars(
-        scoped_select(ApprovalItem, cid, ApprovalItem.status.in_(("approved", "copy_ready", "published", "rejected")))
+        scoped_select(
+            InboxItemRecord,
+            cid,
+            InboxItemRecord.decision.in_(("approved", "handed_off", "sent", "rejected")),
+        )
     ).all()
 
-    stats_by_wf: dict[str, list[ApprovalItem]] = {wf: [] for wf in DEFAULT_WORKFLOWS}
+    stats_by_wf: dict[str, list[InboxItemRecord]] = {wf: [] for wf in DEFAULT_WORKFLOWS}
     pillar_to_wf = {
-        "pillar1_listings": "jobs_find_check",
         "jobs": "jobs_find_check",
-        "pillar3_qa": "communities_find_check",
         "communities": "communities_find_check",
-        "pillar2_content": "content_competitor_watch",
         "content": "content_competitor_watch",
-        "pillar4_outbound": "outbound_reply_sorter",
-        "outbound": "outbound_reply_sorter",
-        "gem_portal": "tenders_find_read",
+        "outbound": "outbound_lead_find",
         "tenders": "tenders_find_read",
+        "inbound": "inbound_desk",
     }
     for item in decided:
-        wf = pillar_to_wf.get(item.pillar, "communities_find_check")
+        wf = pillar_to_wf.get(normalize_pillar(item.pillar), "communities_find_check")
         stats_by_wf.setdefault(wf, []).append(item)
 
     existing = {r.workflow: r for r in db.scalars(scoped_select(AutoApproveRule, cid)).all()}
@@ -62,7 +65,7 @@ def measure_approval_rates(db: Session, client_id: str) -> list[dict[str, Any]]:
         first_try_ok = sum(
             1
             for r in rows
-            if r.status != "rejected" and (not r.edited_text or r.edited_text.strip() == r.draft_text.strip())
+            if r.decision != "rejected" and (not r.edited_text or r.edited_text.strip() == r.draft_text.strip())
         )
         rate = round(first_try_ok / sample_size, 3) if sample_size > 0 else 0.0
         rule = existing.get(wf)
@@ -81,7 +84,6 @@ def measure_approval_rates(db: Session, client_id: str) -> list[dict[str, Any]]:
         else:
             rule.measured_approval_rate = rate
             rule.sample_size = sample_size
-            # Safety guard: disable auto-approve automatically if measured quality drops below threshold
             if rule.enabled and (sample_size < rule.min_sample_size or rate < rule.min_approval_rate):
                 rule.enabled = False
                 rule.notes = "Auto-paused: approval rate fell below 90% threshold."
@@ -127,10 +129,10 @@ def toggle_auto_approve_rule(
 
 
 def run_weekly_learning(db: Session, client_id: str) -> list[dict[str, Any]]:
-    """Stage LearningSuggestion rows from recent rejections & won deals for human approval."""
+    """Stage LearningSuggestion rows from recent rejections & won deals for human review."""
     cid = require_client_id(client_id)
     rejected = db.scalars(
-        scoped_select(ApprovalItem, cid, ApprovalItem.status == "rejected").limit(10)
+        scoped_select(InboxItemRecord, cid, InboxItemRecord.decision == "rejected").limit(10)
     ).all()
     won_deals = db.scalars(
         scoped_select(CRMDeal, cid, CRMDeal.stage == "Won").limit(5)
@@ -138,14 +140,14 @@ def run_weekly_learning(db: Session, client_id: str) -> list[dict[str, Any]]:
 
     created: list[LearningSuggestion] = []
     for item in rejected:
-        rationale = item.reviewer_notes.strip() or "Operator rejected draft; treat as negative training signal."
+        rationale = item.reason.strip() or "Operator rejected draft; treat as negative training signal."
         sug = LearningSuggestion(
             client_id=cid,
-            helper_name="reply_writer" if "pillar3" in item.pillar else "lead_checker_threads",
+            helper_name="reply_writer" if normalize_pillar(item.pillar) == "communities" else "lead_checker_threads",
             source_kind="rejection",
             input_json={"title": item.title, "platform": item.platform},
             suggested_output_json={"score": 2, "category": "trap_or_no_fit", "reasons": [rationale]},
-            rationale=f"Rejected Approval #{item.id}: {rationale}",
+            rationale=f"Rejected Inbox #{item.id}: {rationale}",
             status="pending",
         )
         db.add(sug)
@@ -195,8 +197,8 @@ def decide_learning_suggestion(db: Session, *, client_id: str, suggestion_id: in
     return {"id": row.id, "status": row.status, "helper_name": row.helper_name}
 
 
-def generate_won_case_study(db: Session, *, client_id: str, deal_id: int) -> ApprovalItem:
-    """Turn a Won CRMDeal into a Website & Portfolio case study draft queued for human approval."""
+def generate_won_case_study(db: Session, *, client_id: str, deal_id: int) -> InboxItemRecord:
+    """Turn a Won CRMDeal into a Website & Portfolio case study draft in the unified Inbox."""
     cid = require_client_id(client_id)
     deal = verify_client_record(db, CRMDeal, deal_id, cid)
     if deal is None:
@@ -219,43 +221,40 @@ def generate_won_case_study(db: Session, *, client_id: str, deal_id: int) -> App
         f"**Verified Result**: Deal Value ${deal.deal_value:,.0f} · Monthly Recurring Revenue ${deal.mrr:,.0f}/mo.\n\n"
         f"{out.get('summary', '')}"
     )
-    item = ApprovalItem(
-        pillar="foundation",
-        entity_id=cid,
-        source_ref=f"deal:{deal.id}",
+    item = create_manual_inbox_item(
+        db,
+        client_id=cid,
+        pillar="content",
         platform="website",
         channel_label="Website & Portfolio Case Study",
-        source_url="",
         title=f"Case Study: {deal.company_name} ({deal.revenue_model})",
         context_preview=f"Generated from Deal #{deal.id} using verified DB revenue figures only.",
         draft_text=draft_body,
         intent_score=9,
-        safety_flags_json=["real_numbers_only"],
-        status="pending",
-        origin="manual",
-        ai_mode=ai_mode,
-        send_mode="not_sent",
+        safety_flags=["real_numbers_only"],
     )
-    db.add(item)
+    item.ai_mode = ai_mode
     db.commit()
     db.refresh(item)
     return item
 
 
 def compute_money_overview(db: Session, client_id: str) -> dict[str, Any]:
-    """Compile cash flow, MRR, partner payouts, AI cost, and cost-per-lead per pillar."""
+    """Compile cash flow, MRR, partner payouts & real (non-sample) lead acquisition economics."""
     cid = require_client_id(client_id)
     deals = db.scalars(scoped_select(CRMDeal, cid)).all()
-    won_deals = [d for d in deals if d.stage == "Won"]
+    real_deals = [d for d in deals if getattr(d, "origin", "live") != "sample"]
+    won_deals = [d for d in real_deals if d.stage == "Won"]
 
     one_time_won = round(sum(float(d.deal_value or 0.0) for d in won_deals), 2)
     active_mrr = round(sum(float(d.mrr or 0.0) for d in won_deals), 2)
-    pipeline_value = round(sum(float(d.deal_value or 0.0) + float(d.mrr or 0.0) * 6 for d in deals if d.stage != "Lost"), 2)
+    pipeline_value = round(sum(float(d.deal_value or 0.0) + float(d.mrr or 0.0) * 6 for d in real_deals if d.stage != "Lost"), 2)
 
     rev_by_pillar: dict[str, float] = {}
     for d in won_deals:
-        rev_by_pillar[d.source_pillar] = round(
-            rev_by_pillar.get(d.source_pillar, 0.0) + float(d.deal_value or 0.0) + float(d.mrr or 0.0),
+        key = normalize_pillar(d.source_pillar)
+        rev_by_pillar[key] = round(
+            rev_by_pillar.get(key, 0.0) + float(d.deal_value or 0.0) + float(d.mrr or 0.0),
             2,
         )
 
@@ -268,24 +267,28 @@ def compute_money_overview(db: Session, client_id: str) -> dict[str, Any]:
     payouts_due = round(sum(float(c.commission_amount or 0.0) for c in commissions if c.status != "Paid"), 2)
     payouts_paid = round(sum(float(c.commission_amount or 0.0) for c in commissions if c.status == "Paid"), 2)
 
-    ai_cost_calls = float(
-        db.scalar(select(func.coalesce(func.sum(AICallRecord.cost_usd), 0.0)).where(AICallRecord.client_id == cid)) or 0.0
+    total_ai_spend = round(
+        float(
+            db.scalar(select(func.coalesce(func.sum(AICallRecord.cost_usd), 0.0)).where(AICallRecord.client_id == cid))
+            or 0.0
+        ),
+        4,
     )
-    ai_cost_legacy = float(
-        db.scalar(select(func.coalesce(func.sum(LLMRun.estimated_cost_usd), 0.0)).where(LLMRun.entity_id == cid)) or 0.0
-    )
-    total_ai_spend = round(ai_cost_calls + ai_cost_legacy, 4)
 
-    qual_leads = int(
+    # Phase 1.5 honesty: exclude origin='sample' leads from Money ROI KPIs
+    real_qual_leads = int(
         db.scalar(
-            select(func.count(OpportunityRecord.id)).where(
+            select(func.count(OpportunityRecord.id))
+            .join(FindRecord, OpportunityRecord.find_id == FindRecord.id)
+            .where(
                 OpportunityRecord.client_id == cid,
                 OpportunityRecord.score >= 7,
+                FindRecord.origin != "sample",
             )
         )
         or 0
     )
-    cost_per_qualified_lead = round(total_ai_spend / qual_leads, 4) if qual_leads > 0 else 0.0
+    cost_per_qualified_lead = round(total_ai_spend / real_qual_leads, 4) if real_qual_leads > 0 else 0.0
 
     return {
         "client_id": cid,
@@ -296,7 +299,7 @@ def compute_money_overview(db: Session, client_id: str) -> dict[str, Any]:
         "partner_payouts_due_usd": payouts_due,
         "partner_payouts_paid_usd": payouts_paid,
         "ai_spend_usd": total_ai_spend,
-        "qualified_leads_count": qual_leads,
+        "qualified_leads_count": real_qual_leads,
         "cost_per_qualified_lead_usd": cost_per_qualified_lead,
         "revenue_by_pillar": rev_by_pillar,
     }

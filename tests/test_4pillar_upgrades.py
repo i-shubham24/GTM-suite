@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from core.config import get_settings
 from core.db import connection as db_conn
 from core.db.connection import build_engine, init_db
-from core.db.models import ApprovalItem, QASetting
+from core.db.models import QASetting
 from dashboard.api.main import create_app
 from pillar1_listings.feed_watcher import PlatformFeedWatcher
 from workers.scheduler import GTMWorker

@@ -36,6 +36,10 @@ class EntityRecord(Base):
     regions_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     services_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     icps_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    active_pillars_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    do_not_offer_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    reply_rules_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    offer_profile_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     brand_voice: Mapped[str] = mapped_column(Text, default="")
     monthly_ai_budget_usd: Mapped[float] = mapped_column(Float, default=65.0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -251,6 +255,7 @@ class CRMDeal(Base):
     partner_id: Mapped[int | None] = mapped_column(ForeignKey("partners.id", ondelete="SET NULL"), nullable=True, index=True)
     commission_rate: Mapped[float] = mapped_column(Float, default=0.0)
     stage: Mapped[str] = mapped_column(String(32), default="Lead", index=True)
+    account_owner: Mapped[str] = mapped_column(String(64), default="founder")
 
     company_name: Mapped[str] = mapped_column(String(256), default="")
     contact_name: Mapped[str] = mapped_column(String(128), default="")
@@ -260,6 +265,7 @@ class CRMDeal(Base):
     pre_call_brief: Mapped[str] = mapped_column(Text, default="")
     cal_booking_uid: Mapped[str] = mapped_column(String(128), default="")
     external_crm_id: Mapped[str] = mapped_column(String(128), default="")
+    origin: Mapped[str] = mapped_column(String(24), default="live")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -338,7 +344,7 @@ class QAOutcome(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     approval_id: Mapped[int | None] = mapped_column(
-        ForeignKey("approval_queue.id", ondelete="SET NULL"), nullable=True, index=True
+        ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True, index=True
     )
     opportunity_id: Mapped[int | None] = mapped_column(
         ForeignKey("qa_opportunities.id", ondelete="SET NULL"), nullable=True, index=True
@@ -424,7 +430,7 @@ class ContentScheduleItem(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     entity_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
     approval_id: Mapped[int | None] = mapped_column(
-        ForeignKey("approval_queue.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True
     )
     channel: Mapped[str] = mapped_column(String(32), default="youtube")
     format_type: Mapped[str] = mapped_column(String(32), default="short_video")
@@ -541,6 +547,9 @@ class OpportunityRecord(Base):
     reasons_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     matched_service: Mapped[str] = mapped_column(String(128), default="")
     region: Mapped[str] = mapped_column(String(64), default="global")
+    tier: Mapped[int] = mapped_column(Integer, default=2)  # 1=Strategic, 2=Standard Qualified, 3=Not a fit/Exploring
+    tier_signals_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    assigned_owner: Mapped[str] = mapped_column(String(64), default="operator")
     status: Mapped[str] = mapped_column(String(32), default="found", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -565,25 +574,43 @@ class DraftRecord(Base):
 
 
 class InboxItemRecord(Base):
-    """Human decision queue item bridged to a Draft and Opportunity."""
+    """Unified single Inbox table across every pillar (replaces legacy approval_queue)."""
 
     __tablename__ = "inbox_items"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
-    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), index=True)
-    opportunity_id: Mapped[int] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
-    approval_queue_id: Mapped[int | None] = mapped_column(
-        ForeignKey("approval_queue.id", ondelete="SET NULL"), nullable=True, index=True
+    draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), nullable=True, index=True)
+    opportunity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    approval_queue_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     pillar: Mapped[str] = mapped_column(String(32), index=True)
+    source_ref: Mapped[str] = mapped_column(String(128), default="")
+    platform: Mapped[str] = mapped_column(String(32), default="reddit", index=True)
+    channel_label: Mapped[str] = mapped_column(String(160), default="")
+    source_url: Mapped[str] = mapped_column(String(1024), default="")
+    title: Mapped[str] = mapped_column(String(512), default="")
+    context_preview: Mapped[str] = mapped_column(Text, default="")
+    draft_text: Mapped[str] = mapped_column(Text, default="")
+    edited_text: Mapped[str] = mapped_column(Text, default="")
+    matched_case_study_id: Mapped[str] = mapped_column(String(64), default="")
+    intent_score: Mapped[int] = mapped_column(Integer, default=7)
+    safety_flags_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    origin: Mapped[str] = mapped_column(String(24), default="sample")  # live | sample | manual | import
+    ai_mode: Mapped[str] = mapped_column(String(24), default="practice")  # real | practice | none
+    send_mode: Mapped[str] = mapped_column(String(24), default="not_sent")  # api | manual | practice | not_sent
     assignee: Mapped[str] = mapped_column(String(64), default="operator")
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     priority: Mapped[int] = mapped_column(Integer, default=5)
-    decision: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | approved | rejected
+    decision: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | approved | rejected | handed_off | sent | failed
     reason: Mapped[str] = mapped_column(Text, default="")
+    reviewed_by: Mapped[str] = mapped_column(String(64), default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    publish_result_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class SendRecord(Base):
@@ -644,6 +671,22 @@ class RunRecord(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def ingested_count(self) -> int:
+        return int((self.counts_json or {}).get("found", 0))
+
+    @property
+    def triaged_count(self) -> int:
+        return int((self.counts_json or {}).get("triaged", self.counts_json.get("found", 0) if self.counts_json else 0))
+
+    @property
+    def qualified_count(self) -> int:
+        return int((self.counts_json or {}).get("qualified", 0))
+
+    @property
+    def drafted_count(self) -> int:
+        return int((self.counts_json or {}).get("drafted", 0))
 
 
 class AICallRecord(Base):

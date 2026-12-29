@@ -127,7 +127,7 @@ export default function Pillar2ResearchAndSpy({
               </p>
             </div>
             <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-[#8ea9f8]/25 text-indigo-800 dark:text-indigo-200">
-              <Sparkles className="h-3.5 w-3.5" /> Gemini Stage 1
+              <Sparkles className="h-3.5 w-3.5" /> Topic Discovery
             </span>
           </div>
 
@@ -193,7 +193,7 @@ export default function Pillar2ResearchAndSpy({
           <div className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                questions.db ({questions.length} Buyer Signals)
+                Buyer Questions ({questions.length} Signals)
               </h3>
             </div>
             <div className="space-y-2 max-h-[290px] overflow-y-auto pr-1">
@@ -256,12 +256,12 @@ export default function Pillar2ResearchAndSpy({
           </div>
         </div>
 
-        {/* Right: trends.db Ranked Topics */}
+        {/* Right: Content Topics */}
         <div className="lg:col-span-7 glass-shell rounded-[26px] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold text-base text-slate-900 dark:text-slate-100">
-                Ranked Content Topics (`trends.db`)
+                Ranked Content Topics
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {visibleTrends.length} topics ready to route into Camera or Non Camera studios
@@ -285,7 +285,7 @@ export default function Pillar2ResearchAndSpy({
           <div className="space-y-3 max-h-[620px] overflow-y-auto pr-1">
             {visibleTrends.length === 0 ? (
               <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                No topics in `trends.db` for this filter yet. Click &quot;Run Gemini Researcher&quot; to discover opportunities.
+                No topics saved for this filter yet. Click &quot;Run Topic Researcher&quot; to discover opportunities.
               </div>
             ) : (
               visibleTrends.map((t) => {

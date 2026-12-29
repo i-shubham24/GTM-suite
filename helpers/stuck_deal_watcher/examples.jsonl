@@ -1,0 +1,1 @@
+{"input": {"title": "Sample task for stuck_deal_watcher"}, "expected_output": {"helper": "stuck_deal_watcher", "summary": "Result for 'Sample task for stuck_deal_watcher'.", "score": 3, "items": [], "raw_input_echo": "Sample task for stuck_deal_watcher"}}

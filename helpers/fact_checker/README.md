@@ -1,6 +1,6 @@
 # fact_checker
 
-- Pillar: 2. Content
+- Pillar: content
 - Model Tier: fast_cheap
 
-Flag any unverified metric or guarantee not backed by the Business Profile before publishing.
+Block posting whenever any metric, timeframe, or guarantee is absent from the Business Profile.

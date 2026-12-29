@@ -1,27 +1,46 @@
-"""Unified 24/7 background polling worker running workflows across all GTM pillars."""
+"""Unified 24/7 background polling worker honoring per-workflow schedules and active_pillars."""
 
 from __future__ import annotations
 
 import logging
 import signal
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import desc
 
 from core.config import get_settings
 from core.db.connection import SessionLocal, init_db
-from core.db.models import QASetting, QAWatchlist
-from core.jobs.runner import UnifiedJobRunner
+from core.db.models import QASetting, RunRecord
+from core.jobs.runner import DEFAULT_WORKFLOW_SCHEDULE, UnifiedJobRunner, WORKFLOW_PILLARS
 from core.knowledge_base import KnowledgeBase
-from pillar3_qa.live_finder import InAppLiveFinder
-from pillar3_qa.pipeline import Pillar3Pipeline
+from core.models.scope import scoped_select
+from core.workflow.pillars import is_pillar_active_for_client
 
 logger = logging.getLogger(__name__)
 
 
+def _should_run_due(db, client_id: str, workflow: str, cadence_minutes: int, now: datetime) -> bool:
+    last_run = db.scalars(
+        scoped_select(
+            RunRecord,
+            client_id,
+            RunRecord.workflow == workflow,
+            RunRecord.status != "skipped",
+        )
+        .order_by(desc(RunRecord.id))
+        .limit(1)
+    ).first()
+    if last_run is None or last_run.started_at is None:
+        return True
+    started = last_run.started_at
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    return (now - started) >= timedelta(minutes=cadence_minutes)
+
+
 class GTMWorker:
-    """Background polling loop executing unified Phase 1 workflows and Pillar 3 monitoring."""
+    """Single unified scheduler running due workflows per client without duplicate legacy loops."""
 
     def __init__(self, interval_minutes: int | None = None, include_fixtures: bool = False) -> None:
         settings = get_settings()
@@ -33,9 +52,11 @@ class GTMWorker:
 
     def run_once(self) -> str:
         init_db()
+        now = datetime.now(timezone.utc)
         summaries: list[str] = []
         kb = KnowledgeBase()
         entities = kb.list_entities()
+
         with SessionLocal() as db:
             for ent in entities:
                 qa_cfg = db.get(QASetting, ent.id)
@@ -44,60 +65,33 @@ class GTMWorker:
                     continue
                 try:
                     runner = UnifiedJobRunner(db, ent.id)
-                    job_run = runner.run_workflow("jobs_find_check", trigger="schedule", limit=5)
-                    comm_run = runner.run_workflow("communities_find_check", trigger="schedule", limit=5)
-                    out_run = runner.run_workflow("outbound_reply_sorter", trigger="schedule", limit=5)
-                    tend_run = runner.run_workflow("tenders_find_read", trigger="schedule", limit=5)
-
-                    run = Pillar3Pipeline().run_scan(
-                        db,
-                        entity_id=ent.id,
-                        include_fixtures=self.include_fixtures,
-                        trigger="worker_scheduler",
-                    )
-                    top_kw = db.scalar(
-                        select(QAWatchlist.keyword).where(
-                            QAWatchlist.entity_id == ent.id,
-                            QAWatchlist.is_negative.is_(False),
-                            QAWatchlist.enabled.is_(True),
-                        )
-                    )
-                    live_note = ""
-                    if top_kw and not self.include_fixtures:
-                        try:
-                            live_res = InAppLiveFinder().search_and_triage(
-                                db,
-                                query=top_kw,
-                                entity_id=ent.id,
-                                scope="hn",
-                                auto_draft=True,
-                                limit_per_source=2,
-                            )
-                            live_note = f", live={live_res['drafted_count']} drafted"
-                        except Exception:  # noqa: BLE001
-                            live_note = ""
-                    summaries.append(
-                        f"[{ent.id}] {run.summary}{live_note} | "
-                        f"jobs={job_run.counts_json.get('qualified', 0)}/{job_run.counts_json.get('found', 0)}, "
-                        f"comm={comm_run.counts_json.get('qualified', 0)}/{comm_run.counts_json.get('found', 0)}, "
-                        f"out={out_run.counts_json.get('qualified', 0)}/{out_run.counts_json.get('found', 0)}, "
-                        f"tenders={tend_run.counts_json.get('qualified', 0)}/{tend_run.counts_json.get('found', 0)}"
-                    )
+                    ran_parts: list[str] = []
+                    for sched in DEFAULT_WORKFLOW_SCHEDULE:
+                        wf = str(sched["workflow"])
+                        pillar = WORKFLOW_PILLARS.get(wf, "shared")
+                        if pillar != "shared" and not is_pillar_active_for_client(db, ent.id, pillar):
+                            continue
+                        cadence = int(sched.get("cadence_minutes", 30))
+                        if not _should_run_due(db, ent.id, wf, cadence, now):
+                            continue
+                        r = runner.run_workflow(wf, trigger="schedule", limit=5)
+                        ran_parts.append(f"{wf}={r.counts_json.get('qualified', 0)}/{r.counts_json.get('found', 0)}")
+                    summaries.append(f"[{ent.id}] " + (", ".join(ran_parts) if ran_parts else "up to date"))
                 except Exception as exc:  # noqa: BLE001
                     db.rollback()
                     logger.warning("Worker scan failed for %s: %s", ent.id, exc)
                     summaries.append(f"{ent.id}: error")
 
-            self.last_run_at = datetime.now(timezone.utc)
+            self.last_run_at = now
             self.last_summary = " | ".join(summaries) or "No client workspaces active."
-            logger.info("Worker scan finished: %s", self.last_summary)
+            logger.info("Worker cycle finished: %s", self.last_summary)
             return self.last_summary
 
     def stop(self) -> None:
         self._stop_event.set()
 
     def run_forever(self) -> None:
-        logger.info("Starting 24/7 unified GTM worker (interval=%ss)", self.interval_seconds)
+        logger.info("Starting 24/7 unified GTM worker (tick=%ss)", self.interval_seconds)
 
         def _handle_sig(_signum: int, _frame: object) -> None:
             self.stop()
@@ -106,7 +100,7 @@ class GTMWorker:
             signal.signal(signal.SIGINT, _handle_sig)
             signal.signal(signal.SIGTERM, _handle_sig)
         except ValueError:
-            pass  # non-main thread
+            pass
 
         while not self._stop_event.is_set():
             try:

@@ -5,7 +5,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import ApprovalItem, QAOpportunity
+from core.db.models import InboxItemRecord, QAOpportunity
+from core.workflow.inbox_service import to_ui_item_dict
 from pillar3_qa.digest import generate_weekly_digest
 from pillar3_qa.pipeline import Pillar3Pipeline
 
@@ -27,7 +28,7 @@ def test_pillar3_end_to_end_pipeline_and_deduplication(isolated_db: Session) -> 
     assert noise.status == "filtered_out"
 
     pending = isolated_db.scalars(
-        select(ApprovalItem).where(ApprovalItem.status == "pending")
+        select(InboxItemRecord).where(InboxItemRecord.decision == "pending")
     ).all()
     assert len(pending) == 5
 
@@ -57,9 +58,9 @@ def test_manual_capture_approve_and_weekly_digest(isolated_db: Session) -> None:
         isolated_db,
         approval_id=approval.id,
         edited_text="Edited helpful answer without promotional links.",
-        publish_now=True,  # LinkedIn is copy-only -> safely resolves to copy_ready
+        publish_now=True,  # LinkedIn is copy-only -> safely resolves to handed_off (UI copy_ready)
     )
-    assert approved.status == "copy_ready"
+    assert to_ui_item_dict(approved)["status"] == "copy_ready"
     assert approved.edited_text == "Edited helpful answer without promotional links."
 
     # Compile weekly Substack digest from approved thread

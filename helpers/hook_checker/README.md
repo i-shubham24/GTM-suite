@@ -1,6 +1,6 @@
 # hook_checker
 
-- Pillar: 2. Content
+- Pillar: content
 - Model Tier: fast_cheap
 
-Score candidate video/post hooks against clarity, curiosity, and ICP relevance rubric.
+Score candidate hooks on specificity, curiosity, and ICP relevance.

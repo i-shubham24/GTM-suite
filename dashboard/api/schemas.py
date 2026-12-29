@@ -8,37 +8,6 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ApprovalItemOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    pillar: str
-    entity_id: str
-    source_ref: str
-    opportunity_id: int | None
-    platform: str
-    channel_label: str
-    source_url: str
-    title: str
-    context_preview: str
-    draft_text: str
-    edited_text: str
-    matched_case_study_id: str
-    intent_score: int
-    safety_flags_json: list[str]
-    status: str
-    origin: str = "manual"
-    ai_mode: str = "practice"
-    send_mode: str = "not_sent"
-    reviewer_notes: str
-    reviewed_by: str
-    reviewed_at: datetime | None
-    published_at: datetime | None
-    publish_result_json: dict[str, Any]
-    created_at: datetime
-    updated_at: datetime
-
-
 class DraftPatchRequest(BaseModel):
     edited_text: str
     reviewer_notes: str | None = None

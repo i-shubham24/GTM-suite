@@ -1,6 +1,6 @@
 # reply_sorter
 
-- Pillar: 4. Outbound
+- Pillar: outbound
 - Model Tier: fast_cheap
 
-Classify inbound email replies (interested, later, not_interested, unsubscribe, out_of_office).
+Classify inbound email replies accurately so opt-outs trigger immediate global suppression.

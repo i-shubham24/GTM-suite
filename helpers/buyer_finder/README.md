@@ -1,6 +1,6 @@
 # buyer_finder
 
-- Pillar: 3. Communities
+- Pillar: communities
 - Model Tier: none
 
-Query search API watchlists, Discord, and Substack RSS within daily budget caps.
+Query search API watchlists, Discord, and Substack RSS within daily search caps.

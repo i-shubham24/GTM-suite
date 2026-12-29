@@ -12,7 +12,8 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import ApprovalItem
+from core.db.models import FindRecord
+from core.models.scope import scoped_select
 from pillar1_listings.interfaces import JobListing
 from pillar1_listings.scorer import ListingScorer
 
@@ -168,13 +169,14 @@ class PlatformFeedWatcher:
         skipped_duplicates = 0
 
         for job in candidates[:limit]:
-            source_ref = f"{job.platform}:{job.external_id}"
-            existing = db.scalar(
-                select(ApprovalItem).where(
-                    ApprovalItem.entity_id == entity_id,
-                    ApprovalItem.source_ref == source_ref,
+            existing = db.scalars(
+                scoped_select(
+                    FindRecord,
+                    entity_id,
+                    FindRecord.platform == job.platform.lower(),
+                    FindRecord.external_id == job.external_id,
                 )
-            )
+            ).first()
             if existing is not None:
                 skipped_duplicates += 1
                 continue

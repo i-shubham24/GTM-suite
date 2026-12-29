@@ -1,4 +1,4 @@
-import type { AgentCommandResponse } from "@/components/ClaudeSiriCopilot";
+import type { AgentCommandResponse } from "@/components/AssistantDrawer";
 import type {
   AnalyticsOverview,
   ApprovalItem,
@@ -697,7 +697,7 @@ export const api = {
       { method: "POST", body: JSON.stringify(listing) }
     ),
 
-  // Agentic Claude Siri Copilot & Autopilot
+  // Assistant & Workflow Automation
   runAgentCommand: (payload: {
     message: string;
     entity_id?: string;
@@ -745,6 +745,15 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   qrImageUrl: (url: string) => `/api/tools/qr?url=${encodeURIComponent(url)}`,
+  getEntityOfferCheck: (entityId = "humble_solutions") =>
+    request<{
+      client_id: string;
+      ready_for_live: boolean;
+      can_run_practice: boolean;
+      checks: Record<string, boolean | number>;
+      missing: string[];
+      warnings: string[];
+    }>(`/api/entities/${encodeURIComponent(entityId)}/offer-check`),
 
   // Phase 2-4 Governance: Money, Case Studies, Autonomy & Weekly Learning
   getMoneyOverview: (entityId = "humble_solutions") =>

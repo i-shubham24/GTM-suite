@@ -1,2 +1,2 @@
-{"input": {"script_text": "We helped cut checkout LCP from 4.6s to 1.8s via staged releases."}, "expected_output": {"passed": true, "unverified_claims": []}}
-{"input": {"script_text": "We offer a 100% guarantee of $10M revenue next week."}, "expected_output": {"passed": false, "unverified_claims": ["Unverified guarantee/revenue claim not present in Business Profile."]}}
+{"input": {"script_text": "Staged releases keep checkout healthy during traffic spikes."}, "expected_output": {"passed": true, "unverified_claims": []}}
+{"input": {"script_text": "100% guarantee of $10M ARR overnight."}, "expected_output": {"passed": false, "unverified_claims": ["Unverified guarantee/revenue claim."]}}

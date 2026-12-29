@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from core.db.models import (
-    ApprovalItem,
+    AutoApproveRule,
     DraftRecord,
     FindRecord,
     InboxItemRecord,
@@ -17,6 +17,7 @@ from core.db.models import (
     SendRecord,
 )
 from core.models.scope import require_client_id, scoped_select, verify_client_record
+from core.workflow.pillars import normalize_pillar
 
 STANDARD_STATUSES: tuple[str, ...] = (
     "found",
@@ -43,10 +44,10 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     "skipped": {"qualified"},
     "qualified": {"drafted", "skipped", "rejected", "failed"},
     "drafted": {"in_inbox", "approved", "rejected", "failed"},
-    "in_inbox": {"approved", "rejected", "failed"},
+    "in_inbox": {"approved", "handed_off", "sent", "rejected", "failed"},
     "approved": {"handed_off", "sent", "failed", "rejected"},
     "rejected": {"in_inbox", "drafted"},
-    "handed_off": {"sent", "failed", "lost"},
+    "handed_off": {"sent", "in_inbox", "failed", "lost"},
     "sent": {"replied", "won", "lost", "failed"},
     "replied": {"won", "lost"},
     "won": set(),
@@ -71,7 +72,7 @@ def validate_transition(current_status: str, target_status: str) -> None:
 
 
 class WorkflowEngine:
-    """Client-isolated workflow orchestrator backed by shared core tables."""
+    """Client-isolated workflow orchestrator backed exclusively by shared core tables."""
 
     def __init__(self, db: Session, client_id: str) -> None:
         self.db = db
@@ -93,12 +94,14 @@ class WorkflowEngine:
         """Deduplicate and save a raw Find scoped strictly to self.client_id."""
         if origin not in VALID_ORIGINS:
             raise ValueError(f"Invalid origin '{origin}'; expected one of {VALID_ORIGINS}")
+        canon = normalize_pillar(pillar)
+        plat = platform.lower()
 
         existing = self.db.scalars(
             scoped_select(
                 FindRecord,
                 self.client_id,
-                FindRecord.platform == platform,
+                FindRecord.platform == plat,
                 FindRecord.external_id == external_id,
             )
         ).first()
@@ -108,11 +111,11 @@ class WorkflowEngine:
         row = FindRecord(
             client_id=self.client_id,
             source_id=source_id,
-            pillar=pillar,
-            platform=platform,
+            pillar=canon,
+            platform=plat,
             external_id=external_id,
             url=url,
-            title=title,
+            title=title[:510],
             body=body,
             origin=origin,
             raw_json=raw_json or {},
@@ -130,8 +133,11 @@ class WorkflowEngine:
         matched_service: str = "",
         region: str = "global",
         min_score: int = 7,
+        tier: int = 2,
+        tier_signals: list[str] | None = None,
+        assigned_owner: str = "operator",
     ) -> OpportunityRecord:
-        """Step 2 (CHECK): classify Find into qualified or skipped Opportunity."""
+        """Step 2 (CHECK): classify Find into qualified or skipped Opportunity with Tier metadata."""
         if verify_client_record(self.db, FindRecord, find.id, self.client_id) is None:
             raise PermissionError(f"Find {find.id} does not belong to client {self.client_id}")
 
@@ -146,6 +152,9 @@ class WorkflowEngine:
             existing.reasons_json = reasons
             existing.matched_service = matched_service
             existing.region = region
+            existing.tier = tier
+            existing.tier_signals_json = tier_signals or []
+            existing.assigned_owner = assigned_owner
             validate_transition(existing.status, status)
             existing.status = status
             self.db.flush()
@@ -159,6 +168,9 @@ class WorkflowEngine:
             reasons_json=reasons,
             matched_service=matched_service,
             region=region,
+            tier=tier,
+            tier_signals_json=tier_signals or [],
+            assigned_owner=assigned_owner,
             status=status,
         )
         self.db.add(opp)
@@ -204,53 +216,82 @@ class WorkflowEngine:
         *,
         assignee: str = "operator",
         priority: int = 5,
-        bridge_legacy_approval: bool = True,
         channel_label: str = "",
+        source_ref: str = "",
+        safety_flags: list[str] | None = None,
+        matched_case_study_id: str = "",
+        workflow_name: str = "",
+        auto_dispatch_if_earned: bool = True,
     ) -> InboxItemRecord:
-        """Step 4 helper: move drafted item to `in_inbox` and optionally bridge into legacy ApprovalItem."""
+        """Step 4: place item in unified Inbox, checking AutoApproveRule if enabled & earned."""
         if verify_client_record(self.db, OpportunityRecord, opp.id, self.client_id) is None:
             raise PermissionError(f"Opportunity {opp.id} does not belong to client {self.client_id}")
+
+        find = self.db.get(FindRecord, opp.find_id)
+        if find is None:
+            raise ValueError(f"Find {opp.find_id} missing")
+
+        # Prevent duplicate Inbox items for the same Opportunity
+        existing = self.db.scalars(
+            scoped_select(InboxItemRecord, self.client_id, InboxItemRecord.opportunity_id == opp.id)
+        ).first()
+        if existing is not None:
+            return existing
 
         validate_transition(opp.status, "in_inbox")
         opp.status = "in_inbox"
 
-        find = self.db.get(FindRecord, opp.find_id)
-        approval_id: int | None = None
-        if bridge_legacy_approval and find is not None:
-            approval = ApprovalItem(
-                pillar=opp.pillar,
-                entity_id=self.client_id,
-                source_ref=f"find:{find.id}",
-                platform=find.platform,
-                channel_label=channel_label or find.platform,
-                source_url=find.url,
-                title=find.title,
-                context_preview=find.body[:400],
-                draft_text=draft.text,
-                matched_case_study_id="",
-                intent_score=opp.score,
-                safety_flags_json=[],
-                status="pending",
-                origin=find.origin,
-                ai_mode=draft.ai_mode,
-                send_mode="not_sent",
-            )
-            self.db.add(approval)
-            self.db.flush()
-            approval_id = approval.id
+        warnings = list((draft.checks_passed_json or {}).get("warnings", []))
+        flags = list(safety_flags or [])
+        if warnings:
+            flags.append("ai_warning_practice_fallback")
 
         inbox = InboxItemRecord(
             client_id=self.client_id,
             draft_id=draft.id,
             opportunity_id=opp.id,
-            approval_queue_id=approval_id,
-            pillar=opp.pillar,
-            assignee=assignee,
+            pillar=normalize_pillar(opp.pillar),
+            source_ref=source_ref or f"{find.platform}:{find.external_id}",
+            platform=find.platform,
+            channel_label=channel_label or find.platform.title(),
+            source_url=find.url,
+            title=find.title[:510],
+            context_preview=(find.body or "")[:500],
+            draft_text=draft.text,
+            matched_case_study_id=matched_case_study_id,
+            intent_score=opp.score,
+            safety_flags_json=flags,
+            origin=find.origin,
+            ai_mode=draft.ai_mode,
+            send_mode="not_sent",
+            assignee=assignee or opp.assigned_owner or "operator",
             priority=priority,
             decision="pending",
+            publish_result_json={"warnings": warnings} if warnings else {},
         )
         self.db.add(inbox)
         self.db.flush()
+
+        # Apply Phase 4 Auto-Approve rule ONLY when explicitly enabled AND earned (>= 90% over >= 20 items) & no warnings
+        if auto_dispatch_if_earned and workflow_name and not warnings:
+            rule = self.db.scalars(
+                scoped_select(AutoApproveRule, self.client_id, AutoApproveRule.workflow == workflow_name)
+            ).first()
+            if (
+                rule is not None
+                and rule.enabled
+                and rule.sample_size >= rule.min_sample_size
+                and rule.measured_approval_rate >= rule.min_approval_rate
+            ):
+                from core.workflow.inbox_service import approve_inbox_item
+
+                inbox = approve_inbox_item(
+                    self.db,
+                    inbox.id,
+                    publish_now=True,
+                    reviewed_by=f"auto_approve:{workflow_name}",
+                )
+
         return inbox
 
     def decide_inbox_item(
@@ -261,40 +302,23 @@ class WorkflowEngine:
         reason: str = "",
         edited_text: str = "",
     ) -> InboxItemRecord:
-        """Step 4 (APPROVE/REJECT): record human decision and optional edit."""
         if verify_client_record(self.db, InboxItemRecord, inbox.id, self.client_id) is None:
             raise PermissionError(f"Inbox item {inbox.id} does not belong to client {self.client_id}")
-        if decision not in ("approved", "rejected"):
-            raise ValueError("Decision must be 'approved' or 'rejected'")
+        if decision == "approved":
+            from core.workflow.inbox_service import approve_inbox_item
 
-        opp = self.db.get(OpportunityRecord, inbox.opportunity_id)
-        draft = self.db.get(DraftRecord, inbox.draft_id)
-        if opp is None or draft is None:
-            raise ValueError("Corrupt inbox item missing opportunity or draft")
+            return approve_inbox_item(
+                self.db,
+                inbox.id,
+                edited_text=edited_text or None,
+                reviewer_notes=reason or None,
+                publish_now=False,
+            )
+        if decision == "rejected":
+            from core.workflow.inbox_service import reject_inbox_item
 
-        validate_transition(opp.status, decision)
-        opp.status = decision
-        inbox.decision = decision
-        inbox.reason = reason
-        inbox.decided_at = utcnow()
-
-        if edited_text.strip():
-            versions = list(draft.versions_json or [])
-            versions.append(edited_text)
-            draft.versions_json = versions
-            draft.text = edited_text
-
-        if inbox.approval_queue_id:
-            legacy = self.db.get(ApprovalItem, inbox.approval_queue_id)
-            if legacy is not None:
-                legacy.status = "approved" if decision == "approved" else "rejected"
-                legacy.reviewer_notes = reason
-                legacy.reviewed_at = utcnow()
-                if edited_text.strip():
-                    legacy.edited_text = edited_text
-
-        self.db.flush()
-        return inbox
+            return reject_inbox_item(self.db, inbox.id, reason=reason)
+        raise ValueError("Decision must be 'approved' or 'rejected'")
 
     def record_send(
         self,
@@ -307,7 +331,6 @@ class WorkflowEngine:
         external_message_id: str = "",
         error: str = "",
     ) -> SendRecord:
-        """Step 5 (SEND): enforce Rule 1 — `sent` ONLY when API confirms or human supplies live_url."""
         if verify_client_record(self.db, OpportunityRecord, opp.id, self.client_id) is None:
             raise PermissionError(f"Opportunity {opp.id} does not belong to client {self.client_id}")
         if send_mode not in VALID_SEND_MODES:
@@ -320,7 +343,6 @@ class WorkflowEngine:
         elif send_mode == "manual" and live_url.strip():
             target = "sent"
         else:
-            # Practice sends and manual copy-only dispatch never claim `sent`
             target = "handed_off"
 
         validate_transition(opp.status, target)
@@ -339,15 +361,13 @@ class WorkflowEngine:
         )
         self.db.add(send)
 
-        if inbox_item and inbox_item.approval_queue_id:
-            legacy = self.db.get(ApprovalItem, inbox_item.approval_queue_id)
-            if legacy is not None:
-                legacy.send_mode = "api" if send_mode == "api" else ("manual" if send_mode == "manual" else "not_sent")
-                if target == "sent":
-                    legacy.status = "published"
-                    legacy.published_at = utcnow()
-                elif target == "handed_off":
-                    legacy.status = "handed_off" if send_mode == "manual" else "approved"
+        if inbox_item is not None:
+            inbox_item.send_mode = send_mode
+            inbox_item.decision = "sent" if target == "sent" else ("failed" if target == "failed" else "handed_off")
+            if target == "sent":
+                inbox_item.published_at = utcnow()
+                if live_url.strip():
+                    inbox_item.source_url = live_url.strip()
 
         self.db.flush()
         return send
@@ -364,14 +384,12 @@ class WorkflowEngine:
         won_value: float = 0.0,
         metadata: dict[str, Any] | None = None,
     ) -> OutcomeRecord:
-        """Step 6/7 (TRACK & LEARN): store post-send telemetry and update Opportunity status."""
         if verify_client_record(self.db, OpportunityRecord, opp.id, self.client_id) is None:
             raise PermissionError(f"Opportunity {opp.id} does not belong to client {self.client_id}")
 
-        if won_value > 0:
-            if opp.status in ("sent", "replied"):
-                validate_transition(opp.status, "won")
-                opp.status = "won"
+        if won_value > 0 and opp.status in ("sent", "replied"):
+            validate_transition(opp.status, "won")
+            opp.status = "won"
         elif replied and opp.status == "sent":
             validate_transition(opp.status, "replied")
             opp.status = "replied"

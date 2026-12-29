@@ -13,12 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import ApprovalItem, ContentTrend, QAOpportunity, QAWatchlist
+from core.db.models import ContentTrend, InboxItemRecord, QAOpportunity, QASource, QAWatchlist
 from core.knowledge_base import KnowledgeBase
-from core.llm.router import LLMRouter
+from core.models.scope import scoped_select
 from pillar3_qa.adapters.base import IngestedPost
 from pillar3_qa.adapters.reddit import RedditJSONAdapter
-from core.db.models import QASource
 from pillar3_qa.pipeline import Pillar3Pipeline
 
 
@@ -202,7 +201,11 @@ class InAppLiveFinder:
             warnings.append("Reddit RSS/JSON disabled (Nov 2026 RSS shutdown); replaced in Phase 2 by Web Search API.")
 
         pipeline = Pillar3Pipeline()
-        router = LLMRouter(db=db)
+        from core.ai.runner import HelperRunner
+        from core.workflow.engine import WorkflowEngine
+
+        runner = HelperRunner(db, entity_id)
+        engine = WorkflowEngine(db, entity_id)
         min_score = pipeline._min_intent_score(db, entity_id)
 
         found_items: list[FoundThreadSummary] = []
@@ -212,6 +215,7 @@ class InAppLiveFinder:
         for post in raw_posts[:8]:
             existing = db.scalar(
                 select(QAOpportunity).where(
+                    QAOpportunity.entity_id == entity_id,
                     QAOpportunity.platform == post.platform,
                     QAOpportunity.external_id == post.external_id,
                 )
@@ -237,7 +241,8 @@ class InAppLiveFinder:
             try:
                 _triaged, qualified, drafted = pipeline._process_post(
                     db=db,
-                    router=router,
+                    runner=runner,
+                    engine=engine,
                     entity_id=entity_id,
                     source_id=None,
                     post=post,
@@ -250,6 +255,7 @@ class InAppLiveFinder:
                 continue
             saved = db.scalar(
                 select(QAOpportunity).where(
+                    QAOpportunity.entity_id == entity_id,
                     QAOpportunity.platform == post.platform,
                     QAOpportunity.external_id == post.external_id,
                 )
@@ -289,7 +295,9 @@ class InAppLiveFinder:
 def build_newbie_strategy_plan(db: Session, entity_id: str = "humble_solutions") -> StrategyPlanOutput:
     """Build a plain-English daily GTM plan & AI suggestions from live DB queues."""
     pending_count = len(
-        db.scalars(select(ApprovalItem).where(ApprovalItem.status == "pending", ApprovalItem.entity_id == entity_id)).all()
+        db.scalars(
+            scoped_select(InboxItemRecord, entity_id, InboxItemRecord.decision == "pending")
+        ).all()
     )
     opps = db.scalars(
         select(QAOpportunity)

@@ -1,6 +1,6 @@
 # assistant
 
-- Pillar: Shared
+- Pillar: shared
 - Model Tier: thinker
 
-Natural-language Assistant mapping text/voice requests onto dashboard button actions with confirmation gates.
+Map user chat/voice intent onto standard dashboard actions, asking confirmation before external sends.

@@ -52,7 +52,7 @@ export default function Pillar3ScriptingAndDispatch({
   onCheckOpportunityReplies,
   onNotify,
 }: Pillar3ScriptingAndDispatchProps) {
-  const p3Items = approvals.filter((a) => a.pillar === "pillar3_qa");
+  const p3Items = approvals.filter((a) => a.pillar === "communities" || a.pillar === "pillar3_qa");
   const [selectedId, setSelectedId] = useState<number | null>(p3Items[0]?.id ?? null);
   const activeItem = p3Items.find((i) => i.id === selectedId) ?? p3Items[0] ?? null;
 

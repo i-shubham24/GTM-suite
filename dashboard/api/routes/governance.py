@@ -25,6 +25,7 @@ from core.db.models import (
     SuppressionEntry,
 )
 from core.models.scope import require_client_id, scoped_select, verify_client_record
+from core.workflow.inbox_service import to_ui_item_dict
 from dashboard.api.auth import require_auth
 
 router = APIRouter(prefix="/api", tags=["governance_v2_v4"])
@@ -178,7 +179,7 @@ def create_case_study_from_deal(
         item = generate_won_case_study(db, client_id=entity_id, deal_id=deal_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return {"approval_id": item.id, "title": item.title, "status": item.status}
+    return {"approval_id": item.id, "title": item.title, "status": to_ui_item_dict(item)["status"]}
 
 
 @router.get("/autonomy/rules", dependencies=[Depends(require_auth)])

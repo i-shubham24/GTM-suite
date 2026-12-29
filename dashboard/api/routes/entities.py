@@ -10,8 +10,11 @@ from sqlalchemy.orm import Session
 from core.config import get_settings
 from core.db.connection import get_db
 from core.db.models import (
-    ApprovalItem,
+    AICallRecord,
+    AutoApproveRule,
+    ClientDocumentVault,
     ClientHandle,
+    ConnectionRecord,
     ContentCompetitor,
     ContentOutlier,
     ContentQuestion,
@@ -20,20 +23,29 @@ from core.db.models import (
     ContentStyleSample,
     ContentTrend,
     CRMDeal,
+    DraftRecord,
     EntityRecord,
-    LLMRun,
+    FindRecord,
+    InboxItemRecord,
+    LearningSuggestion,
+    OpportunityRecord,
     OutboundLead,
+    OutcomeRecord,
     PartnerCommission,
-    PipelineRun,
     QACommunityDirectory,
-    QAOpportunity,
     QAOutcome,
     QASetting,
     QASource,
     QAWatchlist,
+    RunRecord,
+    SendRecord,
+    ShopVisitLog,
+    SourceRecord,
     SubstackDigest,
+    SuppressionEntry,
 )
 from core.knowledge_base import KnowledgeBase
+from core.workflow.offer_check import evaluate_offer_check
 from dashboard.api.auth import require_auth
 from dashboard.api.schemas import EntityYamlUpdateRequest, QASettingPatchRequest
 
@@ -145,12 +157,30 @@ def delete_client_entity(
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    app_ids = select(ApprovalItem.id).where(ApprovalItem.entity_id == entity_id)
-    opp_ids = select(QAOpportunity.id).where(QAOpportunity.entity_id == entity_id)
+    inbox_ids = select(InboxItemRecord.id).where(InboxItemRecord.client_id == entity_id)
     deal_ids = select(CRMDeal.id).where(CRMDeal.entity_id == entity_id)
 
-    db.execute(delete(QAOutcome).where((QAOutcome.approval_id.in_(app_ids)) | (QAOutcome.opportunity_id.in_(opp_ids))))
+    db.execute(delete(QAOutcome).where(QAOutcome.approval_id.in_(inbox_ids)))
     db.execute(delete(PartnerCommission).where(PartnerCommission.deal_id.in_(deal_ids)))
+
+    for model in (
+        OutcomeRecord,
+        SendRecord,
+        InboxItemRecord,
+        DraftRecord,
+        OpportunityRecord,
+        FindRecord,
+        SourceRecord,
+        ConnectionRecord,
+        RunRecord,
+        AICallRecord,
+        AutoApproveRule,
+        LearningSuggestion,
+        SuppressionEntry,
+        ClientDocumentVault,
+        ShopVisitLog,
+    ):
+        db.execute(delete(model).where(model.client_id == entity_id))
 
     for model in (
         ContentScheduleItem,
@@ -162,14 +192,10 @@ def delete_client_entity(
         ContentTrend,
         OutboundLead,
         SubstackDigest,
-        ApprovalItem,
-        QAOpportunity,
         QASource,
         QAWatchlist,
         QACommunityDirectory,
         CRMDeal,
-        LLMRun,
-        PipelineRun,
         ClientHandle,
         QASetting,
     ):
@@ -349,3 +375,15 @@ def update_entity_yaml(
         db.commit()
 
     return {"saved": True, "profile": profile.model_dump()}
+
+
+@router.get("/{entity_id}/offer-check")
+def get_entity_offer_check(
+    entity_id: str,
+    db: Session = Depends(get_db),
+    _user: str = Depends(require_auth),
+) -> dict:
+    try:
+        return evaluate_offer_check(db, entity_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

@@ -1,0 +1,1 @@
+{"input": {"reply_text": "Take me off this sequence now"}, "expected_output": {"category": "unsubscribe", "suppress_immediately": true, "confidence": 0.92}}

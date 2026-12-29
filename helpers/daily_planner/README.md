@@ -1,6 +1,6 @@
 # daily_planner
 
-- Pillar: Shared
+- Pillar: shared
 - Model Tier: fast_cheap
 
-Build prioritized Today task list (max 15 items) across all pillar queues and deadlines.
+Organize prioritized Today task list (max 15 items) matching real Inbox & Deal items.

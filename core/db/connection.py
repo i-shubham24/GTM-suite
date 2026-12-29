@@ -82,14 +82,41 @@ def _ensure_truth_columns(eng: Engine) -> None:
         ("entities", "regions_json", json_default),
         ("entities", "services_json", json_default),
         ("entities", "icps_json", json_default),
+        ("entities", "active_pillars_json", json_default),
+        ("entities", "do_not_offer_json", json_default),
+        ("entities", "reply_rules_json", "JSON DEFAULT '{}'::json" if is_pg else "JSON DEFAULT '{}'"),
+        ("entities", "offer_profile_json", "JSON DEFAULT '{}'::json" if is_pg else "JSON DEFAULT '{}'"),
         ("entities", "brand_voice", "TEXT DEFAULT ''"),
         ("entities", "monthly_ai_budget_usd", "FLOAT DEFAULT 65.0"),
         ("client_handles", "owner", "VARCHAR(64) DEFAULT 'founder'"),
+        ("crm_deals", "account_owner", "VARCHAR(64) DEFAULT 'founder'"),
+        ("opportunities", "tier", "INTEGER DEFAULT 2"),
+        ("opportunities", "tier_signals_json", json_default),
+        ("opportunities", "assigned_owner", "VARCHAR(64) DEFAULT 'operator'"),
+        ("inbox_items", "source_ref", "VARCHAR(128) DEFAULT ''"),
+        ("inbox_items", "platform", "VARCHAR(32) DEFAULT 'reddit'"),
+        ("inbox_items", "channel_label", "VARCHAR(160) DEFAULT ''"),
+        ("inbox_items", "source_url", "VARCHAR(1024) DEFAULT ''"),
+        ("inbox_items", "title", "VARCHAR(512) DEFAULT ''"),
+        ("inbox_items", "context_preview", "TEXT DEFAULT ''"),
+        ("inbox_items", "draft_text", "TEXT DEFAULT ''"),
+        ("inbox_items", "edited_text", "TEXT DEFAULT ''"),
+        ("inbox_items", "matched_case_study_id", "VARCHAR(64) DEFAULT ''"),
+        ("inbox_items", "intent_score", "INTEGER DEFAULT 7"),
+        ("inbox_items", "safety_flags_json", json_default),
+        ("inbox_items", "origin", "VARCHAR(24) DEFAULT 'sample'"),
+        ("inbox_items", "ai_mode", "VARCHAR(24) DEFAULT 'practice'"),
+        ("inbox_items", "send_mode", "VARCHAR(24) DEFAULT 'not_sent'"),
+        ("inbox_items", "reviewed_by", "VARCHAR(64) DEFAULT ''"),
+        ("inbox_items", "published_at", "TIMESTAMP" if is_pg else "DATETIME"),
+        ("inbox_items", "publish_result_json", "JSON DEFAULT '{}'::json" if is_pg else "JSON DEFAULT '{}'"),
+        ("inbox_items", "updated_at", "TIMESTAMP" if is_pg else "DATETIME"),
         ("approval_queue", "origin", "VARCHAR(24) DEFAULT 'manual'"),
         ("approval_queue", "ai_mode", "VARCHAR(24) DEFAULT 'practice'"),
         ("approval_queue", "send_mode", "VARCHAR(24) DEFAULT 'not_sent'"),
         ("qa_opportunities", "origin", "VARCHAR(24) DEFAULT 'live'"),
         ("outbound_leads", "origin", "VARCHAR(24) DEFAULT 'manual'"),
+        ("crm_deals", "origin", "VARCHAR(24) DEFAULT 'live'"),
     ]
     with eng.begin() as conn:
         for table, col, ddl in migrations:
@@ -115,10 +142,26 @@ def init_db(target_engine: Engine | None = None, seed_defaults: bool = True) -> 
             existing = db.get(EntityRecord, profile.id)
             config_hash = kb.compute_hash(profile.id)
             if existing is None:
-                db.add(EntityRecord(id=profile.id, name=profile.name, config_hash=config_hash))
-            elif existing.config_hash != config_hash or existing.name != profile.name:
+                db.add(
+                    EntityRecord(
+                        id=profile.id,
+                        name=profile.name,
+                        config_hash=config_hash,
+                        active_pillars_json=list(profile.active_pillars),
+                        regions_json=list(profile.target_regions),
+                        services_json=[s.name for s in profile.service_lines],
+                        icps_json=[i.name for i in profile.icps],
+                        brand_voice=profile.brand_voice.persona,
+                    )
+                )
+            elif existing.config_hash != config_hash or existing.name != profile.name or not existing.active_pillars_json:
                 existing.name = profile.name
                 existing.config_hash = config_hash
+                existing.active_pillars_json = list(profile.active_pillars)
+                existing.regions_json = list(profile.target_regions)
+                existing.services_json = [s.name for s in profile.service_lines]
+                existing.icps_json = [i.name for i in profile.icps]
+                existing.brand_voice = profile.brand_voice.persona
         db.flush()
 
         # Seed Pillar 3 sources only if table is empty so user edits/deletions persist.
@@ -261,4 +304,95 @@ def init_db(target_engine: Engine | None = None, seed_defaults: bool = True) -> 
                 ("content@humblesolutions.example", "Content Producer", "content", "humble_solutions"),
             ]:
                 db.add(UserAccount(email=email, name=name, role=role, client_id=cid))
+
+        # One-time idempotent migration from legacy approval_queue into unified inbox_items
+        from core.db.models import ApprovalItem, DraftRecord, FindRecord, InboxItemRecord, OpportunityRecord
+        from core.workflow.pillars import normalize_pillar
+
+        already_migrated_ids = {
+            x for x in db.scalars(select(InboxItemRecord.approval_queue_id).where(InboxItemRecord.approval_queue_id.is_not(None))).all()
+        }
+        legacy_rows = db.scalars(select(ApprovalItem).order_by(ApprovalItem.id)).all()
+        for leg in legacy_rows:
+            if leg.id in already_migrated_ids:
+                continue
+            canon_pillar = normalize_pillar(leg.pillar)
+            ext_id = leg.source_ref or f"legacy-{leg.id}"
+            find = db.scalars(
+                select(FindRecord).where(
+                    FindRecord.client_id == leg.entity_id,
+                    FindRecord.platform == leg.platform.lower(),
+                    FindRecord.external_id == ext_id,
+                )
+            ).first()
+            if find is None:
+                find = FindRecord(
+                    client_id=leg.entity_id,
+                    pillar=canon_pillar,
+                    platform=leg.platform.lower(),
+                    external_id=ext_id,
+                    url=leg.source_url,
+                    title=leg.title[:510],
+                    body=leg.context_preview,
+                    origin=leg.origin if leg.origin in ("live", "sample", "manual", "import") else "manual",
+                )
+                db.add(find)
+                db.flush()
+
+            decision_map = {"pending": "pending", "copy_ready": "handed_off", "approved": "approved", "published": "sent", "rejected": "rejected", "failed": "failed"}
+            dec = decision_map.get(leg.status, "pending")
+            opp = OpportunityRecord(
+                client_id=leg.entity_id,
+                find_id=find.id,
+                pillar=canon_pillar,
+                score=max(1, min(10, int(leg.intent_score or 7))),
+                reasons_json=["Migrated from legacy queue"],
+                matched_service=canon_pillar,
+                status="in_inbox" if dec == "pending" else dec,
+            )
+            db.add(opp)
+            db.flush()
+
+            draft = DraftRecord(
+                client_id=leg.entity_id,
+                opportunity_id=opp.id,
+                pillar=canon_pillar,
+                kind="reply",
+                text=(leg.edited_text or "").strip() or leg.draft_text,
+                versions_json=[leg.draft_text] + ([leg.edited_text] if leg.edited_text else []),
+                ai_mode=leg.ai_mode if leg.ai_mode in ("real", "practice", "none") else "practice",
+            )
+            db.add(draft)
+            db.flush()
+
+            db.add(
+                InboxItemRecord(
+                    client_id=leg.entity_id,
+                    draft_id=draft.id,
+                    opportunity_id=opp.id,
+                    approval_queue_id=leg.id,
+                    pillar=canon_pillar,
+                    source_ref=leg.source_ref,
+                    platform=leg.platform.lower(),
+                    channel_label=leg.channel_label,
+                    source_url=leg.source_url,
+                    title=leg.title[:510],
+                    context_preview=leg.context_preview,
+                    draft_text=leg.draft_text,
+                    edited_text=leg.edited_text,
+                    matched_case_study_id=leg.matched_case_study_id,
+                    intent_score=leg.intent_score,
+                    safety_flags_json=leg.safety_flags_json or [],
+                    origin=leg.origin,
+                    ai_mode=leg.ai_mode,
+                    send_mode=leg.send_mode,
+                    decision=dec,
+                    reason=leg.reviewer_notes,
+                    reviewed_by=leg.reviewed_by,
+                    published_at=leg.published_at,
+                    publish_result_json=leg.publish_result_json or {},
+                    decided_at=leg.reviewed_at,
+                    created_at=leg.created_at,
+                )
+            )
         db.commit()

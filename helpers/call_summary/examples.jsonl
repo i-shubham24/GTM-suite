@@ -1,0 +1,1 @@
+{"input": {"title": "Sample task for call_summary"}, "expected_output": {"helper": "call_summary", "summary": "Result for 'Sample task for call_summary'.", "score": 3, "items": [], "raw_input_echo": "Sample task for call_summary"}}

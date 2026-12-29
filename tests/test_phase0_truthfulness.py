@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from core.approvals.service import get_platform_safety_snapshot
 from core.config import get_settings
 from core.db import connection as db_conn
 from core.db.connection import build_engine, init_db
-from core.db.models import ApprovalItem, QASetting
+from core.db.models import QASetting, SendRecord
+from core.workflow.inbox_service import get_platform_safety_snapshot
 from dashboard.api.main import create_app
 from pillar2_content.competitor_decoder import CompetitorDecoder
 from pillar3_qa.live_finder import InAppLiveFinder
@@ -75,14 +75,12 @@ def test_phase0_truth_chips_no_fakes_and_safety_cap_isolation(
                 cfg_hs.daily_post_cap = 1
                 cfg_ax.daily_post_cap = 9
                 s.add(
-                    ApprovalItem(
-                        pillar="pillar3_qa",
-                        entity_id="humble_solutions",
-                        platform="discord",
-                        title="HS Posted",
-                        draft_text="hi",
-                        status="published",
-                        published_at=datetime.now(timezone.utc),
+                    SendRecord(
+                        client_id="humble_solutions",
+                        channel="discord",
+                        pillar="communities",
+                        send_mode="api",
+                        sent_at=datetime.now(timezone.utc),
                     )
                 )
                 s.commit()

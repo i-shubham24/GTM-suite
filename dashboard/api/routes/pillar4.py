@@ -20,7 +20,11 @@ from sqlalchemy.orm import Session
 from core.browser import InternalBrowserCrawler
 from core.config import get_settings
 from core.db.connection import get_db
-from core.db.models import ApprovalItem, CRMDeal, OutboundLead
+from core.connectors.factory import resolve_connector
+from core.db.models import CRMDeal, InboxItemRecord, OutboundLead, SuppressionEntry
+from core.jobs.runner import UnifiedJobRunner
+from core.models.scope import scoped_select
+from core.workflow.inbox_service import approve_inbox_item
 from dashboard.api.auth import require_auth
 from pillar4_outbound.gem_monitor import GeMMonitor
 from pillar4_outbound.interfaces import ProspectProfile
@@ -69,6 +73,7 @@ class DomainDiscoverRequest(BaseModel):
 
 
 class OutboundSendRequest(BaseModel):
+    entity_id: str = "assignxperts"
     approval_id: int | None = None
     recipient_email: str = Field(min_length=3)
     subject: str = Field(min_length=2)
@@ -239,10 +244,10 @@ def list_gem_tenders(
     _user: str = Depends(require_auth),
 ) -> list[dict]:
     lead_stmt = select(OutboundLead).where(OutboundLead.track == "gem_portal").order_by(OutboundLead.created_at.desc()).limit(30)
-    app_stmt = select(ApprovalItem).where(ApprovalItem.platform == "gem_portal").order_by(ApprovalItem.created_at.desc()).limit(30)
+    app_stmt = select(InboxItemRecord).where(InboxItemRecord.platform == "gem_portal").order_by(InboxItemRecord.created_at.desc()).limit(30)
     if entity_id:
         lead_stmt = lead_stmt.where(OutboundLead.entity_id == entity_id)
-        app_stmt = app_stmt.where(ApprovalItem.entity_id == entity_id)
+        app_stmt = app_stmt.where(InboxItemRecord.client_id == entity_id)
     leads = db.scalars(lead_stmt).all()
     approvals = db.scalars(app_stmt).all()
     by_title = {a.channel_label: a for a in approvals}
@@ -318,10 +323,33 @@ def send_outbound_sequence_email(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
-    """Dispatch an approved outbound email via SMTP, webhook, or return a safe mailto handoff."""
+    """Dispatch an approved outbound email via Instantly / SMTP / Webhook after suppression check."""
+    suppressed = db.scalars(
+        scoped_select(
+            SuppressionEntry,
+            payload.entity_id,
+            SuppressionEntry.email == payload.recipient_email.strip().lower(),
+        )
+    ).first()
+    if suppressed is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Recipient {payload.recipient_email} is on the suppression list ({suppressed.reason}).",
+        )
+
     settings = get_settings()
     channel_used = "mailto_handoff"
-    detail = "SMTP/Webhook not configured in .env; use mailto link or copy-ready dispatch."
+    detail = "Instantly/SMTP/Webhook not configured; saved as safe handoff."
+
+    instantly_conn = resolve_connector(db, payload.entity_id, "instantly")
+    if payload.approval_id is not None:
+        inbox_item = db.get(InboxItemRecord, payload.approval_id)
+        if inbox_item is not None and instantly_conn.is_live_configured():
+            updated = approve_inbox_item(db, inbox_item.id, edited_text=payload.body_text, publish_now=True, reviewed_by="outbound_send")
+            channel_used = "instantly"
+            detail = str((updated.publish_result_json or {}).get("detail") or "Queued via Instantly connector.")
+            mailto_url = f"mailto:{quote_plus(payload.recipient_email)}?subject={quote_plus(payload.subject)}&body={quote_plus(payload.body_text[:1200])}"
+            return {"sent_live": updated.send_mode == "api", "channel": channel_used, "detail": detail, "mailto_url": mailto_url}
 
     if settings.smtp_host and settings.smtp_user and settings.smtp_password:
         msg = EmailMessage()
@@ -351,13 +379,13 @@ def send_outbound_sequence_email(
         detail = f"Dispatched sequence to outbound webhook ({resp.status_code})."
 
     if payload.approval_id is not None:
-        item = db.get(ApprovalItem, payload.approval_id)
+        item = db.get(InboxItemRecord, payload.approval_id)
         if item is not None:
             if channel_used in ("smtp", "webhook"):
-                item.status = "published"
+                item.decision = "sent"
                 item.send_mode = "api"
             else:
-                item.status = "copy_ready"
+                item.decision = "handed_off"
                 item.send_mode = "manual"
             db.commit()
 
@@ -371,43 +399,18 @@ def discover_live_gem_tenders(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
-    """Pull public Google News articles about tenders (not direct GeM bid filings)."""
-    q = quote_plus(f'"{payload.query}" GeM tender OR govt RFP India')
-    rss_url = f"https://news.google.com/rss/search?q={q}&hl=en-IN&gl=IN&ceid=IN:en"
-    tenders: list[dict[str, str]] = []
-    try:
-        resp = httpx.get(rss_url, timeout=10.0, headers={"User-Agent": "GTMSuiteNews/0.1"})
-        resp.raise_for_status()
-        root = ET.fromstring(resp.text)
-        for item in root.findall(".//item")[: payload.limit]:
-            title = (item.findtext("title") or "").strip()
-            link = (item.findtext("link") or "").strip()
-            pub = (item.findtext("pubDate") or "Unknown publish date").strip()
-            if title:
-                uid = hashlib.sha1(f"{link}:{title}".encode("utf-8")).hexdigest()[:8].upper()
-                tenders.append(
-                    {
-                        "tender_id": f"NEWS-{uid}",
-                        "title": title[:180],
-                        "department": "News About Tenders (Not Official GeM)",
-                        "deadline": f"News published: {pub[:22]}",
-                        "scope": f"{title}. Article link (verify official GeM portal separately): {link}",
-                        "url": link,
-                        "origin": "live",
-                    }
-                )
-    except Exception as exc:  # noqa: BLE001
-        return {
-            "pulled": 0,
-            "qualified": 0,
-            "warnings": [f"Tender news feed unavailable: {str(exc)[:80]}"],
-            "alerts": [],
-        }
-
-    alerts = GeMMonitor(db).evaluate_tenders(tenders, entity_id=payload.entity_id)
+    """Run unified tenders_find_read workflow (official GeM / Apify connector or practice fixtures)."""
+    run = UnifiedJobRunner(db, payload.entity_id).run_workflow(
+        "tenders_find_read",
+        trigger="button",
+        limit=payload.limit,
+        query=payload.query,
+    )
     return {
-        "pulled": len(tenders),
-        "qualified": len(alerts),
-        "warnings": ["News search only: dates are article publish dates, not official GeM bid deadlines."],
-        "alerts": [a.model_dump() for a in alerts],
+        "run_id": run.id,
+        "status": run.status,
+        "pulled": int((run.counts_json or {}).get("found", 0)),
+        "qualified": int((run.counts_json or {}).get("qualified", 0)),
+        "warnings": list(run.warnings_json or []),
+        "summary": run.summary,
     }

@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from core.db.models import ApprovalItem, QASource
+from core.db.models import InboxItemRecord, QASource
 
 
 class IngestedPost(BaseModel):
@@ -32,7 +32,7 @@ class BaseQAAdapter(ABC):
     def fetch(self, source: QASource) -> list[IngestedPost]:
         """Fetch recent candidate posts/questions for a configured source."""
 
-    def publish(self, item: ApprovalItem, text: str) -> dict[str, Any]:
+    def publish(self, item: InboxItemRecord, text: str) -> dict[str, Any]:
         """Publish an approved reply via API if supported, else return copy_ready."""
         return {
             "published": False,

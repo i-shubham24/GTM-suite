@@ -1,15 +1,15 @@
-"""Pillar 1 (Platform Listings: Upwork, Fiverr, Freelancer, Toptal) API routes."""
+"""Pillar 1 (Get Listed & Win Jobs: Upwork, Fiverr, Freelancer, Toptal) API routes."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.crm.service import create_deal
 from core.db.connection import get_db
-from core.db.models import ApprovalItem
+from core.db.models import InboxItemRecord, OpportunityRecord
+from core.workflow.inbox_service import list_inbox_items, to_ui_item_dict
 from dashboard.api.auth import require_auth
 from pillar1_listings.feed_watcher import PlatformFeedWatcher
 from pillar1_listings.interfaces import JobListing
@@ -38,30 +38,13 @@ def list_pillar1_proposals(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> list[dict]:
-    stmt = (
-        select(ApprovalItem)
-        .where(ApprovalItem.pillar == "pillar1_listings")
-        .order_by(ApprovalItem.created_at.desc())
-        .limit(40)
-    )
-    if entity_id:
-        stmt = stmt.where(ApprovalItem.entity_id == entity_id)
-    rows = db.scalars(stmt).all()
-    return [
-        {
-            "id": r.id,
-            "platform": r.platform,
-            "channel_label": r.channel_label,
-            "title": r.title,
-            "context_preview": r.context_preview,
-            "draft_text": r.edited_text or r.draft_text,
-            "intent_score": r.intent_score,
-            "status": r.status,
-            "outcome": (r.publish_result_json or {}).get("proposal_outcome", ""),
-            "created_at": r.created_at.isoformat(),
-        }
-        for r in rows
-    ]
+    rows = list_inbox_items(db, pillar="jobs", entity_id=entity_id, limit=40)
+    out: list[dict] = []
+    for r in rows:
+        d = to_ui_item_dict(r)
+        d["outcome"] = (r.publish_result_json or {}).get("proposal_outcome", "")
+        out.append(d)
+    return out
 
 
 @router.post("/auto-watch")
@@ -70,7 +53,6 @@ def auto_watch_platform_feeds(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
-    """Pull live freelance/contract listings, score fit, and queue >=7 proposals."""
     return PlatformFeedWatcher().watch_and_score(
         db,
         entity_id=payload.entity_id,
@@ -87,21 +69,26 @@ def update_proposal_outcome(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
-    """Log bid outcome (sent/replied/interview/won/lost) and optionally promote won bids to CRM."""
-    item = db.get(ApprovalItem, approval_id)
-    if item is None or item.pillar != "pillar1_listings":
+    """Log bid outcome (sent/replied/interview/won/lost) on unified Inbox and promote won bids to CRM."""
+    item = db.get(InboxItemRecord, approval_id)
+    if item is None or item.pillar != "jobs":
         raise HTTPException(status_code=404, detail="Platform proposal not found.")
     result = dict(item.publish_result_json or {})
     result["proposal_outcome"] = payload.outcome
     result["outcome_notes"] = payload.notes
     item.publish_result_json = result
-    if payload.outcome in ("sent", "replied", "interview", "won") and item.status == "pending":
-        item.status = "published"
+    if payload.outcome in ("replied", "won", "lost") and item.opportunity_id:
+        opp = db.get(OpportunityRecord, item.opportunity_id)
+        if opp is not None:
+            opp.status = payload.outcome
+    if payload.outcome == "sent" and item.decision == "pending":
+        item.decision = "sent"
+        item.send_mode = "manual"
     crm_deal_id = None
     if payload.outcome == "won":
         deal = create_deal(
             db,
-            entity_id=item.entity_id,
+            entity_id=item.client_id,
             source_pillar="Pillar 1",
             source_detail=f"{item.platform}: {item.title[:80]}",
             region="US",
@@ -110,11 +97,11 @@ def update_proposal_outcome(
             mrr=payload.mrr,
             company_name=item.title[:120],
             stage="Won",
-            notes=payload.notes or "Promoted from Pillar 1 won freelance bid",
+            notes=payload.notes or "Promoted from Get Listed & Win Jobs won bid",
         )
         crm_deal_id = deal.id
     db.commit()
-    return {"id": item.id, "outcome": payload.outcome, "status": item.status, "crm_deal_id": crm_deal_id}
+    return {"id": item.id, "outcome": payload.outcome, "status": to_ui_item_dict(item)["status"], "crm_deal_id": crm_deal_id}
 
 
 @router.post("/score-and-draft")

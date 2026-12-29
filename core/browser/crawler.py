@@ -142,6 +142,14 @@ def _analyze_html(html: str, url: str) -> tuple[str, str, list[str], bool, str]:
                 True,
                 f"Page shows a login wall or anti-bot gate ('{gate}'). Copy text manually from your browser.",
             )
+    if len(body_text.strip()) < 25:
+        return (
+            title or url,
+            body_text,
+            stacks,
+            True,
+            "Page returned an empty or blocked body. Copy visible text manually from your browser.",
+        )
     return title or url, body_text, stacks, False, ""
 
 

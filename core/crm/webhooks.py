@@ -9,15 +9,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from core.ai.runner import HelperRunner
 from core.config import get_settings
 from core.crm.notifier import send_operator_alert
 from core.crm.service import create_deal, normalize_region
 from core.crm.sync import sync_deal_to_external_crm
 from core.db.models import CRMDeal
-from core.knowledge_base import KnowledgeBase
-from core.llm.router import LLMRouter
-from core.llm.types import SiteAuditBrief
-from core.skills import load_skill
 
 _EVENT_ROUTING = {
     "humble-tech-amc-discovery": ("humble_solutions", "MRR / AMC"),
@@ -121,30 +118,25 @@ def process_calcom_booking(
         source_pillar = "Pillar 3" if utm_source in ("reddit", "discord", "quora", "linkedin") else "Pillar 2"
         source_detail = utm_source or event_slug or "Conversion Hub"
 
-    # Run Gemini 5-bullet pre-call site audit
-    kb = KnowledgeBase()
-    entity_ctx = kb.build_prompt_context(entity_id, include_case_studies=False)
-    auditor_skill = load_skill("assignx_site_auditor")
-    router = LLMRouter(db=db, force_mode=force_llm_mode)
-    audit_result = router.run(
-        tier="triage_fast",
-        task_name="site_audit_pre_call",
-        pillar="conversion_hub",
-        entity_id=entity_id,
-        system_prompt=auditor_skill or "Generate a concise 5-bullet pre-call intelligence brief.",
-        user_prompt=(
-            f"{entity_ctx}\n\n"
-            f"BOOKING_EVENT: {event_slug}\n"
-            f"COMPANY: {company_name}\n"
-            f"CONTACT: {contact_name} ({contact_email})\n"
-            f"DOMAIN: {domain}\n"
-            f"SOURCE_PILLAR: {source_pillar} ({source_detail})\n"
-            f"NOTES: {_extract_meta_value(merged_meta, 'notes')}"
-        ),
-        schema=SiteAuditBrief,
-    ).parsed
-
-    brief_text = "\n".join(f"- {b}" for b in audit_result.bullets[:5])
+    # Run pre-call site audit via unified HelperRunner
+    call_prep_res, _ai_mode = HelperRunner(db, entity_id).run(
+        "call_prep",
+        {
+            "title": f"{company_name} ({event_slug})",
+            "company_name": company_name,
+            "body": f"DOMAIN: {domain} | SOURCE: {source_pillar} ({source_detail}) | NOTES: {_extract_meta_value(merged_meta, 'notes')}",
+        },
+        prefer_real=force_llm_mode != "mock",
+    )
+    recommended_offer = "AssignX Platform License" if entity_id == "assignxperts" else "Tech AMC / Conversion & Growth Retainer"
+    brief_bullets = [
+        f"Business & Domain: {company_name} ({domain or 'not provided'}) booked '{event_slug}'.",
+        f"Likely Bottleneck: {call_prep_res.get('summary', 'Operations or speed/conversion friction')}",
+        f"Attribution: Originated via {source_pillar} ({source_detail}).",
+        f"Recommended Wedge: {recommended_offer}.",
+        "Opening Question: What single bottleneck prompted you to book this week?",
+    ]
+    brief_text = "\n".join(f"- {b}" for b in brief_bullets)
 
     existing_deal = (
         db.scalar(select(CRMDeal).where(CRMDeal.cal_booking_uid == uid))
@@ -159,7 +151,7 @@ def process_calcom_booking(
         existing_deal.domain = domain
         existing_deal.region = region
         existing_deal.pre_call_brief = brief_text
-        existing_deal.notes = f"Cal.com trigger={trigger_event}; recommended_offer={audit_result.recommended_offer}"
+        existing_deal.notes = f"Cal.com trigger={trigger_event}; recommended_offer={recommended_offer}"
         db.commit()
         db.refresh(existing_deal)
         deal = existing_deal
@@ -179,7 +171,7 @@ def process_calcom_booking(
             domain=domain,
             pre_call_brief=brief_text,
             cal_booking_uid=uid,
-            notes=f"Cal.com trigger={trigger_event}; recommended_offer={audit_result.recommended_offer}",
+            notes=f"Cal.com trigger={trigger_event}; recommended_offer={recommended_offer}",
         )
 
     sync_res = sync_deal_to_external_crm(deal)
@@ -188,4 +180,4 @@ def process_calcom_booking(
         body=f"Source: {deal.source_pillar} / {deal.source_detail}\n{brief_text}",
         metadata={"deal_id": deal.id, "partner_id": deal.partner_id},
     )
-    return {"deal": deal, "brief": audit_result.model_dump(), "crm_sync": sync_res, "alert": alert_res}
+    return {"deal": deal, "brief": {"bullets": brief_bullets, "recommended_offer": recommended_offer}, "crm_sync": sync_res, "alert": alert_res}

@@ -1,6 +1,6 @@
 # profile_writer
 
-- Pillar: 1. Get Listed & Win Jobs
+- Pillar: jobs
 - Model Tier: writer
 
-Write/improve platform profile titles, overviews, gig packages, and FAQs within character limits.
+Optimize Upwork, Fiverr, Freelancer, Toptal, and Clutch profiles respecting exact character limits.

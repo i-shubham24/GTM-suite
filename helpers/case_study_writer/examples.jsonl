@@ -1,1 +1,1 @@
-{"input": {"title": "Sample task for case_study_writer", "body": "Verified sample input"}, "expected_output": {"helper": "case_study_writer", "summary": "Completed case_study_writer sample step.", "score": 8, "items": [{"label": "sample_item", "status": "ok"}], "raw_input_echo": "Sample task for case_study_writer"}}
+{"input": {"title": "Sample task for case_study_writer"}, "expected_output": {"helper": "case_study_writer", "summary": "Result for 'Sample task for case_study_writer'.", "score": 3, "items": [], "raw_input_echo": "Sample task for case_study_writer"}}

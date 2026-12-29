@@ -15,11 +15,11 @@ from core.approvals.service import approve_item, list_approvals
 from core.browser import InternalBrowserCrawler
 from core.config import get_settings, load_routing_config
 from core.db.models import (
-    ApprovalItem,
     ContentOutlier,
     ContentRenderJob,
     ContentScheduleItem,
     ContentTrend,
+    InboxItemRecord,
     LLMRun,
     OutboundLead,
 )
@@ -1250,9 +1250,9 @@ class ClaudeAgentOrchestrator:
                 draft = self._last_draft
                 if draft is None:
                     latest_p2 = self.db.scalar(
-                        select(ApprovalItem)
-                        .where(ApprovalItem.pillar == "pillar2_content", ApprovalItem.entity_id == entity_id)
-                        .order_by(ApprovalItem.id.desc())
+                        select(InboxItemRecord)
+                        .where(InboxItemRecord.pillar == "content", InboxItemRecord.client_id == entity_id)
+                        .order_by(InboxItemRecord.id.desc())
                         .limit(1)
                     )
                     script_body = (
@@ -1300,9 +1300,9 @@ class ClaudeAgentOrchestrator:
                 scheduled_for = str(tool_input.get("scheduled_for") or "2026-12-30T10:00")
 
                 latest_p2 = self.db.scalar(
-                    select(ApprovalItem)
-                    .where(ApprovalItem.pillar == "pillar2_content", ApprovalItem.entity_id == entity_id)
-                    .order_by(ApprovalItem.id.desc())
+                    select(InboxItemRecord)
+                    .where(InboxItemRecord.pillar == "content", InboxItemRecord.client_id == entity_id)
+                    .order_by(InboxItemRecord.id.desc())
                     .limit(1)
                 )
                 title = str(

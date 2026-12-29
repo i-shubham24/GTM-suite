@@ -183,11 +183,12 @@ class InstantlyRealConnector(BaseConnector):
     display_name = "Cold Email Sender (Instantly/Smartlead)"
     category = "delivery"
 
-    def __init__(self, webhook_or_api_url: str) -> None:
-        self.url = webhook_or_api_url
+    def __init__(self, api_key: str = "", webhook_url: str = "") -> None:
+        self.api_key = api_key
+        self.url = webhook_url
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.url)
+        ok = bool(self.api_key or self.url)
         return ConnectorHealth(
             service=self.service,
             display_name=self.display_name,
@@ -195,8 +196,8 @@ class InstantlyRealConnector(BaseConnector):
             mode="real",
             healthy=ok,
             status="healthy" if ok else "missing_key",
-            detail="Sending webhook / Instantly endpoint configured." if ok else "OUTBOUND_WEBHOOK_URL missing.",
-            requires_env_vars=["OUTBOUND_WEBHOOK_URL"],
+            detail="Instantly v2 API configured." if self.api_key else ("Outbound webhook configured." if self.url else "INSTANTLY_API_KEY missing."),
+            requires_env_vars=["INSTANTLY_API_KEY"],
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
@@ -205,6 +206,28 @@ class InstantlyRealConnector(BaseConnector):
     def send(self, *, client_id: str, payload: dict[str, Any]) -> ConnectorSendResult:
         try:
             with httpx.Client(timeout=12.0) as client:
+                if self.api_key:
+                    resp = client.post(
+                        "https://api.instantly.ai/api/v2/leads",
+                        headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+                        json={
+                            "campaign": payload.get("campaign_id") or payload.get("channel_label") or "",
+                            "email": payload.get("recipient_email") or payload.get("channel_label") or "",
+                            "company_name": payload.get("company_name") or payload.get("title") or "",
+                            "custom_variables": {"body": payload.get("text", ""), "client_id": client_id},
+                        },
+                    )
+                    resp.raise_for_status()
+                    body = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+                    ext_id = str(body.get("id") or body.get("lead_id") or f"instantly-{resp.status_code}")
+                    return ConnectorSendResult(
+                        service=self.service,
+                        send_mode="api",
+                        confirmed=True,
+                        external_id=ext_id,
+                        detail="Added approved lead to Instantly v2 campaign.",
+                    )
+
                 resp = client.post(self.url, json={"client_id": client_id, **payload})
                 resp.raise_for_status()
                 body = resp.json() if "json" in resp.headers.get("content-type", "") else {}
@@ -214,7 +237,7 @@ class InstantlyRealConnector(BaseConnector):
                     send_mode="api",
                     confirmed=True,
                     external_id=ext_id,
-                    detail="Pushed to external warmed sending tool (Instantly/Smartlead webhook).",
+                    detail="Pushed to external warmed sending tool.",
                 )
         except Exception as exc:  # noqa: BLE001
             return ConnectorSendResult(service=self.service, send_mode="not_sent", confirmed=False, error=str(exc))

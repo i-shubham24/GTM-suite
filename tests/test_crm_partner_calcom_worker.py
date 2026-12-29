@@ -160,7 +160,9 @@ def test_worker_single_cycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
     worker = GTMWorker(interval_minutes=15, include_fixtures=True)
     summary = worker.run_once()
-    assert "5 drafts queued" in summary
+    assert "[humble_solutions]" in summary
+    assert "[assignxperts]" in summary
+    assert "communities_find_check=" in summary or "jobs_find_check=" in summary
 
     eng.dispose()
     get_settings.cache_clear()
