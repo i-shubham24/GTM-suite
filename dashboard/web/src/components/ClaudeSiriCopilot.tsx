@@ -357,7 +357,7 @@ export default function ClaudeSiriCopilot({
                 </span>
                 <div className="min-w-0">
                   <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 block leading-tight">
-                    Agentic AI
+                    Assistant
                   </span>
                   {activeClientName && (
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block">
@@ -371,23 +371,12 @@ export default function ClaudeSiriCopilot({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    if (onToggleSwarm) {
-                      onToggleSwarm();
-                    }
-                    if (!swarmActive) {
-                      void dispatchCommand("autopilot", false);
-                    }
-                  }}
-                  title="Run & Watch Page-Hopping AI Swarm"
-                  className={`h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition ${
-                    swarmActive
-                      ? "bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-500 text-white shadow-sm"
-                      : "bg-slate-100 dark:bg-[#222226] text-slate-700 dark:text-slate-200 hover:brightness-110 border border-slate-200/70 dark:border-white/10"
-                  }`}
+                  onClick={() => void dispatchCommand("autopilot", false)}
+                  title="Run full GTM workflow across pillars"
+                  className="h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition bg-slate-100 dark:bg-[#222226] text-slate-700 dark:text-slate-200 hover:brightness-110 border border-slate-200/70 dark:border-white/10"
                 >
-                  <Sparkles className="h-3 w-3" />
-                  <span>{swarmActive ? "Swarm Live" : "Swarm"}</span>
+                  <Zap className="h-3 w-3 text-amber-500" />
+                  <span>Run Plan</span>
                 </button>
                 <button
                   type="button"
@@ -456,28 +445,16 @@ export default function ClaudeSiriCopilot({
                     </div>
                   )}
 
-                  {entry.role === "assistant" && (entry.navHint || (entry.swarmEvents && entry.swarmEvents.length > 0)) && (
+                  {entry.role === "assistant" && entry.navHint && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {entry.navHint && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigate(entry.navHint!.domain, entry.navHint!.subOption)}
-                          className="h-6 px-2.5 rounded-full bg-slate-100 dark:bg-[#222226] text-[10px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 border border-slate-200/70 dark:border-white/10"
-                        >
-                          <span>Open Result</span>
-                          <ArrowUpRight className="h-3 w-3" />
-                        </button>
-                      )}
-                      {entry.swarmEvents && entry.swarmEvents.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => onTriggerSwarm(entry.swarmEvents!)}
-                          className="h-6 px-2.5 rounded-full bg-indigo-500/15 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 inline-flex items-center gap-1"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          <span>Replay Swarm</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(entry.navHint!.domain, entry.navHint!.subOption)}
+                        className="h-6 px-2.5 rounded-full bg-slate-100 dark:bg-[#222226] text-[10px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 border border-slate-200/70 dark:border-white/10"
+                      >
+                        <span>Open Result</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
                     </div>
                   )}
                 </div>
@@ -486,7 +463,7 @@ export default function ClaudeSiriCopilot({
               {busy && (
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-500" />
-                  <span>Agentic AI running workflow...</span>
+                  <span>Assistant running step...</span>
                 </div>
               )}
 
@@ -538,8 +515,8 @@ export default function ClaudeSiriCopilot({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          aria-label="Open Siri AI Copilot"
-          title="Siri AI Copilot"
+          aria-label="Open Assistant"
+          title="Assistant (Chat + Voice)"
           className="group relative h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95 focus:outline-none"
         >
           <span

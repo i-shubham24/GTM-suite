@@ -33,6 +33,11 @@ class EntityRecord(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     config_hash: Mapped[str] = mapped_column(String(32), nullable=False)
+    regions_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    services_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    icps_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    brand_voice: Mapped[str] = mapped_column(Text, default="")
+    monthly_ai_budget_usd: Mapped[float] = mapped_column(Float, default=65.0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -443,7 +448,220 @@ class ClientHandle(Base):
     platform: Mapped[str] = mapped_column(String(32), default="linkedin", index=True)
     account_label: Mapped[str] = mapped_column(String(128), default="Primary Handle")
     handle_or_url: Mapped[str] = mapped_column(String(256), nullable=False)
+    owner: Mapped[str] = mapped_column(String(64), default="founder")
     publish_mode: Mapped[str] = mapped_column(String(32), default="copy_only")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# --- Phase 1 Shared Core Data Objects (One Model for All Pillars) ---
+
+
+class UserAccount(Base):
+    """Role-scoped team and partner user accounts."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str | None] = mapped_column(ForeignKey("entities.id"), nullable=True, index=True)
+    email: Mapped[str] = mapped_column(String(256), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(128), default="")
+    role: Mapped[str] = mapped_column(String(32), default="operator", index=True)  # founder | operator | sales | content | partner
+    password_hash: Mapped[str] = mapped_column(String(256), default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConnectionRecord(Base):
+    """Per-client outside service mode (real vs practice) and health state."""
+
+    __tablename__ = "connections"
+    __table_args__ = (UniqueConstraint("client_id", "service", name="uq_connection_client_service"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    service: Mapped[str] = mapped_column(String(64), index=True)
+    display_name: Mapped[str] = mapped_column(String(128), default="")
+    category: Mapped[str] = mapped_column(String(32), default="connector")  # ai | discovery | delivery | video | crm
+    mode: Mapped[str] = mapped_column(String(24), default="practice")  # real | practice
+    health_status: Mapped[str] = mapped_column(String(32), default="practice")  # healthy | practice | missing_key | error
+    health_detail: Mapped[str] = mapped_column(Text, default="")
+    config_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class SourceRecord(Base):
+    """Watched source across any pillar (watchlist, subreddit, competitor, tender query, map area)."""
+
+    __tablename__ = "sources"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    pillar: Mapped[str] = mapped_column(String(32), index=True)  # jobs | content | communities | outbound | tenders | offline
+    source_type: Mapped[str] = mapped_column(String(32), default="search")
+    query: Mapped[str] = mapped_column(String(512), default="")
+    schedule: Mapped[str] = mapped_column(String(64), default="every_30m")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    config_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FindRecord(Base):
+    """Raw item pulled from a connector, deduped per client and source platform."""
+
+    __tablename__ = "finds"
+    __table_args__ = (UniqueConstraint("client_id", "platform", "external_id", name="uq_find_client_platform_ext"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    source_id: Mapped[int | None] = mapped_column(ForeignKey("sources.id", ondelete="SET NULL"), nullable=True, index=True)
+    pillar: Mapped[str] = mapped_column(String(32), index=True)
+    platform: Mapped[str] = mapped_column(String(32), index=True)
+    external_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    url: Mapped[str] = mapped_column(String(1024), default="")
+    title: Mapped[str] = mapped_column(String(512), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    origin: Mapped[str] = mapped_column(String(24), default="sample", index=True)  # live | sample | manual | import
+    raw_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class OpportunityRecord(Base):
+    """Qualified or skipped Find following standard 7-step workflow statuses."""
+
+    __tablename__ = "opportunities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    find_id: Mapped[int] = mapped_column(ForeignKey("finds.id", ondelete="CASCADE"), index=True)
+    pillar: Mapped[str] = mapped_column(String(32), index=True)
+    score: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    reasons_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    matched_service: Mapped[str] = mapped_column(String(128), default="")
+    region: Mapped[str] = mapped_column(String(64), default="global")
+    status: Mapped[str] = mapped_column(String(32), default="found", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DraftRecord(Base):
+    """AI or manual draft tied to an Opportunity, tracking versions and checks."""
+
+    __tablename__ = "drafts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    opportunity_id: Mapped[int] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
+    pillar: Mapped[str] = mapped_column(String(32), index=True)
+    kind: Mapped[str] = mapped_column(String(32), default="reply")  # reply | bid | email | script | checklist | profile
+    text: Mapped[str] = mapped_column(Text, default="")
+    versions_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    ai_mode: Mapped[str] = mapped_column(String(24), default="practice")  # real | practice | none
+    checks_passed_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class InboxItemRecord(Base):
+    """Human decision queue item bridged to a Draft and Opportunity."""
+
+    __tablename__ = "inbox_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    draft_id: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"), index=True)
+    opportunity_id: Mapped[int] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
+    approval_queue_id: Mapped[int | None] = mapped_column(
+        ForeignKey("approval_queue.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    pillar: Mapped[str] = mapped_column(String(32), index=True)
+    assignee: Mapped[str] = mapped_column(String(64), default="operator")
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    priority: Mapped[int] = mapped_column(Integer, default=5)
+    decision: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | approved | rejected
+    reason: Mapped[str] = mapped_column(Text, default="")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SendRecord(Base):
+    """Actual outbound/community/social delivery record."""
+
+    __tablename__ = "sends"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    inbox_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    opportunity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    pillar: Mapped[str] = mapped_column(String(32), index=True)
+    channel: Mapped[str] = mapped_column(String(64), default="manual")
+    send_mode: Mapped[str] = mapped_column(String(24), default="not_sent")  # api | manual | practice | not_sent
+    live_url: Mapped[str] = mapped_column(String(1024), default="")
+    external_message_id: Mapped[str] = mapped_column(String(256), default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class OutcomeRecord(Base):
+    """Post-send measurement closing the Track and Learn loop."""
+
+    __tablename__ = "outcomes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    send_id: Mapped[int | None] = mapped_column(ForeignKey("sends.id", ondelete="SET NULL"), nullable=True, index=True)
+    opportunity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    replied: Mapped[bool] = mapped_column(Boolean, default=False)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    call_booked: Mapped[bool] = mapped_column(Boolean, default=False)
+    won_value: Mapped[float] = mapped_column(Float, default=0.0)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RunRecord(Base):
+    """Unified job runner execution log across all pillars."""
+
+    __tablename__ = "runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    workflow: Mapped[str] = mapped_column(String(64), index=True)
+    trigger: Mapped[str] = mapped_column(String(32), default="button")  # schedule | button | assistant
+    counts_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    warnings_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(32), default="completed", index=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AICallRecord(Base):
+    """Per-helper AI telemetry log tracking real vs practice calls, schema validity, and cost."""
+
+    __tablename__ = "ai_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), nullable=True, index=True)
+    helper_name: Mapped[str] = mapped_column(String(64), index=True)
+    model: Mapped[str] = mapped_column(String(128), default="practice-rules-v2")
+    ai_mode: Mapped[str] = mapped_column(String(24), default="practice", index=True)  # real | practice
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    schema_valid: Mapped[bool] = mapped_column(Boolean, default=True)
+    error: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

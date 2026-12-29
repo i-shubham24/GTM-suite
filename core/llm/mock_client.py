@@ -81,6 +81,16 @@ def _mock_triage(user_prompt: str) -> TriageResult:
             should_draft=True,
         )
 
+    if any(k in lowered for k in ("show hn:", "homework", "cs101", "lab assignment", "meme monday", "free volunteer", "looking for an internship", "fresh cs graduate")):
+        return TriageResult(
+            intent_score=2,
+            intent_category="noise",
+            matched_service="none",
+            region_match=region,
+            rationale="Non-buyer trap (Show HN / student homework / meme / job seeker).",
+            should_draft=False,
+        )
+
     if any(k in lowered for k in ("assignx", "task assignment", "team delegation", "sla tracking")):
         return TriageResult(
             intent_score=8,
@@ -179,17 +189,30 @@ def _mock_draft(user_prompt: str) -> DraftReplyResult:
         proof = "We build conversion hubs this way so clients aren't locked into fragile page-builder bloat."
         cta = "What stack is the current site on, and is the main goal lead capture or direct checkout?"
     else:
-        core_help = (
-            "When a live site keeps breaking or slowing down after a previous dev drops off, run a quick triage in this order:\n"
-            "1. Clone production to a staging environment and freeze auto-updates until plugin/dependency conflicts are isolated.\n"
-            "2. Check server TTFB, unoptimized media/scripts hurting LCP, and error logs from the last 72 hours.\n"
-            "3. Put automated uptime alerts + scheduled weekly backups/patching in place so fixes stay proactive."
-        )
-        proof = (
-            "On a recent DTC storefront rescue, clearing render-blocking scripts and moving to staged weekly "
-            "maintenance brought mobile load times back under 2s and stopped peak-traffic checkout errors."
-        )
-        cta = "If you share which stack/CMS you are running, happy to list the exact diagnostics to run first."
+        lowered_prompt = user_prompt.lower()
+        if "wordpress" in lowered_prompt and ("hack" in lowered_prompt or "malware" in lowered_prompt):
+            core_help = (
+                "To stop recurring WordPress malware after plugin updates, run an immediate security quarantine:\n"
+                "1. Rotate WordPress salts, SFTP/admin logins, and database credentials immediately.\n"
+                "2. Diff core files and plugins against clean WordPress.org checksums in staging to strip backdoor scripts.\n"
+                "3. Lock production behind staged weekly updates, automated file-integrity alerts, and daily off-site backups."
+            )
+            proof = (
+                "We handle multi-site WordPress security hardening and monthly maintenance retainers so agencies never lose sites to surprise plugin redirects."
+            )
+            cta = "Which plugins were updated right before the redirect appeared?"
+        else:
+            core_help = (
+                "When a live site keeps breaking or slowing down after a previous dev drops off, run a quick triage in this order:\n"
+                "1. Clone production to a staging environment and freeze auto-updates until plugin/dependency conflicts are isolated.\n"
+                "2. Check server TTFB, unoptimized media/scripts hurting LCP, and error logs from the last 72 hours.\n"
+                "3. Put automated uptime alerts + scheduled weekly backups/patching in place so fixes stay proactive."
+            )
+            proof = (
+                "On a recent DTC storefront rescue, clearing render-blocking scripts and moving to staged weekly "
+                "maintenance brought mobile load times back under 2s and stopped peak-traffic checkout errors."
+            )
+            cta = "If you share which stack/CMS you are running, happy to list the exact diagnostics to run first."
 
     if platform == "discord":
         reply = f"{core_help.splitlines()[0]}\n{core_help.splitlines()[1]}\n{core_help.splitlines()[2]}\n{cta}"
@@ -350,22 +373,38 @@ def _mock_outbound_copy(user_prompt: str) -> OutboundCopyResult:
 
 
 def _mock_gem_tender(user_prompt: str) -> GeMTenderScoreResult:
+    from core.ai.practice import score_text_honestly
+
     title = _extract_field(user_prompt, "TENDER_TITLE") or "Portal AMC Tender"
+    scored = score_text_honestly(title, user_prompt, full_time_penalty=False)
+    fit = scored["score"] if scored["score"] >= 7 or scored["category"] == "trap_or_no_fit" else 7
+    if "server rack" in title.lower() or "cabling" in title.lower() or "hardware" in title.lower():
+        fit = 2
     return GeMTenderScoreResult(
-        fit_score=9,
-        eligibility_summary=f"Strong technical & AMC alignment for '{title}' under AssignXperts / Humble Solutions capabilities.",
+        fit_score=fit,
+        eligibility_summary=(
+            f"Honest fit check ({fit}/10) for '{title}': {'; '.join(scored['reasons'])}"
+            if scored["reasons"]
+            else f"Technical & AMC alignment check ({fit}/10) for '{title}'."
+        ),
         action_checklist=["Verify EMD exemption / MSME status", "Attach prior AMC SLA proof", "Confirm bid submission cutoff"],
     )
 
 
 def _mock_job_fit(user_prompt: str) -> JobFitDraftResult:
+    from core.ai.practice import score_text_honestly
+
     title = _extract_field(user_prompt, "JOB_TITLE") or "Web & Maintenance Project"
+    desc = _extract_field(user_prompt, "DESCRIPTION") or user_prompt
+    scored = score_text_honestly(title, desc, full_time_penalty=True)
     return JobFitDraftResult(
-        fit_score=9,
-        matched_service="web_portfolio",
+        fit_score=scored["score"],
+        matched_service=scored["matched_service"] or "none",
         cover_letter=(
-            f"Hi, reviewed your brief for '{title}'. Before writing code, we lock staging, Core Web Vitals targets, "
-            "and conversion page hierarchy so launch doesn't stall paid or organic traffic. Happy to share two recent builds and a quick milestone breakdown."
+            f"Hi, reviewed your brief for '{title}'. "
+            f"Focus: {scored['reasons'][0] if scored['reasons'] else 'Scoped sprint delivery'}. "
+            "Before writing code, we lock staging, Core Web Vitals targets, and milestone QA. "
+            "Are you open to a fixed sprint + optional monthly Tech AMC?"
         ),
         amc_upsell_angle="Include optional 30-day post-launch warranty transitioning into a predictable monthly Tech AMC.",
     )

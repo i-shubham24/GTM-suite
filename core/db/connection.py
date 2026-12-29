@@ -76,7 +76,15 @@ def get_db() -> Generator[Session, None, None]:
 def _ensure_truth_columns(eng: Engine) -> None:
     """Idempotently add truth-label columns to existing SQLite/Postgres databases."""
     insp = inspect(eng)
-    migrations = [
+    is_pg = eng.dialect.name == "postgresql"
+    json_default = "JSON DEFAULT '[]'::json" if is_pg else "JSON DEFAULT '[]'"
+    migrations: list[tuple[str, str, str]] = [
+        ("entities", "regions_json", json_default),
+        ("entities", "services_json", json_default),
+        ("entities", "icps_json", json_default),
+        ("entities", "brand_voice", "TEXT DEFAULT ''"),
+        ("entities", "monthly_ai_budget_usd", "FLOAT DEFAULT 65.0"),
+        ("client_handles", "owner", "VARCHAR(64) DEFAULT 'founder'"),
         ("approval_queue", "origin", "VARCHAR(24) DEFAULT 'manual'"),
         ("approval_queue", "ai_mode", "VARCHAR(24) DEFAULT 'practice'"),
         ("approval_queue", "send_mode", "VARCHAR(24) DEFAULT 'not_sent'"),
@@ -240,4 +248,17 @@ def init_db(target_engine: Engine | None = None, seed_defaults: bool = True) -> 
                             publish_mode=pub_mode,
                         )
                     )
+        from core.connectors.registry import sync_client_connections
+        from core.db.models import UserAccount
+
+        for profile in kb.list_entities():
+            sync_client_connections(db, profile.id)
+        if db.execute(select(UserAccount.id).limit(1)).first() is None:
+            for email, name, role, cid in [
+                ("founder@humblesolutions.example", "Founder Admin", "founder", None),
+                ("ops@humblesolutions.example", "GTM Operator", "operator", "humble_solutions"),
+                ("sales@assignxperts.example", "Outbound Sales Lead", "sales", "assignxperts"),
+                ("content@humblesolutions.example", "Content Producer", "content", "humble_solutions"),
+            ]:
+                db.add(UserAccount(email=email, name=name, role=role, client_id=cid))
         db.commit()

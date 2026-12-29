@@ -1,4 +1,19 @@
 services:
+  gtm-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gtm_suite
+      POSTGRES_USER: gtm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gtm_change_me}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gtm -d gtm_suite"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   gtm-api:
     build:
       context: ..
@@ -9,10 +24,13 @@ services:
       ENVIRONMENT: production
       AUTH_ENABLED: "true"
       ALLOWED_HOSTS: localhost,127.0.0.1,gtm-api,${APP_DOMAIN:-gtm.yourdomain.com}
-      DATABASE_URL: sqlite:////app/data/gtm.db
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://gtm:gtm_change_me@gtm-db:5432/gtm_suite}
     volumes:
       - ../data:/app/data
       - ../config:/app/config
+    depends_on:
+      gtm-db:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
@@ -41,12 +59,15 @@ services:
     environment:
       ENVIRONMENT: production
       WORKER_ENABLED: "true"
-      DATABASE_URL: sqlite:////app/data/gtm.db
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://gtm:gtm_change_me@gtm-db:5432/gtm_suite}
     volumes:
       - ../data:/app/data
       - ../config:/app/config
     depends_on:
-      - gtm-api
+      gtm-db:
+        condition: service_healthy
+      gtm-api:
+        condition: service_started
     restart: unless-stopped
 
   caddy:
@@ -66,5 +87,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  pg_data:
   caddy_data:
   caddy_config:

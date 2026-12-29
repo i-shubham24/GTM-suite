@@ -1,4 +1,4 @@
-"""Scheduled Pillar 3 polling worker running every N minutes (default: 15)."""
+"""Unified 24/7 background polling worker running workflows across all GTM pillars."""
 
 from __future__ import annotations
 
@@ -7,19 +7,21 @@ import signal
 import threading
 from datetime import datetime, timezone
 
+from sqlalchemy import select
+
 from core.config import get_settings
 from core.db.connection import SessionLocal, init_db
 from core.db.models import QASetting, QAWatchlist
+from core.jobs.runner import UnifiedJobRunner
 from core.knowledge_base import KnowledgeBase
 from pillar3_qa.live_finder import InAppLiveFinder
 from pillar3_qa.pipeline import Pillar3Pipeline
-from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
 
 class GTMWorker:
-    """Background polling loop executing Pillar 3 discovery -> Gemini triage -> Claude drafting."""
+    """Background polling loop executing unified Phase 1 workflows and Pillar 3 monitoring."""
 
     def __init__(self, interval_minutes: int | None = None, include_fixtures: bool = False) -> None:
         settings = get_settings()
@@ -41,6 +43,12 @@ class GTMWorker:
                     summaries.append(f"{ent.id}: paused")
                     continue
                 try:
+                    runner = UnifiedJobRunner(db, ent.id)
+                    job_run = runner.run_workflow("jobs_find_check", trigger="schedule", limit=5)
+                    comm_run = runner.run_workflow("communities_find_check", trigger="schedule", limit=5)
+                    out_run = runner.run_workflow("outbound_reply_sorter", trigger="schedule", limit=5)
+                    tend_run = runner.run_workflow("tenders_find_read", trigger="schedule", limit=5)
+
                     run = Pillar3Pipeline().run_scan(
                         db,
                         entity_id=ent.id,
@@ -68,7 +76,13 @@ class GTMWorker:
                             live_note = f", live={live_res['drafted_count']} drafted"
                         except Exception:  # noqa: BLE001
                             live_note = ""
-                    summaries.append(f"[{ent.id}] {run.summary}{live_note}")
+                    summaries.append(
+                        f"[{ent.id}] {run.summary}{live_note} | "
+                        f"jobs={job_run.counts_json.get('qualified', 0)}/{job_run.counts_json.get('found', 0)}, "
+                        f"comm={comm_run.counts_json.get('qualified', 0)}/{comm_run.counts_json.get('found', 0)}, "
+                        f"out={out_run.counts_json.get('qualified', 0)}/{out_run.counts_json.get('found', 0)}, "
+                        f"tenders={tend_run.counts_json.get('qualified', 0)}/{tend_run.counts_json.get('found', 0)}"
+                    )
                 except Exception as exc:  # noqa: BLE001
                     db.rollback()
                     logger.warning("Worker scan failed for %s: %s", ent.id, exc)
@@ -83,7 +97,7 @@ class GTMWorker:
         self._stop_event.set()
 
     def run_forever(self) -> None:
-        logger.info("Starting 24/7 GTM worker (interval=%ss)", self.interval_seconds)
+        logger.info("Starting 24/7 unified GTM worker (interval=%ss)", self.interval_seconds)
 
         def _handle_sig(_signum: int, _frame: object) -> None:
             self.stop()

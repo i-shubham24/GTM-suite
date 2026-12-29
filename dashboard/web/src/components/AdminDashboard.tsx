@@ -3,22 +3,25 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   Handshake,
   Lock,
   Play,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { getDomainDef, type DomainId } from "@/lib/navigation";
 import { useThemeMode } from "@/lib/useTheme";
 import type {
+  ActivityRunItem,
   AnalyticsOverview,
   ApprovalItem,
   ClientHandleItem,
   ClientSettingsItem,
+  ConnectionItem,
+  ConnectionsBanner,
   ContentCompetitorItem,
   ContentOutlierItem,
   ContentQuestionItem,
@@ -39,13 +42,15 @@ import type {
   QAOutcomeItem,
   QASource,
   SubstackDigest,
+  TodayTaskItem,
+  WorkflowScheduleItem,
 } from "@/lib/types";
-import AgentChoreographyOverlay, { type SwarmEventItem } from "./AgentChoreographyOverlay";
 import AnalyticsDesk from "./AnalyticsDesk";
 import ApprovalInboxSplit from "./ApprovalInboxSplit";
 import BrandLogo from "./BrandLogo";
 import ClaudeSiriCopilot from "./ClaudeSiriCopilot";
 import ClientsAndHandlesWorkbench from "./ClientsAndHandlesWorkbench";
+import ConnectionsWorkbench from "./ConnectionsWorkbench";
 import CrmDesk from "./CrmDesk";
 import FunnelDonutCard from "./FunnelDonutCard";
 import GlassSelect from "./GlassSelect";
@@ -61,6 +66,7 @@ import Pillar3CaptureAndTriage from "./Pillar3CaptureAndTriage";
 import Pillar3RadarAndStreams from "./Pillar3RadarAndStreams";
 import Pillar3ScriptingAndDispatch from "./Pillar3ScriptingAndDispatch";
 import Pillar4And5OutboundWorkbench from "./Pillar4And5OutboundWorkbench";
+import TodayAndActivityView from "./TodayAndActivityView";
 
 export default function AdminDashboard() {
   const { darkMode, toggleTheme } = useThemeMode();
@@ -84,8 +90,6 @@ export default function AdminDashboard() {
   const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showStudioModal, setShowStudioModal] = useState(false);
-  const [swarmActive, setSwarmActive] = useState(false);
-  const [swarmEvents, setSwarmEvents] = useState<SwarmEventItem[]>([]);
 
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
   const [allApprovals, setAllApprovals] = useState<ApprovalItem[]>([]);
@@ -123,6 +127,11 @@ export default function AdminDashboard() {
   const [p1Proposals, setP1Proposals] = useState<Pillar1ProposalItem[]>([]);
   const [p4Leads, setP4Leads] = useState<OutboundLeadItem[]>([]);
   const [p5GemTenders, setP5GemTenders] = useState<GeMTenderSavedItem[]>([]);
+  const [connections, setConnections] = useState<ConnectionItem[]>([]);
+  const [connectionsBanner, setConnectionsBanner] = useState<ConnectionsBanner | null>(null);
+  const [todayTasks, setTodayTasks] = useState<TodayTaskItem[]>([]);
+  const [activityRuns, setActivityRuns] = useState<ActivityRunItem[]>([]);
+  const [workflowSchedule, setWorkflowSchedule] = useState<WorkflowScheduleItem[]>([]);
 
   useEffect(() => {
     try {
@@ -213,6 +222,9 @@ export default function AdminDashboard() {
         propRes,
         leadRes,
         gemRes,
+        connRes,
+        todayRes,
+        actRes,
       ] = await Promise.all([
         api.listApprovals({ status: statusFilter, platform: platformFilter, entity_id: activeClient }),
         api.listApprovals({ status: "all", entity_id: activeClient }),
@@ -239,6 +251,9 @@ export default function AdminDashboard() {
         api.listPillar1Proposals(activeClient),
         api.listOutboundLeads(activeClient),
         api.listGemTenders(activeClient),
+        api.listConnections(activeClient),
+        api.getToday(activeClient),
+        api.getActivity(activeClient),
       ]);
       setApprovals(appRes.items);
       setAllApprovals(allAppRes.items);
@@ -269,6 +284,11 @@ export default function AdminDashboard() {
       setP1Proposals(propRes);
       setP4Leads(leadRes);
       setP5GemTenders(gemRes);
+      setConnections(connRes.items);
+      setConnectionsBanner(connRes.banner);
+      setTodayTasks(todayRes.tasks);
+      setActivityRuns(actRes.runs);
+      setWorkflowSchedule(actRes.schedule);
     } catch (err) {
       notify("err", err instanceof Error ? err.message : "Failed to load dashboard data");
     }
@@ -434,7 +454,7 @@ export default function AdminDashboard() {
             ) : (
               <div className="h-9 inline-flex items-center gap-2 rounded-full icon-orb px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <BrandLogo brand="gtm_suite" size={18} bare />
-                <span>Unified Home · All Pillars &amp; Approval Desk</span>
+                <span>{activeDomainDef.label} · {activeEntityProfile?.name ?? activeClient}</span>
               </div>
             )}
 
@@ -452,7 +472,7 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={() => selectDomain("clients", "projects")}
-                  title="Manage Clients, Handles & Settings"
+                  title="Manage Clients, Accounts & Connections"
                   className="h-9 px-3 rounded-full icon-orb text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap inline-flex items-center gap-1"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -460,22 +480,13 @@ export default function AdminDashboard() {
                 </button>
               </div>
               {domain === "command" && (
-                <>
-                  <span className="hidden xl:inline-flex items-center gap-2 rounded-full icon-orb h-9 px-3.5 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    <BrandLogo brand="gemini" size={14} bare />
-                    <BrandLogo brand="claude" size={14} bare />
-                    {analytics?.provider_status.gemini.configured || analytics?.provider_status.claude.configured
-                      ? "Live Gemini + Claude"
-                      : "Mock Standby"}
-                  </span>
-                  <Link
-                    href="/partner"
-                    className="h-9 px-3.5 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
-                  >
-                    <Handshake className="h-3.5 w-3.5" />
-                    /partner
-                  </Link>
-                </>
+                <Link
+                  href="/partner"
+                  className="h-9 px-3.5 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+                >
+                  <Handshake className="h-3.5 w-3.5" />
+                  /partner
+                </Link>
               )}
             </div>
           </header>
@@ -502,17 +513,11 @@ export default function AdminDashboard() {
                 />
               </div>
               <button
-                onClick={() => {
-                  setSwarmActive((v) => !v);
-                }}
-                className={`h-9 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                  swarmActive
-                    ? "bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-500 text-white shadow-md"
-                    : "icon-orb text-fuchsia-700 dark:text-fuchsia-300"
-                }`}
+                onClick={() => selectDomain("command", "activity")}
+                className="h-9 px-3.5 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300 whitespace-nowrap"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                Live AI Swarm
+                <Activity className="h-3.5 w-3.5" />
+                Activity Log
               </button>
               <button
                 onClick={() => setShowStudioModal(true)}
@@ -540,21 +545,22 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {analytics && analytics.provider_status.mode.mock_fallback_active && (
+          {((analytics && analytics.provider_status.mode.mock_fallback_active) || connectionsBanner?.in_practice) && (
             <div className="px-1 sm:px-2">
               <div className="rounded-2xl px-4 py-2.5 text-xs glass-card border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-amber-800 dark:text-amber-200">
                 <span>
                   <strong>Practice Mode Active:</strong>{" "}
-                  {!analytics.provider_status.claude.configured ? "Claude key missing (practice AI)" : "Claude ready"} ·{" "}
-                  {!analytics.provider_status.gemini.configured ? "Gemini key missing (practice AI)" : "Gemini ready"}.
-                  Sample outputs and practice sends are clearly labeled on every card.
+                  {connectionsBanner
+                    ? `${connectionsBanner.practice_services.length} service(s) running on recorded fixtures/stand-ins.`
+                    : "AI providers running on deterministic practice rules."}{" "}
+                  Sample items and practice sends are labeled on every card.
                 </span>
                 <button
                   type="button"
-                  onClick={() => selectDomain("clients", "settings")}
+                  onClick={() => selectDomain("clients", "connections")}
                   className="h-7 px-3 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 font-semibold whitespace-nowrap"
                 >
-                  Open Settings
+                  Open Connections
                 </button>
               </div>
             </div>
@@ -576,23 +582,63 @@ export default function AdminDashboard() {
 
           {/* Active Sub-View Canvas with Smooth iOS Entrance */}
           <div key={`${domain}:${subOption}`} className="space-y-5 ios-panel-enter">
-            {/* 1. COMMAND CENTER (UNIFIED HOME DASHBOARD - NO PARTITIONS) */}
+            {/* 1. TODAY (ACTION LIST + WORKFLOW LAUNCHER + ACTIVITY LOG) */}
             {domain === "command" && (
               <>
-                <JourneyBoard
-                  totalIngested={analytics?.funnel.total_opportunities ?? 0}
-                  filteredOut={analytics?.funnel.filtered_out ?? 0}
-                  qualifiedCount={analytics?.funnel.qualified_or_drafted ?? 0}
-                  pendingCount={activePending}
-                  executedCount={executedCount}
-                  dealsCount={deals.length}
-                  partnersCount={partners.length}
+                <TodayAndActivityView
+                  subView={subOption === "activity" ? "activity" : "overview"}
+                  tasks={todayTasks}
+                  runs={activityRuns}
+                  schedule={workflowSchedule}
                   busy={busy}
-                  onRunDemoScan={() => handleRunScan(true)}
-                  onRunLiveScan={() => handleRunScan(false)}
-                  onOpenCapture={() => selectDomain("qa_websites", "capture")}
+                  onTriggerWorkflow={(workflow) =>
+                    runAction(async () => {
+                      const res = await api.triggerWorkflowRun({ entity_id: activeClient, workflow, limit: 10 });
+                      notify("ok", res.summary);
+                      await loadAll();
+                    })
+                  }
                   onNavigate={selectDomain}
                 />
+                {subOption !== "activity" && (
+                  <>
+                    <JourneyBoard
+                      totalIngested={analytics?.funnel.total_opportunities ?? 0}
+                      filteredOut={analytics?.funnel.filtered_out ?? 0}
+                      qualifiedCount={analytics?.funnel.qualified_or_drafted ?? 0}
+                      pendingCount={activePending}
+                      executedCount={executedCount}
+                      dealsCount={deals.length}
+                      partnersCount={partners.length}
+                      busy={busy}
+                      onRunDemoScan={() => handleRunScan(true)}
+                      onRunLiveScan={() => handleRunScan(false)}
+                      onOpenCapture={() => selectDomain("qa_websites", "capture")}
+                      onNavigate={selectDomain}
+                    />
+                    <FunnelDonutCard
+                      executedCount={executedCount}
+                      activeCount={activePending}
+                      geminiCalls={geminiCalls}
+                      claudeCalls={claudeCalls}
+                      totalUsd={totalUsd}
+                      onGenerateDigest={() =>
+                        runAction(async () => {
+                          await api.generateDigest(undefined, activeClient);
+                          notify("ok", "Weekly Substack digest compiled.");
+                          selectDomain("qa_websites", "dispatch");
+                          await loadAll();
+                        })
+                      }
+                    />
+                  </>
+                )}
+              </>
+            )}
+
+            {/* 1A. INBOX (HUMAN APPROVAL DESK) */}
+            {domain === "inbox" && (
+              <>
                 <ApprovalInboxSplit
                   items={filteredApprovals}
                   allItemsForHistory={allApprovals}
@@ -634,21 +680,6 @@ export default function AdminDashboard() {
                     })
                   }
                 />
-                <FunnelDonutCard
-                  executedCount={executedCount}
-                  activeCount={activePending}
-                  geminiCalls={geminiCalls}
-                  claudeCalls={claudeCalls}
-                  totalUsd={totalUsd}
-                  onGenerateDigest={() =>
-                    runAction(async () => {
-                      await api.generateDigest(undefined, activeClient);
-                      notify("ok", "Weekly Substack digest compiled.");
-                      selectDomain("qa_websites", "dispatch");
-                      await loadAll();
-                    })
-                  }
-                />
                 <HitlGovernanceBar
                   busy={busy}
                   onRunDemoScan={() => handleRunScan(true)}
@@ -658,8 +689,35 @@ export default function AdminDashboard() {
               </>
             )}
 
-            {/* 1B. CLIENTS, HANDLES & PER-CLIENT TOOL SETTINGS */}
-            {domain === "clients" && (
+            {/* 1B. SETTINGS -> CONNECTIONS / CLIENTS & ACCOUNTS / REPLY RULES & ROLES */}
+            {domain === "clients" && subOption === "connections" && (
+              <ConnectionsWorkbench
+                items={connections}
+                banner={connectionsBanner}
+                busy={busy}
+                onToggle={(service, mode, apiKey) =>
+                  runAction(async () => {
+                    const res = await api.toggleConnection({
+                      entity_id: activeClient,
+                      service,
+                      mode,
+                      api_key: apiKey,
+                    });
+                    notify("ok", String(res.health_detail || `${service}: ${mode}`));
+                    await loadAll();
+                  })
+                }
+                onCheckHealth={(service) =>
+                  runAction(async () => {
+                    const res = await api.checkConnection(activeClient, service);
+                    notify("ok", String(res.detail || `${service}: checked`));
+                    await loadAll();
+                  })
+                }
+              />
+            )}
+
+            {domain === "clients" && subOption !== "connections" && (
               <ClientsAndHandlesWorkbench
                 mode={subOption === "settings" ? "settings" : "projects"}
                 entities={entities}
@@ -1139,7 +1197,43 @@ export default function AdminDashboard() {
               />
             )}
 
-            {/* 8. WEBSITE + PORTFOLIO (FOUNDATION) */}
+            {/* 8. DEALS & WEBSITE + PORTFOLIO */}
+            {domain === "deals" && (
+              <CrmDesk
+                deals={deals}
+                partners={partners}
+                busy={busy}
+                onCreateDeal={(payload) =>
+                  runAction(async () => {
+                    await api.createDeal(payload);
+                    notify("ok", "Created CRM deal.");
+                    await loadAll();
+                  })
+                }
+                onUpdateDeal={(id, payload) =>
+                  runAction(async () => {
+                    await api.updateDealStage(id, payload);
+                    notify("ok", "Updated CRM deal.");
+                    await loadAll();
+                  })
+                }
+                onCreatePartner={(payload) =>
+                  runAction(async () => {
+                    const res = await api.createPartner(payload);
+                    notify("ok", `Partner created (${res.partner_code})`);
+                    await loadAll();
+                  })
+                }
+                onCreateCommission={(partnerId, payload) =>
+                  runAction(async () => {
+                    await api.createCommission(partnerId, payload);
+                    notify("ok", "Recorded 20% partner commission.");
+                    await loadAll();
+                  })
+                }
+              />
+            )}
+
             {domain === "foundation" && subOption === "crm" && (
               <CrmDesk
                 deals={deals}
@@ -1257,19 +1351,12 @@ export default function AdminDashboard() {
         />
       )}
 
-      <AgentChoreographyOverlay
-        active={swarmActive}
-        events={swarmEvents}
-        onDismiss={() => setSwarmActive(false)}
-        onNavigateStep={(nextDomain, nextSub) => selectDomain(nextDomain as DomainId, nextSub)}
-      />
-
       <ClaudeSiriCopilot
         currentDomain={domain}
         currentSubOption={subOption}
         activeClientName={activeEntityProfile?.name}
-        swarmActive={swarmActive}
-        onToggleSwarm={() => setSwarmActive((v) => !v)}
+        swarmActive={false}
+        onToggleSwarm={() => selectDomain("command", "activity")}
         onExecuteCommand={(payload) =>
           api.runAgentCommand({
             ...payload,
@@ -1281,10 +1368,7 @@ export default function AdminDashboard() {
         onRunAutopilot={() => api.runAgentAutopilot(activeClient)}
         onNavigate={(nextDomain, nextSub) => selectDomain(nextDomain as DomainId, nextSub)}
         onReloadAll={loadAll}
-        onTriggerSwarm={(events) => {
-          setSwarmEvents(events);
-          setSwarmActive(true);
-        }}
+        onTriggerSwarm={() => selectDomain("command", "activity")}
       />
     </div>
   );

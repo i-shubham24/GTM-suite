@@ -1,0 +1,1 @@
+{"input": {"title": "Sample task for results_reader", "body": "Verified sample input"}, "expected_output": {"helper": "results_reader", "summary": "Completed results_reader sample step.", "score": 8, "items": [{"label": "sample_item", "status": "ok"}], "raw_input_echo": "Sample task for results_reader"}}

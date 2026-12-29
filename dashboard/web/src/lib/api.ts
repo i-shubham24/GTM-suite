@@ -713,4 +713,36 @@ export const api = {
     request<AgentCommandResponse>(`/api/agent/autopilot?entity_id=${encodeURIComponent(entityId)}`, {
       method: "POST",
     }),
+
+  // Phase 1 Core APIs: Connections, Today, Activity Log, QR
+  listConnections: (entityId = "humble_solutions") =>
+    request<{ entity_id: string; banner: import("./types").ConnectionsBanner; items: import("./types").ConnectionItem[] }>(
+      `/api/connections?entity_id=${encodeURIComponent(entityId)}`
+    ),
+  toggleConnection: (payload: { entity_id: string; service: string; mode: "real" | "practice"; api_key?: string }) =>
+    request<Record<string, unknown>>("/api/connections/toggle", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  checkConnection: (entityId: string, service: string) =>
+    request<Record<string, unknown>>("/api/connections/check", {
+      method: "POST",
+      body: JSON.stringify({ entity_id: entityId, service }),
+    }),
+  getToday: (entityId = "humble_solutions") =>
+    request<{ entity_id: string; count: number; tasks: import("./types").TodayTaskItem[] }>(
+      `/api/today?entity_id=${encodeURIComponent(entityId)}`
+    ),
+  getActivity: (entityId = "humble_solutions") =>
+    request<{
+      entity_id: string;
+      schedule: import("./types").WorkflowScheduleItem[];
+      runs: import("./types").ActivityRunItem[];
+    }>(`/api/activity?entity_id=${encodeURIComponent(entityId)}`),
+  triggerWorkflowRun: (payload: { entity_id: string; workflow: string; limit?: number; query?: string }) =>
+    request<{ id: number; summary: string; status: string }>("/api/runs/trigger", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  qrImageUrl: (url: string) => `/api/tools/qr?url=${encodeURIComponent(url)}`,
 };

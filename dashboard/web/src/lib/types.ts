@@ -516,3 +516,55 @@ export interface Pillar3StrategyPlan {
   competitor_focus: string;
   auto_reply_tip: string;
 }
+
+export interface ConnectionItem {
+  id: number;
+  client_id: string;
+  service: string;
+  display_name: string;
+  category: string;
+  mode: "real" | "practice";
+  health_status: "healthy" | "practice" | "missing_key" | "error";
+  health_detail: string;
+  requires_env_vars: string[];
+  notes: string;
+  has_saved_key: boolean;
+  last_checked_at: string | null;
+}
+
+export interface ConnectionsBanner {
+  client_id: string;
+  in_practice: boolean;
+  practice_services: string[];
+  real_services: string[];
+  missing_key_services: string[];
+}
+
+export interface TodayTaskItem {
+  id: string;
+  title: string;
+  pillar: string;
+  origin: string;
+  score: number;
+  action_label: string;
+  target_tab: string;
+}
+
+export interface ActivityRunItem {
+  id: number;
+  workflow: string;
+  trigger: string;
+  status: string;
+  summary: string;
+  counts: Record<string, number>;
+  warnings: string[];
+  duration_ms: number;
+  started_at: string | null;
+}
+
+export interface WorkflowScheduleItem {
+  workflow: string;
+  pillar: string;
+  schedule: string;
+  label: string;
+}

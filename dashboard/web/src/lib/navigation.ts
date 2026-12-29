@@ -1,13 +1,15 @@
 export type DomainId =
   | "command"
-  | "clients"
-  | "qa_websites"
-  | "content"
+  | "inbox"
   | "platform_listing"
+  | "content"
+  | "qa_websites"
   | "outbound"
   | "gem_portal"
   | "offline"
-  | "foundation";
+  | "deals"
+  | "foundation"
+  | "clients";
 
 export interface SubOptionDef {
   id: string;
@@ -24,90 +26,105 @@ export interface DomainDef {
 export const NAV_DOMAINS: DomainDef[] = [
   {
     id: "command",
-    label: "Command Center",
-    subtitle: "Daily Operator Queue",
-    subOptions: [{ id: "overview", label: "Command Center" }],
-  },
-  {
-    id: "clients",
-    label: "Clients & Handles",
-    subtitle: "Switch · Socials · Settings",
+    label: "Today",
+    subtitle: "Daily Task List & Activity",
     subOptions: [
-      { id: "projects", label: "1. All Clients & Handles" },
-      { id: "settings", label: "2. Client Tool Settings" },
+      { id: "overview", label: "Today's Tasks" },
+      { id: "activity", label: "Activity Log" },
     ],
   },
   {
-    id: "qa_websites",
-    label: "3. Q/A websites",
-    subtitle: "Find Buyers · Auto-Draft Replies",
+    id: "inbox",
+    label: "Inbox",
+    subtitle: "Review · Approve · Send",
+    subOptions: [{ id: "queue", label: "Pending Approvals" }],
+  },
+  {
+    id: "platform_listing",
+    label: "1. Get Listed & Win Jobs",
+    subtitle: "Profiles · Jobs · Proposals",
     subOptions: [
-      { id: "radar", label: "1. Daily Plan & Auto-Scan" },
-      { id: "capture", label: "2. Auto-Find & Grab Posts" },
-      { id: "streams", label: "3. Connected Channels" },
-      { id: "triage", label: "4. Pick Best Buyers" },
-      { id: "scripting", label: "5. Write & Polish Replies" },
-      { id: "dispatch", label: "6. Send, Auto-Reply & Track" },
+      { id: "scorer", label: "1. Score Jobs & Write Bids" },
+      { id: "rates", label: "2. Profiles & Pricing" },
     ],
   },
   {
     id: "content",
     label: "2. Content",
-    subtitle: "Videos & Written Posts",
+    subtitle: "Topics · Video · Posts",
     subOptions: [
-      { id: "miner", label: "1. Find Winning Topics" },
-      { id: "competitors", label: "2. Competitor Spy" },
-      { id: "camera", label: "3. Video Studio (YT, TikTok, Insta)" },
-      { id: "non_camera", label: "4. Written Posts (LinkedIn, X)" },
+      { id: "miner", label: "1. Find Topics" },
+      { id: "competitors", label: "2. Watch Competitors" },
+      { id: "camera", label: "3. Make & Edit Video" },
+      { id: "non_camera", label: "4. Written Posts" },
       { id: "calendar", label: "5. Schedule & Results" },
     ],
   },
   {
-    id: "platform_listing",
-    label: "1. Platform listing",
-    subtitle: "Upwork · Fiverr · Freelancing · Toptal",
+    id: "qa_websites",
+    label: "3. Communities",
+    subtitle: "Search Watchlists · Replies",
     subOptions: [
-      { id: "scorer", label: "1. Score Jobs & Write Bids" },
-      { id: "rates", label: "2. Pricing & Monthly Plans" },
+      { id: "radar", label: "1. Watchlists & Schedule" },
+      { id: "capture", label: "2. Find & Capture Posts" },
+      { id: "streams", label: "3. Connected Sources" },
+      { id: "triage", label: "4. Score Buyers" },
+      { id: "scripting", label: "5. Write Replies" },
+      { id: "dispatch", label: "6. Send & Track" },
     ],
   },
   {
     id: "outbound",
     label: "4. Outbound",
-    subtitle: "Find Leads · Emails · Calls",
+    subtitle: "Lead Data · Emails · Calls",
     subOptions: [
       { id: "scraping", label: "1. Find Leads (AssignX)" },
-      { id: "email", label: "2. Cold Email Sequences" },
-      { id: "calls", label: "3. Cold Call Helper" },
+      { id: "email", label: "2. Email Sequences" },
+      { id: "calls", label: "3. Call Prep" },
     ],
   },
   {
     id: "gem_portal",
-    label: "5. Gem Portal / Govt.",
-    subtitle: "Govt. Contracts & Tenders",
+    label: "5. Govt Tenders",
+    subtitle: "GeM & CPPP Bids",
     subOptions: [
-      { id: "tenders", label: "1. Find Govt. Tenders" },
-      { id: "checklist", label: "2. Margin & Checklist" },
+      { id: "tenders", label: "1. Find Tenders" },
+      { id: "checklist", label: "2. Eligibility & Checklist" },
     ],
   },
   {
     id: "offline",
-    label: "Offline",
-    subtitle: "Cards · Stores · 20% Agencies",
+    label: "6. Offline & Partners",
+    subtitle: "Cards · Local Stores · 20% Agencies",
     subOptions: [
-      { id: "agencies", label: "1. Marketing Agencies (20% Share)" },
-      { id: "local", label: "2. Visiting Cards & Local Shops" },
+      { id: "agencies", label: "1. Agency Partners (20%)" },
+      { id: "local", label: "2. Visiting Cards & Shops" },
     ],
   },
   {
+    id: "deals",
+    label: "Deals",
+    subtitle: "Pipeline · MRR · Commissions",
+    subOptions: [{ id: "crm", label: "Deals & 20% Ledger" }],
+  },
+  {
     id: "foundation",
-    label: "Website + Portfolio",
-    subtitle: "Deals · AI Savings · Profile",
+    label: "Website & Portfolio",
+    subtitle: "Case Studies · Cash Flow · AI Cost",
     subOptions: [
-      { id: "crm", label: "1. Deals & Partner Payouts" },
-      { id: "analytics", label: "2. AI Usage & Savings" },
-      { id: "services", label: "3. Services & Revenue Plan" },
-      { id: "knowledge", label: "4. Business Profile & Voice" },
+      { id: "services", label: "1. Cash Flow & Services" },
+      { id: "analytics", label: "2. AI Cost & Usage" },
+      { id: "knowledge", label: "3. Business Profile" },
+    ],
+  },
+  {
+    id: "clients",
+    label: "Settings",
+    subtitle: "Clients · Accounts · Connections",
+    subOptions: [
+      { id: "connections", label: "1. Connections (Real / Practice)" },
+      { id: "projects", label: "2. Clients & Accounts" },
+      { id: "settings", label: "3. Reply Rules & Roles" },
     ],
   },
 ];

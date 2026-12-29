@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Globe,
   Handshake,
+  Inbox,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -13,9 +14,10 @@ import {
   MessageSquareText,
   Moon,
   Send,
+  Settings,
   Store,
   Sun,
-  Users,
+  Wallet,
 } from "lucide-react";
 import { NAV_DOMAINS, type DomainId } from "@/lib/navigation";
 import BrandLogo from "./BrandLogo";
@@ -36,14 +38,16 @@ interface LeftRailProps {
 
 const DOMAIN_ICONS: Record<DomainId, typeof LayoutDashboard> = {
   command: LayoutDashboard,
-  clients: Users,
-  qa_websites: MessageSquareText,
-  content: Megaphone,
+  inbox: Inbox,
   platform_listing: Briefcase,
+  content: Megaphone,
+  qa_websites: MessageSquareText,
   outbound: Send,
   gem_portal: Landmark,
   offline: Store,
+  deals: Wallet,
   foundation: Globe,
+  clients: Settings,
 };
 
 export default function LeftRail({
@@ -117,7 +121,7 @@ export default function LeftRail({
             {NAV_DOMAINS.map((domain) => {
               const Icon = DOMAIN_ICONS[domain.id] ?? Layers;
               const isActive = activeDomain === domain.id;
-              const badge = domain.id === "command" || domain.id === "qa_websites" ? pendingCount : 0;
+              const badge = domain.id === "inbox" ? pendingCount : 0;
 
               return (
                 <div key={domain.id} className="relative space-y-1 shrink-0">
@@ -136,7 +140,7 @@ export default function LeftRail({
                     </span>
                     <span className={`flex-1 flex items-center justify-between pr-3 text-xs font-semibold min-w-0 overflow-hidden ${labelMotion}`}>
                       <span className="truncate">{domain.label}</span>
-                      {badge > 0 && domain.id === "command" && (
+                      {badge > 0 && domain.id === "inbox" && (
                         <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#e17066] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                           {badge}
                         </span>
@@ -144,7 +148,7 @@ export default function LeftRail({
                     </span>
                   </button>
 
-                  {badge > 0 && domain.id === "command" && !expanded && (
+                  {badge > 0 && domain.id === "inbox" && !expanded && (
                     <span
                       aria-label={`${badge} pending approvals`}
                       className="pointer-events-none absolute -top-1 -right-0.5 h-[18px] min-w-[18px] px-1 rounded-full bg-[#e17066] text-white text-[10px] leading-none font-bold flex items-center justify-center shadow-sm ring-2 ring-[#eef0fa] dark:ring-slate-950 z-10"

@@ -16,6 +16,7 @@ from dashboard.api.auth import auth_router
 from dashboard.api.routes.agent import router as agent_router
 from dashboard.api.routes.analytics import router as analytics_router
 from dashboard.api.routes.approvals import router as approvals_router
+from dashboard.api.routes.core_v1 import router as core_v1_router
 from dashboard.api.routes.crm import router as crm_router
 from dashboard.api.routes.entities import router as entities_router
 from dashboard.api.routes.partners import admin_partners_router, portal_router
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(agent_router)
     app.include_router(approvals_router)
+    app.include_router(core_v1_router)
     app.include_router(pillar1_router)
     app.include_router(pillar2_router)
     app.include_router(pillar3_router)

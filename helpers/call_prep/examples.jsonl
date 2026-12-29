@@ -1,0 +1,1 @@
+{"input": {"title": "Sample task for call_prep", "body": "Verified sample input"}, "expected_output": {"helper": "call_prep", "summary": "Completed call_prep sample step.", "score": 8, "items": [{"label": "sample_item", "status": "ok"}], "raw_input_echo": "Sample task for call_prep"}}

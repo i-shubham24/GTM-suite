@@ -154,16 +154,36 @@ export default function OfflineAndPortfolioWorkbench({
           <code className="block glass-card rounded-xl p-3 text-xs text-indigo-700 dark:text-indigo-300 break-all">
             {qrTargetUrl}
           </code>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(qrTargetUrl).catch(() => undefined);
-              onNotify("ok", "Copied offline QR attribution link.");
-            }}
-            className="h-10 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-5 text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <ClipboardCopy className="h-3.5 w-3.5" /> Copy QR Attribution URL
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="rounded-2xl bg-white p-2.5 border border-slate-200 shadow-xs inline-block">
+              <img
+                src={`/api/tools/qr?url=${encodeURIComponent(qrTargetUrl)}`}
+                alt={`QR code for ${qrBatchLabel}`}
+                width={132}
+                height={132}
+                className="block rounded-lg"
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(qrTargetUrl).catch(() => undefined);
+                  onNotify("ok", "Copied offline QR attribution link.");
+                }}
+                className="h-9 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-4 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <ClipboardCopy className="h-3.5 w-3.5" /> Copy QR Attribution URL
+              </button>
+              <a
+                href={`/api/tools/qr?url=${encodeURIComponent(qrTargetUrl)}`}
+                download={`${qrBatchLabel || "visiting_card"}_qr.svg`}
+                className="h-9 rounded-full glass-card px-4 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <QrCode className="h-3.5 w-3.5" /> Download SVG QR
+              </a>
+            </div>
+          </div>
         </div>
 
         <div className="lg:col-span-6 glass-shell rounded-[26px] p-5 space-y-4">

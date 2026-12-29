@@ -55,12 +55,12 @@ export default function JourneyBoard({
   };
 
   const actionTiles = [
-    { id: "approve", label: "Review & Approve", onClick: () => onNavigate("command", "overview") },
-    { id: "demo", label: "Run Demo Scan", onClick: onRunDemoScan },
-    { id: "capture", label: "Q/A Safe Capture", onClick: () => onNavigate("qa_websites", "capture") },
-    { id: "content", label: "2. Content Studio", onClick: () => onNavigate("content", "miner") },
+    { id: "approve", label: "Open Inbox", onClick: () => onNavigate("inbox", "queue") },
+    { id: "demo", label: "Load Sample Data", onClick: onRunDemoScan },
+    { id: "capture", label: "3. Communities", onClick: () => onNavigate("qa_websites", "capture") },
+    { id: "content", label: "2. Content", onClick: () => onNavigate("content", "miner") },
     { id: "outbound", label: "4. Outbound", onClick: () => onNavigate("outbound", "scraping") },
-    { id: "crm", label: "CRM & Partner 20%", onClick: () => onNavigate("foundation", "crm") },
+    { id: "crm", label: "Deals & 20% Share", onClick: () => onNavigate("deals", "crm") },
   ];
 
   return (
@@ -68,9 +68,9 @@ export default function JourneyBoard({
       {/* Header Row with Centered Agent Node Stack */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">GTM Pipeline Orchestration</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Workflow Overview</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-            Gemini ≥ 7 Triage → Claude Brand-Voice Draft → 1-Click Approval
+            Find -&gt; Check -&gt; Write -&gt; Approve -&gt; Send -&gt; Track -&gt; Learn
           </p>
         </div>
 
@@ -183,18 +183,18 @@ export default function JourneyBoard({
               </div>
             ))}
           </div>
-          <p className="text-center text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center justify-center gap-1.5">
-            <BrandLogo brand="gemini" size={14} bare /> 2. Gemini Triage
+          <p className="text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+            2. Check Fit (1 to 10)
           </p>
         </div>
 
-        {/* Column 3: Claude Craft & Safety */}
+        {/* Column 3: Write & Approve */}
         <div className="flex flex-col justify-between gap-3">
           <div className="glass-card rounded-[22px] p-4 flex-1 flex flex-col justify-center gap-2.5">
             {[
               { title: "Case Study Proof Match", active: true, badge: "KB" },
-              { title: "90/10 Value Reply Draft", active: true, badge: String(pendingCount) },
-              { title: "Zero-Spam & Link Policy", active: true, badge: "OK" },
+              { title: "Helpful Reply Draft", active: true, badge: String(pendingCount) },
+              { title: "Human Approval Required", active: true, badge: "OK" },
               { title: "Weekly Substack Digest", active: false, badge: "W52" },
             ].map((step) => (
               <div
@@ -217,8 +217,8 @@ export default function JourneyBoard({
               </div>
             ))}
           </div>
-          <p className="text-center text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center justify-center gap-1.5">
-            <BrandLogo brand="claude" size={14} bare /> 3. Claude Studio
+          <p className="text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+            3. Write &amp; Approve
           </p>
         </div>
 
