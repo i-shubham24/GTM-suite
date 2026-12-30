@@ -1,5 +1,7 @@
 # Modular AI GTM Automation Suite
 
+> **Team: start here.** Read [docs/TEAM_GUIDE.md](docs/TEAM_GUIDE.md) (how the tool works, flows, modules, rules, how to split sprints), then [docs/PROGRESS.md](docs/PROGRESS.md) (what's done and who owns what), then [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) (full design and roadmap).
+
 Multi-pillar Go-To-Market automation suite supporting **Humble Solutions** (Tech/AMC, White-Label Agency 20% Partner Program, SEO/SMM/Performance Marketing) and **AssignXperts / AssignX** (Pillar 4 Outbound & GeM Contracts).
 
 ## Monorepo Architecture
