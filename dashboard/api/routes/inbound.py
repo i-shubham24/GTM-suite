@@ -66,6 +66,13 @@ class BriefIn(BaseModel):
     deal_id: int
 
 
+class LeadReplyIn(BaseModel):
+    entity_id: str = "humble_solutions"
+    reply_text: str = Field(default="", max_length=4000)
+    publish_now: bool = True
+    confirm_override: bool = False
+
+
 def _lead(db: Session, cid: str, lead_id: int) -> InboundLead:
     row = db.scalars(scoped_select(InboundLead, cid, InboundLead.id == lead_id)).first()
     if row is None:
@@ -89,6 +96,26 @@ def post_human_reply(lead_id: int, entity_id: str = Query(default="humble_soluti
     cid = require_client_id(entity_id)
     _lead(db, cid, lead_id)
     lead = desk.mark_human_reply(db, cid, lead_id, by=user)
+    db.commit()
+    return desk.lead_dict(db, lead, detail=True)
+
+
+@router.post("/leads/{lead_id}/reply")
+def post_lead_reply(lead_id: int, payload: LeadReplyIn, db: Session = Depends(get_db), user: str = Depends(require_auth)) -> dict[str, Any]:
+    cid = require_client_id(payload.entity_id)
+    _lead(db, cid, lead_id)
+    try:
+        lead = desk.reply_to_lead(
+            db,
+            cid,
+            lead_id,
+            reply_text=payload.reply_text,
+            by=user,
+            publish_now=payload.publish_now,
+            confirm_override=payload.confirm_override,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     db.commit()
     return desk.lead_dict(db, lead, detail=True)
 
@@ -118,21 +145,26 @@ def post_whatsapp_lead(payload: WhatsAppLeadIn, db: Session = Depends(get_db)) -
 
 @router.get("/settings")
 def get_settings_view(request: Request, entity_id: str = Query(default="humble_solutions"), db: Session = Depends(get_db)) -> dict[str, Any]:
+    from core.team.service import list_teammates, teammate_dict
+
     cid = require_client_id(entity_id)
     desk.ensure_form_key(db, cid)
     db.commit()
     cfg = desk.get_inbound_settings(db, cid)
     base = str(request.base_url).rstrip("/")
+    members = [teammate_dict(u) for u in list_teammates(db, cid)]
     return {
         "entity_id": cid,
         "settings": cfg,
         "form_url": f"{base}/api/public/lead/{cfg['form_key']}",
         "services": desk.all_services(cid),
         "form_options": desk.form_options(db, cid),
+        "team_members": [{"id": m["id"], "name": m["name"], "email": m["email"], "team_role": m["team_role"]} for m in members],
     }
 
 
 @router.put("/settings")
+@router.patch("/settings")
 def put_settings(payload: InboundSettingsIn, db: Session = Depends(get_db)) -> dict[str, Any]:
     cid = require_client_id(payload.entity_id)
     try:
@@ -169,6 +201,13 @@ def post_check_windows(entity_id: str = Query(default="humble_solutions"), db: S
     res = desk.check_reply_windows(db, entity_id)
     db.commit()
     return res
+
+
+@router.get("/calls")
+def get_calls_and_briefs(entity_id: str = Query(default="humble_solutions"), limit: int = Query(default=50, ge=1, le=200), db: Session = Depends(get_db)) -> dict[str, Any]:
+    from core.inbound.calls import list_calls_and_briefs
+
+    return list_calls_and_briefs(db, entity_id, limit=limit)
 
 
 @router.post("/call-summary")

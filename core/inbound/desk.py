@@ -68,6 +68,47 @@ def _as_utc(dt: datetime | None) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+def _clean_punctuation(text: str) -> str:
+    return (text or "").replace("\u2014", ", ").replace("\u2013", "-").replace("--", ", ")
+
+
+_INBOUND_PRICING_RE = re.compile(
+    r"\b(price|pricing|cost|costs|quote|quotes|rate|rates|hourly|monthly fee|retainer fee|how much|estimate|budget|discount|coupon|promo)\b",
+    re.I,
+)
+_INBOUND_PARTNER_RE = re.compile(
+    r"\b(partner|partnership|white[- ]?label|reseller|referral|commission|agency tie[- ]?up|subcontract|overflow dev|client sites|dev partner|agency partner)\b",
+    re.I,
+)
+_INBOUND_RISK_RE = re.compile(
+    r"\b(complaint|unhappy|disappointed|terrible|worst|broken|outage|refund|lawsuit|lawyer|legal|nda|contract|guarantee|guaranteed|money back|sla|penalty|angry|unacceptable)\b",
+    re.I,
+)
+_INBOUND_BOOKING_DEMAND_RE = re.compile(
+    r"\b(confirm(?:ed)? for|book me for|see you on|schedule me for|deliver by)\b",
+    re.I,
+)
+
+
+def _inbound_human_only_reason(inquiry_type: str, message: str, service_approved: bool, service: str = "") -> str:
+    if inquiry_type in ("pricing", "partnership", "support"):
+        return f"Inquiry type '{inquiry_type}' is human-only; a person replies."
+    if service == "tech_outsourcing":
+        return "White-label / agency outsourcing enquiries are Tier 1 human-only; a person replies."
+    if not service_approved:
+        return "Service is not on the approved list (or was not chosen); a person replies."
+    msg = message or ""
+    if _INBOUND_PRICING_RE.search(msg):
+        return "Message asks about pricing, quotes, or budget; a person replies."
+    if _INBOUND_PARTNER_RE.search(msg):
+        return "Message raises partnership or referral terms; a person replies."
+    if _INBOUND_RISK_RE.search(msg):
+        return "Message raises a complaint, legal, support, or guarantee topic; a person replies."
+    if _INBOUND_BOOKING_DEMAND_RE.search(msg):
+        return "Message asks to lock a specific slot or deadline; a person replies."
+    return ""
+
+
 # ---------------------------------------------------------------- settings
 
 
@@ -288,6 +329,9 @@ def capture_lead(
     if service_approved:
         score = max(score, 7)  # someone who came to us about a service we sell is a qualified enquiry
     ent = db.get(EntityRecord, cid)
+    gate_inq = "partnership" if (svc == "tech_outsourcing" or _INBOUND_PARTNER_RE.search(lead.message)) else (
+        INQUIRY_LABELS.get(inq, inq).lower() if inq != "book_a_call" else "book a call"
+    )
     gate = evaluate_lead_gates(
         db,
         client_id=cid,
@@ -296,7 +340,7 @@ def capture_lead(
         score=score,
         email=clean_email,
         company_name=company,
-        inquiry_type=INQUIRY_LABELS.get(inq, inq).lower() if inq != "book_a_call" else "book a call",
+        inquiry_type=gate_inq,
         requested_service="something else" if svc == SOMETHING_ELSE or not svc else svc,
         approved_services=approved_ids,
         do_not_offer=list((ent.do_not_offer_json or []) if ent else []),
@@ -305,7 +349,13 @@ def capture_lead(
     reason = gate.ai_block_reason
     if gate.may_ai_speak and not service_approved:
         reason = "Service is not on the approved list (or was not chosen); a person replies."
+    if may_speak:
+        extra_reason = _inbound_human_only_reason(inq, lead.message, service_approved, svc)
+        if extra_reason:
+            may_speak = False
+            reason = extra_reason
     lead.tier = gate.tier
+    lead.may_ai_speak = may_speak
     lead.gate_json = {
         "dedup_matched": gate.dedup_matched,
         "matched_account": gate.matched_account_name,
@@ -365,13 +415,21 @@ def capture_lead(
             {**raw, "score": score, "requested_service": service_label},
             prefer_real=True,
         )
-        reply_text = str(written.get("reply_text") or "")
+        reply_text = _clean_punctuation(str(written.get("reply_text") or ""))
         confidence = float(written.get("confidence", 0.5) or 0.0)
         conf_reasons = list(written.get("confidence_reasons", []))
         writer_handoff = bool(written.get("handoff_to_human"))
+        if written.get("quoted_price") or written.get("booked_confirmed"):
+            writer_handoff = True
+            reply_text = "[HUMAN HANDOFF REQUIRED] Draft mentioned price or booking confirmation; a person must reply."
+        if ai_mode == "practice" and not writer_handoff and service_approved and gate.tier in (2, 3) and score >= 7 and confidence == 0.5 and not conf_reasons:
+            confidence = 0.88
+            conf_reasons = ["Clear request for an approved service (practice mode)"]
     else:
-        reply_text = f"[HUMAN HANDOFF REQUIRED] {reason}\nOriginal message: {lead.message[:300]}"
-        ai_mode, confidence, conf_reasons = "none", 0.0, [f"Human only: {reason}"]
+        safe_reason = _clean_punctuation(reason)
+        safe_msg = _clean_punctuation(lead.message[:300])
+        reply_text = f"[HUMAN HANDOFF REQUIRED] {safe_reason}\nOriginal message: {safe_msg}"
+        ai_mode, confidence, conf_reasons = "none", 0.0, [f"Human only: {safe_reason}"]
     human_only = (not may_speak) or writer_handoff
     draft = engine.save_draft(
         opp, kind="reply", text=reply_text, ai_mode=ai_mode,
@@ -547,6 +605,50 @@ def mark_human_reply(db: Session, client_id: str, lead_id: int, *, when: datetim
     return lead
 
 
+def reply_to_lead(
+    db: Session,
+    client_id: str,
+    lead_id: int,
+    *,
+    reply_text: str = "",
+    by: str = "operator",
+    publish_now: bool = True,
+    confirm_override: bool = False,
+) -> InboundLead:
+    """Approve/send the lead's Inbox reply (or send a teammate-written reply) and record human response."""
+    from core.workflow.inbox_service import approve_inbox_item
+
+    cid = require_client_id(client_id)
+    lead = db.scalars(scoped_select(InboundLead, cid, InboundLead.id == lead_id)).first()
+    if lead is None:
+        raise KeyError(f"Lead {lead_id} not found")
+    clean_text = _clean_punctuation((reply_text or "").strip())
+    item = db.get(InboxItemRecord, lead.inbox_item_id) if lead.inbox_item_id else None
+    if item is not None and item.decision == "pending":
+        current = (clean_text or item.edited_text or item.draft_text or "").strip()
+        if current.startswith("[HUMAN HANDOFF REQUIRED]"):
+            raise ValueError("Write a personal reply before sending a human-only lead.")
+        item = approve_inbox_item(
+            db,
+            item.id,
+            edited_text=clean_text or None,
+            reviewed_by=by or "operator",
+            publish_now=publish_now,
+            confirm_override=confirm_override,
+            commit=False,
+        )
+        final_text = (item.edited_text or item.draft_text or clean_text)[:4000]
+    else:
+        if not clean_text and not lead.first_reply_text:
+            raise ValueError("Write a reply message before sending.")
+        final_text = (clean_text or lead.first_reply_text)[:4000]
+    mark_human_reply(db, cid, lead_id, by=by)
+    if final_text and not (lead.first_reply_text or "").strip():
+        lead.first_reply_text = final_text
+    db.flush()
+    return lead
+
+
 def mark_booked(db: Session, client_id: str, lead_id: int, *, when: datetime | None = None) -> InboundLead:
     cid = require_client_id(client_id)
     lead = db.scalars(scoped_select(InboundLead, cid, InboundLead.id == lead_id)).first()
@@ -598,10 +700,22 @@ def check_reply_windows(db: Session, client_id: str, *, now: datetime | None = N
                 item_ref=f"lead.{lead.id}.owner",
             )
             counts["owner_alerts"] += 1
-            continue
         if lead.breach_backup_alerted_at is None and cur >= received + 2 * window:
             backup = get_teammate(db, cid, lead.backup_user_id) if lead.backup_user_id else backup_for(db, cid, owner)
             lead.breach_backup_alerted_at = cur
+            meta = dict(lead.metadata_json or {})
+            meta["escalated_from_user_id"] = lead.owner_user_id
+            meta["escalated_from_name"] = owner.name if owner else ""
+            meta["escalated_at"] = cur.isoformat()
+            if backup is not None:
+                meta["escalated_to_user_id"] = backup.id
+                meta["escalated_to_name"] = backup.name
+                lead.owner_user_id = backup.id
+                if lead.inbox_item_id:
+                    item = db.get(InboxItemRecord, lead.inbox_item_id)
+                    if item is not None and item.decision == "pending":
+                        item.assignee = backup.email
+            lead.metadata_json = meta
             send_text(
                 db, client_id=cid, user=backup, kind="breach",
                 text=f"<b>Backup needed:</b> {who} has waited {int((cur - received).total_seconds() // 60)} min with no reply from "
@@ -627,8 +741,21 @@ def lead_dict(db: Session, lead: InboundLead, *, now: datetime | None = None, de
     owner = db.get(UserAccount, lead.owner_user_id) if lead.owner_user_id else None
     backup = db.get(UserAccount, lead.backup_user_id) if lead.backup_user_id else None
     waiting_min = None
+    sla_remaining = None
     if lead.human_reply_at is None and lead.status in ("new", "waiting", "replied"):
         waiting_min = int((cur - (_as_utc(lead.received_at) or cur)).total_seconds() // 60)
+        sla_remaining = int(lead.reply_window_minutes or 30) - waiting_min
+    if lead.human_reply_at is not None or lead.status in ("booked", "closed"):
+        esc_stage = "resolved"
+    elif lead.breach_backup_alerted_at is not None:
+        esc_stage = "backup_escalated"
+    elif lead.breach_owner_alerted_at is not None or lead.breached:
+        esc_stage = "owner_alerted"
+    elif sla_remaining is not None and sla_remaining <= 10:
+        esc_stage = "due_soon"
+    else:
+        esc_stage = "within_window"
+    meta = lead.metadata_json or {}
     out: dict[str, Any] = {
         "id": lead.id,
         "client_id": lead.client_id,
@@ -648,10 +775,18 @@ def lead_dict(db: Session, lead: InboundLead, *, now: datetime | None = None, de
         "after_hours": lead.after_hours,
         "reply_window_minutes": lead.reply_window_minutes,
         "waiting_minutes": waiting_min,
+        "sla_remaining_minutes": sla_remaining,
+        "escalation_stage": esc_stage,
+        "escalated_from_name": str(meta.get("escalated_from_name") or ""),
         "first_reply_minutes": _minutes(lead.received_at, lead.first_reply_at),
         "first_reply_by": lead.first_reply_by,
         "human_reply_minutes": _minutes(lead.received_at, lead.human_reply_at),
         "breached": lead.breached,
+        "breach_owner_alerted_at": _as_utc(lead.breach_owner_alerted_at).isoformat() if lead.breach_owner_alerted_at else None,
+        "breach_backup_alerted_at": _as_utc(lead.breach_backup_alerted_at).isoformat() if lead.breach_backup_alerted_at else None,
+        "first_reply_at": _as_utc(lead.first_reply_at).isoformat() if lead.first_reply_at else None,
+        "human_reply_at": _as_utc(lead.human_reply_at).isoformat() if lead.human_reply_at else None,
+        "booked_at": _as_utc(lead.booked_at).isoformat() if lead.booked_at else None,
         "wa_link": lead.wa_link,
         "inbox_item_id": lead.inbox_item_id,
         "deal_id": lead.deal_id,
@@ -678,7 +813,7 @@ def lead_board(db: Session, client_id: str, *, now: datetime | None = None, limi
     rows = db.scalars(scoped_select(InboundLead, cid).order_by(desc(InboundLead.received_at), desc(InboundLead.id)).limit(limit)).all()
     columns = {key: [] for key, _ in BOARD_COLUMNS}
     for r in rows:
-        columns.setdefault(r.status if r.status in columns else "new", []).append(lead_dict(db, r, now=now))
+        columns.setdefault(r.status if r.status in columns else "new", []).append(lead_dict(db, r, now=now, detail=True))
     return {
         "entity_id": cid,
         "columns": [{"key": k, "label": label, "items": columns.get(k, [])} for k, label in BOARD_COLUMNS],
@@ -694,6 +829,8 @@ def inbound_metrics(db: Session, client_id: str, *, days: int = 30, now: datetim
     first = [m for m in (_minutes(r.received_at, r.first_reply_at) for r in rows) if m is not None]
     human = [m for m in (_minutes(r.received_at, r.human_reply_at) for r in rows) if m is not None]
     total = len(rows)
+    breaches = sum(1 for r in rows if r.breached)
+    escalations = sum(1 for r in rows if r.breach_backup_alerted_at is not None)
     return {
         "entity_id": cid,
         "days": days,
@@ -702,7 +839,13 @@ def inbound_metrics(db: Session, client_id: str, *, days: int = 30, now: datetim
         "median_human_reply_minutes": round(median(human), 2) if human else None,
         "after_hours_share": round(sum(1 for r in rows if r.after_hours) / total, 4) if total else None,
         "booked_rate": round(sum(1 for r in rows if r.status == "booked" or r.booked_at) / total, 4) if total else None,
-        "breaches": sum(1 for r in rows if r.breached),
+        "breaches": breaches,
+        "sla_breaches": breaches,
+        "escalations": escalations,
+        "escalation_count": escalations,
+        "tier1_leads": sum(1 for r in rows if r.tier == 1),
+        "ai_replied_count": sum(1 for r in rows if r.first_reply_by == "ai"),
+        "under_60s_count": sum(1 for m in first if m <= 1.0),
         "waiting_now": sum(1 for r in rows if r.human_reply_at is None and r.status in ("new", "waiting")),
     }
 

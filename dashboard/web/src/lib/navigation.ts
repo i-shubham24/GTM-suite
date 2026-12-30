@@ -37,8 +37,13 @@ export const NAV_DOMAINS: DomainDef[] = [
   {
     id: "inbox",
     label: "Inbox",
-    subtitle: "Review · Approve · Send",
-    subOptions: [{ id: "queue", label: "Pending Approvals" }],
+    subtitle: "Review · Approve · Inbound",
+    subOptions: [
+      { id: "queue", label: "Pending Approvals" },
+      { id: "inbound", label: "Inbound Desk" },
+      { id: "calls", label: "Calls & Briefs" },
+      { id: "inbound_settings", label: "Form & Timers" },
+    ],
   },
   {
     id: "platform_listing",

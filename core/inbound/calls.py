@@ -28,6 +28,10 @@ from core.workflow.engine import WorkflowEngine
 from core.workflow.gates import extract_company_domain
 
 
+def _clean_punctuation(text: str) -> str:
+    return (text or "").replace("\u2014", ", ").replace("\u2013", "-").replace("--", ", ")
+
+
 def _deal(db: Session, cid: str, deal_id: int) -> CRMDeal:
     deal = db.scalars(scoped_select(CRMDeal, cid, CRMDeal.id == deal_id)).first()
     if deal is None:
@@ -119,7 +123,7 @@ def make_pre_call_brief(
     lines += ["", "Deal history:"] + ([f"- {h}" for h in history[:5]] or ["- No earlier activity."])
     if talking:
         lines += ["", "Talking points:"] + [f"- {t}" for t in talking[:5]]
-    brief = "\n".join(lines).strip()
+    brief = _clean_punctuation("\n".join(lines).strip())
     row, _ = log_activity(
         db, client_id=cid, deal=deal, kind="brief", source="brief", external_id=f"brief:{ref}",
         subject=f"Pre-call brief{': ' + meeting_title if meeting_title else ''}", summary=brief, actor="auto_l3:pre_call_research",
@@ -149,19 +153,13 @@ def summarize_call(db: Session, client_id: str, deal_id: int, transcript: str, *
     items = [i for i in out.get("items", []) if isinstance(i, dict)]
     steps = [i for i in items if i.get("type") == "next_step"]
     email = next((i for i in items if i.get("type") == "follow_up_email"), None) or {}
-    body = str(email.get("body") or "").strip()
-    subject = str(email.get("subject") or f"Notes from our call ({deal.company_name})")
-    summary = str(out.get("summary") or "")
+    body = _clean_punctuation(str(email.get("body") or "").strip())
+    subject = _clean_punctuation(str(email.get("subject") or f"Notes from our call ({deal.company_name})"))
+    summary = _clean_punctuation(str(out.get("summary") or ""))
 
     import hashlib
 
     digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
-    log_activity(
-        db, client_id=cid, deal=deal, kind="call_summary", source="call_summary", external_id=f"call:{deal.id}:{digest}",
-        subject="Call summary", summary=summary + ("\nNext steps:\n" + "\n".join(f"- {s.get('text', '')}" for s in steps) if steps else ""),
-        actor=source, metadata={"ai_mode": ai_mode, "next_steps": steps},
-    )
-
     item_id = None
     if body and deal.contact_email:
         engine = WorkflowEngine(db, cid)
@@ -185,6 +183,18 @@ def summarize_call(db: Session, client_id: str, deal_id: int, transcript: str, *
                 workflow_name="", task_key="call_followups", auto_dispatch_if_earned=False,
             )
             item_id = item.id
+    log_activity(
+        db, client_id=cid, deal=deal, kind="call_summary", source="call_summary", external_id=f"call:{deal.id}:{digest}",
+        subject="Call summary", summary=summary + ("\nNext steps:\n" + "\n".join(f"- {s.get('text', '')}" for s in steps) if steps else ""),
+        actor=source, metadata={
+            "ai_mode": ai_mode,
+            "next_steps": steps,
+            "decisions": [i for i in items if i.get("type") == "decision"],
+            "follow_up_subject": subject,
+            "follow_up_body": body,
+            "inbox_item_id": item_id,
+        },
+    )
     db.flush()
     return {
         "deal_id": deal.id,
@@ -230,3 +240,78 @@ def on_calcom_booking(db: Session, deal: CRMDeal, payload: dict[str, Any]) -> di
     )
     db.commit()
     return {"lead_id": lead.id, "brief_created": brief.get("created", False)}
+
+
+def list_calls_and_briefs(db: Session, client_id: str, *, limit: int = 50) -> dict[str, Any]:
+    """List deals plus recent pre-call briefs and call summaries for the Calls & Briefs studio."""
+    from sqlalchemy import desc
+
+    from core.db.models import DealActivity
+
+    cid = require_client_id(client_id)
+    deals = db.scalars(
+        scoped_select(CRMDeal, cid).order_by(desc(CRMDeal.updated_at), desc(CRMDeal.id)).limit(limit)
+    ).all()
+    deal_map = {d.id: d for d in deals}
+
+    acts = db.scalars(
+        scoped_select(DealActivity, cid, DealActivity.kind.in_(("brief", "call_summary")))
+        .order_by(desc(DealActivity.occurred_at), desc(DealActivity.id))
+        .limit(limit * 2)
+    ).all()
+
+    briefs: list[dict[str, Any]] = []
+    call_summaries: list[dict[str, Any]] = []
+    for a in acts:
+        d = deal_map.get(a.deal_id) or db.get(CRMDeal, a.deal_id)
+        meta = a.metadata_json or {}
+        base = {
+            "activity_id": a.id,
+            "deal_id": a.deal_id,
+            "company_name": d.company_name if d else "",
+            "contact_name": d.contact_name if d else "",
+            "contact_email": d.contact_email if d else "",
+            "subject": a.subject,
+            "summary": a.summary,
+            "occurred_at": a.occurred_at.isoformat() if a.occurred_at else None,
+        }
+        if a.kind == "brief":
+            briefs.append({
+                **base,
+                "facts": list(meta.get("facts") or []),
+                "facts_origin": str(meta.get("facts_origin") or "sample"),
+                "ai_mode": str(meta.get("ai_mode") or "practice"),
+                "meeting_start": str(meta.get("meeting_start") or ""),
+            })
+        else:
+            iid = meta.get("inbox_item_id")
+            item = db.get(InboxItemRecord, int(iid)) if iid else None
+            call_summaries.append({
+                **base,
+                "next_steps": list(meta.get("next_steps") or []),
+                "decisions": list(meta.get("decisions") or []),
+                "ai_mode": str(meta.get("ai_mode") or "practice"),
+                "follow_up_subject": str(meta.get("follow_up_subject") or ""),
+                "follow_up_body": str(meta.get("follow_up_body") or ""),
+                "inbox_item_id": int(iid) if iid else None,
+                "inbox_status": item.decision if item else "",
+            })
+
+    return {
+        "entity_id": cid,
+        "deals": [
+            {
+                "id": d.id,
+                "company_name": d.company_name,
+                "contact_name": d.contact_name,
+                "contact_email": d.contact_email,
+                "domain": d.domain,
+                "stage": d.stage,
+                "pre_call_brief": d.pre_call_brief,
+                "cal_booking_uid": d.cal_booking_uid,
+            }
+            for d in deals
+        ],
+        "briefs": briefs,
+        "call_summaries": call_summaries,
+    }

@@ -90,6 +90,7 @@ const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replie
 import Pillar4And5OutboundWorkbench from "./Pillar4And5OutboundWorkbench";
 import TodayAndActivityView from "./TodayAndActivityView";
 import TeamTodayPanel from "./team/TeamTodayPanel";
+import InboundWorkspace, { InboundMetricsBadge, InboundSettingsPanel } from "./inbound/InboundWorkspace";
 
 export default function AdminDashboard() {
   const { darkMode, toggleTheme } = useThemeMode();
@@ -666,6 +667,11 @@ export default function AdminDashboard() {
                 />
                 {subOption !== "activity" && (
                   <>
+                    <InboundMetricsBadge
+                      clientId={activeClient}
+                      compact
+                      onOpenInbound={() => selectDomain("inbox", "inbound")}
+                    />
                     <JourneyBoard
                       totalIngested={analytics?.funnel.total_opportunities ?? 0}
                       filteredOut={analytics?.funnel.filtered_out ?? 0}
@@ -700,8 +706,14 @@ export default function AdminDashboard() {
               </>
             )}
 
-            {/* 1A. INBOX (HUMAN APPROVAL DESK) */}
-            {domain === "inbox" && (
+            {/* 1A. INBOX (HUMAN APPROVAL DESK + INBOUND DESK) */}
+            {domain === "inbox" && (subOption === "inbound" || subOption === "calls" || subOption === "inbound_settings") && (
+              <InboundWorkspace
+                clientId={activeClient}
+                initialTab={subOption === "calls" ? "calls" : subOption === "inbound_settings" ? "settings" : "desk"}
+              />
+            )}
+            {domain === "inbox" && subOption !== "inbound" && subOption !== "calls" && subOption !== "inbound_settings" && (
               <>
                 <ApprovalInboxSplit
                   items={filteredApprovals}
@@ -878,6 +890,9 @@ export default function AdminDashboard() {
                   })
                 }
               />
+            )}
+            {domain === "clients" && subOption === "settings" && (
+              <InboundSettingsPanel clientId={activeClient} compact />
             )}
 
             {/* 2. PILLAR 3: 3. Q/A WEBSITES (FULL 6-SUBOPTION OPERATIONAL WORKBENCH) */}
