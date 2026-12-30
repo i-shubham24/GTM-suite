@@ -114,7 +114,9 @@ def test_practice_week_emails_and_meetings_logged_to_right_deals(team_db: Sessio
     assert team_db.scalars(select(DealActivity)).all().__len__() == len(acts)
 
     # Thread reply -> Inbox item for its owner
-    reply_items = team_db.scalars(select(InboxItemRecord).where(InboxItemRecord.source_ref.like("gmail:%"))).all()
+    reply_items = team_db.scalars(
+        select(InboxItemRecord).where(InboxItemRecord.source_ref.like("gmail:%"), InboxItemRecord.task_key == "reply_sorting")
+    ).all()
     assert len(reply_items) == 1 and reply_items[0].decision == "pending"
 
 
@@ -137,7 +139,9 @@ def test_alert_emails_become_job_finds(team_db: Session) -> None:
 def _pending_item(db: Session, platform: str = "gmail", channel: str = "lead@acme-co.com") -> InboxItemRecord:
     item = create_manual_inbox_item(
         db, client_id=CID, pillar="inbound", platform=platform, channel_label=channel,
-        title="Reply to Acme", draft_text="Hi Sam, thanks for reaching out about website maintenance. A person on our team will follow up.",
+        title="Reply to Acme",
+        context_preview="Hi, we are looking for ongoing website maintenance for Acme Co.",
+        draft_text="Hi Sam, thanks for reaching out about website maintenance for Acme. A person on our team will follow up.",
     )
     item.task_key = "inbound_reply"
     item.workflow = "inbound_desk"

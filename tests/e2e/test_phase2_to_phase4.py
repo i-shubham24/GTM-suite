@@ -147,8 +147,33 @@ def test_phase2_to_phase4_webhooks_suppression_money_and_autonomy(isolated_db: S
     assert "Apex Storefront UK" in cs_res.json()["title"]
 
     # 5. Telegram webhook approve + Phase 4 autonomy gate (< 20 samples blocked, >= 90% over 20 unlocked)
+    from core.integrations.telegram_bot import sign_callback
+    from core.team.service import seed_practice_team, teammate_for_role
+    from core.team.telegram import PRACTICE_SECRET
+
+    seed_practice_team(isolated_db)
+    isolated_db.commit()
+    reviewer = teammate_for_role(isolated_db, "humble_solutions", "content_communities")
+    assert reviewer is not None
+    chat_id = int(reviewer.telegram_chat_id)
     approval_id = cs_res.json()["approval_id"]
-    tg_res = client.post("/api/webhooks/telegram", json={"callback_query": {"data": f"approve:{approval_id}"}})
+    # Unsigned callbacks remain rejected.
+    unsigned_res = client.post("/api/webhooks/telegram", json={"callback_query": {"data": f"approve:{approval_id}"}})
+    assert unsigned_res.status_code == 200
+    assert unsigned_res.json()["ok"] is False
+
+    signed = sign_callback("approve", f"ib.{approval_id}", PRACTICE_SECRET, chat_id=chat_id)
+    tg_res = client.post(
+        "/api/webhooks/telegram",
+        json={
+            "callback_query": {
+                "id": "cbq-e2e",
+                "data": signed,
+                "from": {"id": chat_id},
+                "message": {"message_id": 1, "chat": {"id": chat_id}},
+            }
+        },
+    )
     assert tg_res.status_code == 200
     assert tg_res.json()["approval_id"] == approval_id
 

@@ -247,7 +247,7 @@ def handle_update(db: Session, update: dict[str, Any], *, now: float | None = No
     if user.client_id and user.client_id not in client_ids:
         return {"ok": False, "rejected": True, "reason": "This item belongs to a workspace you do not work in."}
     who = f"telegram:{(user.name or user.email)[:40]}"
-    out: dict[str, Any] = {"ok": True, "action": decision.action, "inbox_id": item.id}
+    out: dict[str, Any] = {"ok": True, "action": decision.action, "inbox_id": item.id, "approval_id": item.id}
 
     if decision.action == "approve":
         from core.workflow.inbox_service import approve_inbox_item, to_ui_item_dict
@@ -258,7 +258,7 @@ def handle_update(db: Session, update: dict[str, Any], *, now: float | None = No
             db.rollback()
             send_text(db, client_id=item.client_id, user=user, kind="answer", text=f"Not approved: {html.escape(str(exc))}", item_ref=f"ib.{item.id}")
             db.commit()
-            return {"ok": False, "action": "approve", "inbox_id": item.id, "reason": str(exc)}
+            return {"ok": False, "action": "approve", "inbox_id": item.id, "approval_id": item.id, "reason": str(exc)}
         out["status"] = to_ui_item_dict(item)["status"]
         answer = "Approved."
     elif decision.action == "fix":

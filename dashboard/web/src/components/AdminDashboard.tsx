@@ -89,6 +89,7 @@ const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replie
 };
 import Pillar4And5OutboundWorkbench from "./Pillar4And5OutboundWorkbench";
 import TodayAndActivityView from "./TodayAndActivityView";
+import TeamTodayPanel from "./team/TeamTodayPanel";
 
 export default function AdminDashboard() {
   const { darkMode, toggleTheme } = useThemeMode();
@@ -636,7 +637,17 @@ export default function AdminDashboard() {
           {/* Active Sub-View Canvas with Smooth iOS Entrance */}
           <div key={`${domain}:${subOption}`} className="space-y-5 ios-panel-enter">
             {/* 1. TODAY (ACTION LIST + WORKFLOW LAUNCHER + ACTIVITY LOG) */}
-            {domain === "command" && (
+            {domain === "command" && subOption === "team" && (
+              <TeamTodayPanel
+                clientId={activeClient}
+                onNavigate={(tab) => {
+                  if (tab === "inbox") selectDomain("inbox", "queue");
+                  else if (tab === "deals") selectDomain("deals", "crm");
+                  else selectDomain("command", "overview");
+                }}
+              />
+            )}
+            {domain === "command" && subOption !== "team" && (
               <>
                 <TodayAndActivityView
                   subView={subOption === "activity" ? "activity" : "overview"}

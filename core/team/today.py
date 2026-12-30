@@ -66,7 +66,9 @@ def personal_today(
             "score": item.intent_score,
             "priority": 10 if tier1 else int(item.priority or 5),
             "due_at": _iso(item.due_at),
+            "owner_id": owner.id if owner else None,
             "owner_name": owner.name if owner else "",
+            "overdue": False,
             "action_label": "Open Inbox",
             "target_tab": "inbox",
         })
@@ -88,7 +90,9 @@ def personal_today(
             "score": 10 if lead.tier == 1 else 7,
             "priority": 10 if (lead.breached or lead.tier == 1) else 8,
             "due_at": _iso(lead.received_at),
+            "owner_id": owner.id if owner else None,
             "owner_name": owner.name if owner else "",
+            "overdue": bool(lead.breached),
             "action_label": "Open Inbound",
             "target_tab": "inbound",
         })

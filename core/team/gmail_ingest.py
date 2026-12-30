@@ -68,12 +68,13 @@ def mailbox_for(db: Session, client_id: str, teammate: UserAccount) -> MailboxCl
     return practice_mailbox()
 
 
-def _already(db: Session, cid: str, mailbox: str, message_id: str) -> bool:
-    return db.scalars(
-        select(MailIngestRecord.id).where(
-            MailIngestRecord.client_id == cid, MailIngestRecord.mailbox == mailbox, MailIngestRecord.message_id == message_id
-        )
-    ).first() is not None
+def _already(db: Session, cid: str, mailbox: str, message_id: str, *, shared: bool = False) -> bool:
+    stmt = select(MailIngestRecord.id).where(
+        MailIngestRecord.client_id == cid, MailIngestRecord.message_id == message_id
+    )
+    if not shared:
+        stmt = stmt.where(MailIngestRecord.mailbox == mailbox)
+    return db.scalars(stmt).first() is not None
 
 
 def _participants(msg: GmailMessage) -> tuple[str, list[str]]:
@@ -260,7 +261,7 @@ def ingest_mailbox(
     for ref in refs:
         counts["seen"] += 1
         mid = str(ref.get("id") or "")
-        if not mid or _already(db, cid, mailbox, mid):
+        if not mid or _already(db, cid, mailbox, mid, shared=practice):
             continue
         try:
             msg = box.get_message(mid)

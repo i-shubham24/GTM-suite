@@ -4,7 +4,7 @@
 
 **Overall: about 42% of the v4 plan is built.**
 
-**Test status on `main`:** full suite runs; **3 known failures**, all in the unfinished Sprint 2 work (listed below). `npx tsc --noEmit` is clean.
+**Test status on `main`:** full suite runs green (**0 failing tests**; Sprint 2 failures fixed). `npx tsc --noEmit` is clean.
 
 Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "Wired" = reachable in the running app.
 
@@ -14,7 +14,7 @@ Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "W
 |---|---|---|---|---|---|---|
 | 0 | Time audit, golden-set labelling tools | ✅ | 80 | yes (Settings → Time Audit; CLI) | | Team still has to log 5 days of time and label real examples |
 | 1 | Accuracy system + Phase 1.6 fixes | ✅ | 100 | yes (Settings → Automation & AI Accuracy; Inbox) | | The second-opinion check is rule-based; an AI reviewer model is optional later |
-| 2 | Team backbone: teammates, Gmail ingest, CRM auto-logging, per-person Telegram, personal Today | 🟡 | 50 | partly (routes `team` registered) | | **Fix 3 failing tests**; finish Telegram approvals and morning digest; Today per person in UI |
+| 2 | Team backbone: teammates, Gmail ingest, CRM auto-logging, per-person Telegram, personal Today | ✅ | 100 | yes (`TeamTodayPanel` + routes `team`) | Jaskirat | Real when Gmail/Calendar/Telegram tokens configured; Practice fixtures (`gmail/*`, `events.json`, `telegram_messages` log) otherwise; morning 08:30 digest + signed buttons + 3 failing tests fixed |
 | 3 | Inbound Desk + calls: public lead form, safe first reply, reply timer, pre-call brief, call summary | 🟡 | 25 | partly (routes `inbound`, public form registered) | | Finish reply-window escalation, Inbound screen, Settings → Inbound, Today metrics |
 | 4 | Freelance: Freelancer API, Upwork/Fiverr alerts, scoring, proposals (manual submit), tracking, profiles | 🟡 | 60 | no (`jobs_v2` not registered) | | Finish UI `components/jobs/`, register router, hook `ingest_alert_messages` into Gmail ingest, validate parser on 10+ real alert emails |
 | 5 | Outbound: ICP → Apollo → dedup → verify → score → sequences → Instantly → reply sorting → calls | 🟡 | 20 | no | | Only `icp.py`, `sequences.py` started; build verification, campaigns (20-sample gate), `handle_outbound_reply`, call list, UI, routes; remove raw SMTP path |
@@ -38,9 +38,7 @@ Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "W
 
 ## Known failing tests (fix first)
 
-1. `tests/test_sprint2_team_backbone.py::test_practice_week_emails_and_meetings_logged_to_right_deals`
-2. `tests/test_sprint2_team_backbone.py::test_owner_gets_signed_buttons_and_telegram_approve_uses_dashboard_path`. The approval is blocked by the second-opinion rule because the practice draft doesn't reference the source message. Fix the draft or fixture; **don't weaken the rule.**
-3. `tests/e2e/test_phase2_to_phase4.py::test_phase2_to_phase4_webhooks_suppression_money_and_autonomy`
+None — all 3 Sprint 2 / E2E tests fixed (`test_sprint2_team_backbone.py` and `test_phase2_to_phase4.py` passing without weakening safety rules).
 
 ## Team inputs still needed (not code)
 

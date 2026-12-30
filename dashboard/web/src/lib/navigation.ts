@@ -30,6 +30,7 @@ export const NAV_DOMAINS: DomainDef[] = [
     subtitle: "Daily Task List & Activity",
     subOptions: [
       { id: "overview", label: "Today's Tasks" },
+      { id: "team", label: "By Person" },
       { id: "activity", label: "Activity Log" },
     ],
   },
