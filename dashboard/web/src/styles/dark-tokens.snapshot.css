@@ -1,0 +1,27 @@
+/*
+ * Frozen copy of the html.dark token block in src/app/globals.css.
+ * Do not edit. tests/design/test_dark_mode_frozen.py fails if globals.css drifts from this file.
+ */
+
+html.dark {
+  color-scheme: dark;
+  --gtm-canvas: radial-gradient(circle at 18% 0%, #17171a 0%, #0d0d0f 55%, #09090b 100%);
+  --gtm-glass: rgba(20, 20, 22, 0.94);
+  --gtm-glass-strong: rgba(28, 28, 31, 0.96);
+  --gtm-border: rgba(255, 255, 255, 0.085);
+  --gtm-hairline: rgba(255, 255, 255, 0.07);
+  --gtm-ink: #f4f4f5;
+  --gtm-muted: #9a9aa2;
+  --gtm-obsidian: #fafafa;
+  --color-slate-950: #0c0c0e;
+  --color-slate-900: #161619;
+  --color-slate-800: #222226;
+  --color-slate-700: #2d2d33;
+  --color-slate-600: #3f3f46;
+  --color-slate-500: #71717a;
+  --color-slate-400: #a1a1aa;
+  --color-slate-300: #d4d4d8;
+  --color-slate-200: #e4e4e7;
+  --color-slate-100: #f4f4f5;
+  --color-slate-50: #fafafa;
+}

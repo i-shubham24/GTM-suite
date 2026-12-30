@@ -1,0 +1,41 @@
+/*
+ * Light theme helper tokens for the shared UI kit (src/components/ui).
+ *
+ * Rules (enforced by tests/design/test_dark_mode_frozen.py):
+ *  - Only ADD new helper variables here (radii, shadows, spacing, motion).
+ *  - Never redefine an existing token from globals.css (--gtm-canvas, --gtm-glass, ...).
+ *  - Never add a dark selector. Dark mode colours are frozen in globals.css.
+ *
+ * Every component reads these with a fallback, e.g. var(--gtm-radius-panel, 30px),
+ * so the kit still renders correctly before this file is imported globally.
+ */
+
+:root {
+  /* Radii */
+  --gtm-radius-panel: 30px;
+  --gtm-radius-modal: 32px;
+  --gtm-radius-card: 24px;
+  --gtm-radius-tile: 22px;
+  --gtm-radius-field: 9999px;
+  --gtm-radius-area: 24px;
+
+  /* Sizes */
+  --gtm-size-icon-button: 44px;
+  --gtm-size-nav-pill: 44px;
+
+  /* Spacing */
+  --gtm-space-panel: 28px;
+  --gtm-space-card: 16px;
+  --gtm-space-gap: 20px;
+
+  /* Soft shadows (light) */
+  --gtm-shadow-soft: 0 12px 28px -16px rgba(15, 23, 42, 0.14);
+  --gtm-shadow-lift: 0 18px 40px -18px rgba(15, 23, 42, 0.18);
+  --gtm-shadow-modal: 0 40px 90px -30px rgba(15, 23, 42, 0.28);
+
+  /* Motion (all under 300ms) */
+  --gtm-motion-fast: 160ms;
+  --gtm-motion-base: 220ms;
+  --gtm-motion-slow: 280ms;
+  --gtm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -1,0 +1,17 @@
+{
+ "id": "pm010",
+ "thread_id": "pt010",
+ "from": "Dana Wu <lumen.owner@gmail.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Menu page",
+ "date": "2027-01-06T09:15:00+00:00",
+ "text_body": "Can the menu page show daily specials?",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Lumen Cafe",
+ "expected_class": "deal_email"
+}

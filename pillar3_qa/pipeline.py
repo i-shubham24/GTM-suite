@@ -15,7 +15,6 @@ from core.db.models import (
     FindRecord,
     InboxItemRecord,
     OpportunityRecord,
-    QAOpportunity,
     QASetting,
     QASource,
     QAWatchlist,
@@ -47,6 +46,7 @@ class Pillar3Pipeline:
         self.force_llm_mode = force_llm_mode
         self.settings = get_settings()
         self.routing = load_routing_config()
+        self._last_draft_meta: dict[str, Any] = {}
 
     def _prefer_real(self) -> bool:
         if (self.force_llm_mode or "").lower() == "mock":
@@ -112,6 +112,10 @@ class Pillar3Pipeline:
             prefer_real=self._prefer_real(),
         )
         reply_text = _strip_dashes(str(out.get("reply_text") or "")).strip()
+        self._last_draft_meta = {
+            "confidence": out.get("confidence", 0.5),
+            "confidence_reasons": out.get("confidence_reasons", []),
+        }
         resolved_cs = case_study.id if case_study else ""
         safety_flags = check_safety_flags(reply_text, entity.brand_voice, post.platform, [])
         return reply_text, resolved_cs, safety_flags, ai_mode, warnings
@@ -130,13 +134,15 @@ class Pillar3Pipeline:
         run_id: int | None = None,
     ) -> tuple[bool, bool, bool]:
         """Deduplicate, score via lead_checker_threads + 3 Lead Gates, and draft via reply_writer."""
-        existing = db.scalar(
-            select(QAOpportunity).where(
-                QAOpportunity.entity_id == entity_id,
-                QAOpportunity.platform == post.platform,
-                QAOpportunity.external_id == post.external_id,
+        # Dedupe on the shared finds table only (legacy qa_opportunities is no longer written)
+        existing = db.scalars(
+            scoped_select(
+                FindRecord,
+                entity_id,
+                FindRecord.platform == post.platform,
+                FindRecord.external_id == post.external_id,
             )
-        )
+        ).first()
         if existing is not None:
             return False, False, False
 
@@ -161,23 +167,6 @@ class Pillar3Pipeline:
         )
         if not is_new:
             return False, False, False
-
-        opp_qa = QAOpportunity(
-            entity_id=entity_id,
-            source_id=source_id,
-            external_id=post.external_id,
-            platform=post.platform,
-            url=post.url,
-            author=post.author,
-            title=post.title[:510],
-            body=post.body,
-            origin=origin,
-            status="new",
-            discovered_at=post.discovered_at,
-            raw_json=post.raw_payload,
-        )
-        db.add(opp_qa)
-        db.flush()
 
         scored, _, score_warnings = runner.run_with_meta(
             "lead_checker_threads",
@@ -212,12 +201,6 @@ class Pillar3Pipeline:
         if gate.dedup_audit_note:
             reasons.append(gate.dedup_audit_note)
 
-        opp_qa.intent_score = score
-        opp_qa.intent_category = category
-        opp_qa.matched_service = matched_service
-        opp_qa.region_match = region_match
-        opp_qa.triage_rationale = rationale[:500]
-
         core_opp = engine.score_find(
             find,
             score=score,
@@ -232,12 +215,10 @@ class Pillar3Pipeline:
 
         qualified = core_opp.status == "qualified"
         if not qualified:
-            opp_qa.status = "filtered_out"
             db.commit()
             return True, False, False
 
         if remaining_draft_budget <= 0:
-            opp_qa.status = "qualified_queued"
             db.commit()
             return True, True, False
 
@@ -247,6 +228,8 @@ class Pillar3Pipeline:
             case_study_id = ""
             safety_flags = ["human_only_gate"]
             ai_mode = "none"
+            draft_confidence = 0.0
+            draft_conf_reasons = [f"Human only: {gate.ai_block_reason}"]
         else:
             reply_text, case_study_id, safety_flags, ai_mode, draft_warnings = self._draft_and_build_reply(
                 db=db,
@@ -260,9 +243,8 @@ class Pillar3Pipeline:
             )
             item_warnings.extend(draft_warnings)
             safety_flags.append(f"tier_{gate.tier}")
-
-        opp_qa.matched_case_study_id = case_study_id
-        opp_qa.status = "drafted"
+            draft_confidence = float(self._last_draft_meta.get("confidence", 0.5))
+            draft_conf_reasons = list(self._last_draft_meta.get("confidence_reasons", []))
 
         source_ref = f"{post.platform}:{post.external_id}"
         if post.platform == "discord" and post.raw_payload.get("channel_id"):
@@ -273,12 +255,18 @@ class Pillar3Pipeline:
             kind="reply",
             text=reply_text,
             ai_mode=ai_mode,
-            checks_passed={"warnings": item_warnings} if item_warnings else {},
+            checks_passed={
+                **({"warnings": item_warnings} if item_warnings else {}),
+                "confidence": draft_confidence,
+                "confidence_reasons": draft_conf_reasons,
+                "source_text": f"{post.title}\n{post.body}"[:4000],
+            },
         )
         engine.push_to_inbox(
             core_opp,
             draft_rec,
             assignee=gate.kept_owner,
+            human_only=not gate.may_ai_speak,
             priority=max(1, 11 - score),
             channel_label=post.channel_label or post.platform,
             source_ref=source_ref,
@@ -429,13 +417,6 @@ class Pillar3Pipeline:
             min_score=self._min_intent_score(db, entity_id),
             remaining_draft_budget=1,
         )
-        opp_qa = db.scalar(
-            select(QAOpportunity).where(
-                QAOpportunity.entity_id == entity_id,
-                QAOpportunity.platform == post.platform,
-                QAOpportunity.external_id == post.external_id,
-            )
-        )
         find_row = db.scalars(
             scoped_select(
                 FindRecord,
@@ -455,10 +436,11 @@ class Pillar3Pipeline:
             else None
         )
         return {
-            "duplicate": not triaged and opp_qa is not None,
+            "duplicate": not triaged and find_row is not None,
             "qualified": qualified,
             "drafted": drafted,
-            "opportunity": opp_qa,
+            "opportunity": core_opp,
+            "find": find_row,
             "approval": inbox_item,
         }
 
@@ -553,15 +535,26 @@ class Pillar3Pipeline:
             "warnings": warnings,
         }
 
-    def _post_from_qa_opp(self, opp: QAOpportunity) -> IngestedPost:
+    def _load_opportunity(self, db: Session, opp_id: int) -> tuple[OpportunityRecord, FindRecord]:
+        opp = db.get(OpportunityRecord, opp_id)
+        if opp is None:
+            raise KeyError(f"Opportunity {opp_id} not found")
+        find = db.get(FindRecord, opp.find_id)
+        if find is None:
+            raise KeyError(f"Find for opportunity {opp_id} not found")
+        return opp, find
+
+    @staticmethod
+    def _post_from_find(find: FindRecord) -> IngestedPost:
+        raw = find.raw_json or {}
         return IngestedPost(
-            external_id=opp.external_id,
-            platform=opp.platform,
-            url=opp.url,
-            author=opp.author,
-            title=opp.title,
-            body=opp.body,
-            channel_label=opp.platform,
+            external_id=find.external_id,
+            platform=find.platform,
+            url=find.url,
+            author=str(raw.get("author") or "anonymous"),
+            title=find.title,
+            body=find.body,
+            channel_label=str(raw.get("channel_label") or find.platform),
         )
 
     def promote_opportunity(
@@ -572,39 +565,33 @@ class Pillar3Pipeline:
         angle: str = "Diagnostic Checklist",
         case_study_id: str = "",
     ) -> InboxItemRecord:
-        """Promote any filtered/queued QAOpportunity directly into single Inbox via WorkflowEngine."""
-        opp_qa = db.get(QAOpportunity, opp_id)
-        if opp_qa is None:
-            raise KeyError(f"Opportunity {opp_id} not found")
-
-        entity_id = opp_qa.entity_id
+        """Promote a skipped/queued Communities opportunity (opportunities.id) into the single Inbox."""
+        core_opp, find = self._load_opportunity(db, opp_id)
+        entity_id = core_opp.client_id
         engine = WorkflowEngine(db, entity_id)
         runner = HelperRunner(db, entity_id)
 
-        find, _ = engine.ingest_find(
-            pillar="communities",
-            platform=opp_qa.platform,
-            external_id=opp_qa.external_id,
-            url=opp_qa.url,
-            title=opp_qa.title,
-            body=opp_qa.body,
-            origin=opp_qa.origin or "live",
-        )
-        core_opp = engine.score_find(
-            find,
-            score=max(7, opp_qa.intent_score or 7),
-            reasons=[opp_qa.triage_rationale or "Promoted by operator"],
-            matched_service=opp_qa.matched_service or "tech_amc",
-            region=opp_qa.region_match or "global",
-            min_score=7,
-        )
         existing = db.scalars(
             scoped_select(InboxItemRecord, entity_id, InboxItemRecord.opportunity_id == core_opp.id)
         ).first()
         if existing is not None:
             return existing
 
-        post = self._post_from_qa_opp(opp_qa)
+        rationale = "; ".join(core_opp.reasons_json or []) or "Promoted by operator"
+        if core_opp.status in ("found", "skipped"):
+            core_opp = engine.score_find(
+                find,
+                score=max(7, core_opp.score or 7),
+                reasons=list(core_opp.reasons_json or []) + ["Promoted by operator"],
+                matched_service=core_opp.matched_service or "tech_amc",
+                region=core_opp.region or "global",
+                min_score=7,
+                tier=core_opp.tier,
+                tier_signals=list(core_opp.tier_signals_json or []),
+                assigned_owner=core_opp.assigned_owner,
+            )
+
+        post = self._post_from_find(find)
         reply_text, resolved_cs, safety_flags, ai_mode, warnings = self._draft_and_build_reply(
             db=db,
             runner=runner,
@@ -612,27 +599,30 @@ class Pillar3Pipeline:
             post=post,
             matched_service=core_opp.matched_service or "tech_amc",
             intent_score=core_opp.score,
-            rationale=opp_qa.triage_rationale or "Promoted by operator",
+            rationale=rationale,
             angle=angle,
             case_study_id=case_study_id,
         )
-        opp_qa.matched_case_study_id = resolved_cs
-        opp_qa.status = "drafted"
-
         draft_rec = engine.save_draft(
             core_opp,
             kind="reply",
             text=reply_text,
             ai_mode=ai_mode,
-            checks_passed={"warnings": warnings} if warnings else {},
+            checks_passed={
+                **({"warnings": warnings} if warnings else {}),
+                "confidence": float(self._last_draft_meta.get("confidence", 0.5)),
+                "confidence_reasons": list(self._last_draft_meta.get("confidence_reasons", [])),
+                "source_text": f"{find.title}\n{find.body}"[:4000],
+            },
         )
         inbox = engine.push_to_inbox(
             core_opp,
             draft_rec,
-            channel_label=opp_qa.platform,
-            source_ref=f"{opp_qa.platform}:{opp_qa.external_id}",
+            channel_label=post.channel_label,
+            source_ref=f"{find.platform}:{find.external_id}",
             safety_flags=safety_flags,
             matched_case_study_id=resolved_cs,
+            workflow_name="communities_find_check",
             auto_dispatch_if_earned=False,
         )
         db.commit()
@@ -690,10 +680,8 @@ class Pillar3Pipeline:
 
     def generate_variations(self, db: Session, opp_id: int) -> list[dict[str, str]]:
         """Generate 3 distinct reply hook/angle variations via HelperRunner('reply_writer')."""
-        opp = db.get(QAOpportunity, opp_id)
-        if opp is None:
-            raise KeyError(f"Opportunity {opp_id} not found")
-        runner = HelperRunner(db, opp.entity_id)
+        opp, find = self._load_opportunity(db, opp_id)
+        runner = HelperRunner(db, opp.client_id)
         angles = [
             ("Diagnostic Checklist", "Peer Technical Checklist"),
             ("Outcome Proof", "Case Study Outcome Angle"),
@@ -704,9 +692,9 @@ class Pillar3Pipeline:
             out, _ = runner.run(
                 "reply_writer",
                 {
-                    "platform": opp.platform,
-                    "title": opp.title,
-                    "body": opp.body[:1800],
+                    "platform": find.platform,
+                    "title": find.title,
+                    "body": find.body[:1800],
                     "matched_service": opp.matched_service or "tech_amc",
                     "angle": angle,
                 },
@@ -720,6 +708,13 @@ class Pillar3Pipeline:
                 }
             )
         return variations
+
+    def _profile_calendar_url(self, entity_id: str) -> str:
+        """Calendar link comes only from the client Business Profile (never invented)."""
+        try:
+            return self.kb.safe_calendar_url(entity_id)
+        except KeyError:
+            return ""
 
     def generate_followup(
         self,
@@ -741,7 +736,7 @@ class Pillar3Pipeline:
                 "title": f"Follow-up on {item.platform} reply",
                 "our_initial_reply": (item.edited_text or item.draft_text)[:800],
                 "body": op_reply_text[:1000],
-                "calendar_url": booking_url or "https://cal.com/humble-solutions/discovery",
+                "calendar_url": booking_url or self._profile_calendar_url(item.client_id),
             },
             prefer_real=self._prefer_real(),
         )

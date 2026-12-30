@@ -1,0 +1,40 @@
+{"reply_text": "Yes, this sounds useful. Can you send more details?", "label": "interested", "sample_data": true}
+{"reply_text": "Interested. What does a typical rollout look like for 5 branches?", "label": "interested", "sample_data": true}
+{"reply_text": "Happy to chat. Does Thursday work for a quick call?", "label": "interested", "sample_data": true}
+{"reply_text": "This is timely, we are reviewing tools now. Let's talk.", "label": "interested", "sample_data": true}
+{"reply_text": "Sure, book something with me next week.", "label": "interested", "sample_data": true}
+{"reply_text": "Could you share a short demo video? Looks relevant.", "label": "interested", "sample_data": true}
+{"reply_text": "Tell me more about how the SLA tracking works.", "label": "interested", "sample_data": true}
+{"reply_text": "We have been looking for exactly this. Who should I talk to?", "label": "interested", "sample_data": true}
+{"reply_text": "Not right now, maybe next quarter.", "label": "later", "sample_data": true}
+{"reply_text": "Please follow up in 3 months, budget opens in April.", "label": "later", "sample_data": true}
+{"reply_text": "Bad timing, we are mid-migration. Check back later in the year.", "label": "later", "sample_data": true}
+{"reply_text": "Reach out again after the holidays.", "label": "later", "sample_data": true}
+{"reply_text": "Can you circle back in Q2?", "label": "later", "sample_data": true}
+{"reply_text": "We might revisit this next year.", "label": "later", "sample_data": true}
+{"reply_text": "No thanks, we already have a tool for this.", "label": "not_interested", "sample_data": true}
+{"reply_text": "Not interested.", "label": "not_interested", "sample_data": true}
+{"reply_text": "We are happy with our current setup, thanks.", "label": "not_interested", "sample_data": true}
+{"reply_text": "This is not a fit for us.", "label": "not_interested", "sample_data": true}
+{"reply_text": "We built something in house, so we will pass.", "label": "not_interested", "sample_data": true}
+{"reply_text": "No need, thank you.", "label": "not_interested", "sample_data": true}
+{"reply_text": "Please unsubscribe me.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "Remove me from your list.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "STOP", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "Do not email me again.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "Take me off this mailing list please.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "Opt out.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "Stop emailing me, not interested.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "I never asked for this. Delete my email from your database.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "unsubscribe", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "Please don't contact me again.", "label": "unsubscribe", "sample_data": true}
+{"reply_text": "I am out of the office until January 6 with limited access to email.", "label": "out_of_office", "sample_data": true}
+{"reply_text": "Out of office: I am on vacation and returning on Monday.", "label": "out_of_office", "sample_data": true}
+{"reply_text": "Auto-reply: I'm away on annual leave. For urgent matters contact my colleague.", "label": "out_of_office", "sample_data": true}
+{"reply_text": "Thanks for your email. I am currently on parental leave.", "label": "out_of_office", "sample_data": true}
+{"reply_text": "Automatic reply: I am travelling with no access to email until next week.", "label": "out_of_office", "sample_data": true}
+{"reply_text": "OOO until the 15th.", "label": "out_of_office", "sample_data": true}
+{"reply_text": "Not interested at the moment but maybe later in the year.", "label": "later", "sample_data": true}
+{"reply_text": "Sounds interesting, but we have no budget until next quarter.", "label": "later", "sample_data": true}
+{"reply_text": "We are interested, please send pricing.", "label": "interested", "sample_data": true}
+{"reply_text": "No thanks. Please remove me from future emails.", "label": "unsubscribe", "sample_data": true}

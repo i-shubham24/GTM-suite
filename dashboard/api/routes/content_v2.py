@@ -1,0 +1,386 @@
+"""Content machine routes (Sprints 7-8). Prefix /api/content. Every route is client-scoped.
+
+Nothing here posts without a human approval. A post is ``sent`` only when Postiz confirms it with a
+live URL. Not registered in main.py by this module; see the wiring notes in the sprint report.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, TypeVar
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from core.db.connection import get_db
+from core.db.models import EntityRecord
+from dashboard.api.auth import require_auth
+from pillar2_content.studio import competitors as comp
+from pillar2_content.studio import composer as cmp
+from pillar2_content.studio import overview as ov
+from pillar2_content.studio import posts as pst
+from pillar2_content.studio import results as res
+from pillar2_content.studio import scripts as scr
+from pillar2_content.studio import telegram as tg
+from pillar2_content.studio import topics as top
+from pillar2_content.studio import video as vid
+
+router = APIRouter(prefix="/api/content", tags=["content"])
+T = TypeVar("T")
+
+
+def client_scope(client_id: str | None = Query(default=None), entity_id: str | None = Query(default=None), db: Session = Depends(get_db)) -> str:
+    cid = (client_id or entity_id or "").strip()
+    if not cid:
+        raise HTTPException(status_code=400, detail="Pick a client first (client_id is required).")
+    if db.get(EntityRecord, cid) is None:
+        raise HTTPException(status_code=404, detail=f"Client '{cid}' not found.")
+    return cid
+
+
+def _run[T](db: Session, fn: Callable[[], T], *, commit: bool = True) -> T:
+    try:
+        out = fn()
+        if commit:
+            db.commit()
+        return out
+    except KeyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
+    except PermissionError as exc:
+        db.rollback()
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        # Keep held / issue notes written before the error (no partial sends happen before a ValueError).
+        db.commit()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+Scope = Depends(client_scope)
+DB = Depends(get_db)
+Auth = Depends(require_auth)
+
+
+# ---------------------------------------------------------------- overview
+
+
+@router.get("/overview")
+def get_overview(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return ov.overview(db, cid)
+
+
+# ---------------------------------------------------------------- topics
+
+
+class RankIn(BaseModel):
+    limit: int = Field(default=10, ge=1, le=30)
+
+
+class PickIn(BaseModel):
+    topic_ids: list[int] = Field(default_factory=list)
+    auto_top: int = Field(default=0, ge=0, le=10)
+
+
+@router.get("/topics")
+def get_topics(week: str | None = None, status: str | None = None, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"week": top.week_label(), "topics": top.list_topics(db, cid, week=week, status=status)}
+
+
+@router.post("/topics/rank")
+def post_rank(body: RankIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: top.rank_topics(db, cid, limit=body.limit))
+
+
+@router.post("/topics/pick")
+def post_pick(body: PickIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    if body.auto_top:
+        return {"picked": _run(db, lambda: top.auto_pick_top(db, cid, body.auto_top))}
+    return {"picked": _run(db, lambda: top.pick_topics(db, cid, body.topic_ids))}
+
+
+@router.post("/topics/{topic_id}/skip")
+def post_skip_topic(topic_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: top.skip_topic(db, cid, topic_id))
+
+
+# ---------------------------------------------------------------- competitors
+
+
+class CompetitorIn(BaseModel):
+    platform: str = "youtube"
+    profile_handle: str = ""
+    profile_url: str = ""
+    notes: str = ""
+
+
+class PasteIn(BaseModel):
+    text: str = ""
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class WatchIn(BaseModel):
+    use_rss: bool = False
+
+
+@router.get("/competitors")
+def get_competitors(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"competitors": comp.list_competitors(db, cid), "outliers": comp.list_outliers(db, cid)}
+
+
+@router.post("/competitors")
+def post_competitor(body: CompetitorIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: comp.competitor_dict(comp.add_competitor(db, cid, body.model_dump())))
+
+
+@router.post("/competitors/practice")
+def post_practice_competitors(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"added": _run(db, lambda: comp.add_practice_competitors(db, cid))}
+
+
+@router.delete("/competitors/{competitor_id}")
+def delete_competitor(competitor_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"deleted": _run(db, lambda: comp.delete_competitor(db, cid, competitor_id))}
+
+
+@router.post("/competitors/{competitor_id}/videos")
+def post_manual_videos(competitor_id: int, body: PasteIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    rows = body.rows or comp.parse_pasted_videos(body.text)
+    if not rows:
+        raise HTTPException(status_code=400, detail="Paste one video per line: link, views, title.")
+    return _run(db, lambda: comp.add_manual_videos(db, cid, competitor_id, rows))
+
+
+@router.post("/competitors/watch")
+def post_watch(body: WatchIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: comp.run_competitor_watch(db, cid, use_rss=body.use_rss))
+
+
+# ---------------------------------------------------------------- scripts
+
+
+class ScriptIn(BaseModel):
+    topic_id: int
+    channel: str = "youtube"
+    format_type: str | None = None
+    note: str = ""
+
+
+class ScriptEditIn(BaseModel):
+    hooks: list[str] | None = None
+    beats: list[dict[str, Any]] | None = None
+
+
+@router.get("/scripts")
+def get_scripts(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"scripts": scr.list_scripts(db, cid)}
+
+
+@router.post("/scripts")
+def post_script(body: ScriptIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: scr.script_dict(scr.write_script(db, cid, body.topic_id, channel=body.channel, format_type=body.format_type, note=body.note)))
+
+
+@router.put("/scripts/{draft_id}")
+def put_script(draft_id: int, body: ScriptEditIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: scr.script_dict(scr.update_script(db, cid, draft_id, hooks=body.hooks, beats=body.beats)))
+
+
+# ---------------------------------------------------------------- videos
+
+
+class VideoIn(BaseModel):
+    draft_id: int
+    mode: str = "ai_voice"
+    camera_clip_path: str | None = None
+
+
+@router.get("/videos")
+def get_videos(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"videos": vid.list_renders(db, cid), "media_modes": ov.media_modes()}
+
+
+@router.post("/videos/upload")
+async def post_upload(request: Request, filename: str = Query(...), cid: str = Scope, _u: str = Auth) -> dict[str, Any]:
+    """Raw body upload of a camera clip (``Content-Type: application/octet-stream``)."""
+    import io
+    import tempfile
+
+    spool = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)  # noqa: SIM115
+    async for chunk in request.stream():
+        spool.write(chunk)
+    spool.seek(0)
+    try:
+        return vid.save_upload(cid, filename, spool if hasattr(spool, "read") else io.BytesIO(b""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        spool.close()
+
+
+@router.post("/videos")
+def post_video(body: VideoIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: vid.render_dict(vid.make_video(db, cid, body.draft_id, mode=body.mode, camera_clip_path=body.camera_clip_path)))
+
+
+# ---------------------------------------------------------------- written posts
+
+
+class PostIn(BaseModel):
+    kind: str
+    topic_id: int | None = None
+    script_id: int | None = None
+    blocks: list[str] | None = None
+
+
+class PostEditIn(BaseModel):
+    blocks: list[str]
+
+
+@router.get("/posts")
+def get_posts(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"posts": pst.list_posts(db, cid)}
+
+
+@router.post("/posts")
+def post_post(body: PostIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: pst.post_dict(pst.build_written_post(db, cid, kind=body.kind, topic_id=body.topic_id, script_id=body.script_id, blocks=body.blocks)))
+
+
+@router.put("/posts/{draft_id}")
+def put_post(draft_id: int, body: PostEditIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: pst.post_dict(pst.update_post(db, cid, draft_id, body.blocks)))
+
+
+# ---------------------------------------------------------------- composer
+
+
+class AccountIn(BaseModel):
+    platform: str
+    handle: str
+    label: str = ""
+
+
+class ComposeIn(BaseModel):
+    title: str = ""
+    account_ids: list[int] = Field(default_factory=list)
+    text: str = ""
+    variants: dict[str, str] = Field(default_factory=dict)
+    thread: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    repeat: str = "none"
+    scheduled_for: str = ""
+    media: dict[str, Any] = Field(default_factory=dict)
+    source_draft_id: int | None = None
+
+
+class ReasonIn(BaseModel):
+    reason: str = ""
+
+
+class LiveUrlIn(BaseModel):
+    account_id: int
+    live_url: str
+    source: str = "manual"
+
+
+@router.get("/accounts")
+def get_accounts(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"accounts": cmp.list_accounts(db, cid)}
+
+
+@router.post("/accounts")
+def post_account(body: AccountIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.account_dict(cmp.add_account(db, cid, body.model_dump())))
+
+
+@router.post("/composer/check")
+def post_check(body: ComposeIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return cmp.validate(db, cid, cmp.normalize(body.model_dump()), require_date=bool(body.scheduled_for))
+
+
+@router.post("/composer/drafts")
+def post_draft(body: ComposeIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.schedule_dict(cmp.save_draft(db, cid, body.model_dump()), db))
+
+
+@router.put("/composer/drafts/{schedule_id}")
+def put_draft(schedule_id: int, body: ComposeIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.schedule_dict(cmp.save_draft(db, cid, body.model_dump(), schedule_id=schedule_id), db))
+
+
+@router.post("/schedule/{schedule_id}/request-approval")
+def post_request_approval(schedule_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    out = _run(db, lambda: cmp.schedule_post(db, cid, schedule_id))
+    out.pop("telegram_payload", None)
+    return out
+
+
+@router.post("/schedule/{schedule_id}/approve")
+def post_approve(schedule_id: int, cid: str = Scope, db: Session = DB, user: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.approve_and_publish(db, cid, schedule_id, by=user or "operator"))
+
+
+@router.post("/schedule/{schedule_id}/reject")
+def post_reject(schedule_id: int, body: ReasonIn, cid: str = Scope, db: Session = DB, user: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.reject(db, cid, schedule_id, body.reason, by=user or "operator"))
+
+
+@router.post("/schedule/{schedule_id}/fix")
+def post_fix(schedule_id: int, body: ReasonIn, cid: str = Scope, db: Session = DB, user: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.send_back_with_note(db, cid, schedule_id, body.reason, by=user or "operator"))
+
+
+@router.post("/schedule/{schedule_id}/live-url")
+def post_live_url(schedule_id: int, body: LiveUrlIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.confirm_live_url(db, cid, schedule_id, body.account_id, body.live_url, source=body.source))
+
+
+@router.get("/schedule")
+def get_schedule(start: str | None = None, end: str | None = None, status: str | None = None, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return {"items": cmp.list_schedule(db, cid, start=start, end=end, status=status)}
+
+
+@router.get("/schedule/{schedule_id}")
+def get_schedule_item(schedule_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: cmp.get_schedule(db, cid, schedule_id), commit=False)
+
+
+@router.get("/schedule/{schedule_id}/telegram-preview")
+def get_telegram_preview(schedule_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    item = _run(db, lambda: cmp.get_schedule(db, cid, schedule_id), commit=False)
+    from core.db.models import ContentScheduleItem
+
+    row = db.get(ContentScheduleItem, schedule_id)
+    payload = ((row.postiz_payload_json or {}).get("telegram") or {}).get("payload") if row else None
+    return {"schedule_id": item["id"], "payload": payload, "sent": False, "note": "Preview of the approval card. Press Schedule to create it."}
+
+
+# ---------------------------------------------------------------- results
+
+
+@router.post("/results/run")
+def post_results(cid: str = Scope, db: Session = DB, _u: str = Auth, force: bool = Query(default=False)) -> dict[str, Any]:
+    return _run(db, lambda: res.run_results_reader(db, cid, force=force))
+
+
+@router.get("/results")
+def get_results(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return res.results_overview(db, cid)
+
+
+# ---------------------------------------------------------------- telegram callback (for the bot webhook)
+
+
+class CallbackIn(BaseModel):
+    data: str
+    chat_id: str | None = None
+    reply_text: str | None = None
+    reply_to_text: str | None = None
+
+
+@router.post("/telegram/callback")
+def post_telegram_callback(body: CallbackIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    if body.reply_to_text is not None:
+        return _run(db, lambda: tg.handle_text_reply(db, body.reply_text or "", body.reply_to_text or "", client_id=cid))
+    return _run(db, lambda: tg.handle_callback(db, body.data, chat_id=body.chat_id, client_id=cid))

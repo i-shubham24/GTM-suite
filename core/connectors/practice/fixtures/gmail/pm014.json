@@ -1,0 +1,17 @@
+{
+ "id": "pm014",
+ "thread_id": "pt014",
+ "from": "Dr Chen <dr.chen@harbordental.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Booking widget",
+ "date": "2027-01-06T13:15:00+00:00",
+ "text_body": "Our booking widget broke after the update.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Harbor Dental",
+ "expected_class": "deal_email"
+}

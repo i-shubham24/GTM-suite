@@ -1,0 +1,17 @@
+{
+ "id": "pm003",
+ "thread_id": "pt003",
+ "from": "Ravi <ravi@humblesolutions.test>",
+ "to": "alex@northstarretail.com",
+ "cc": "",
+ "subject": "Staging link",
+ "date": "2027-01-04T12:15:00+00:00",
+ "text_body": "Here is the staging summary we promised.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "NorthStar Retail",
+ "expected_class": "deal_email"
+}

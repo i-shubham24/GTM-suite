@@ -1,0 +1,69 @@
+{
+ "target_client": "humble_solutions",
+ "deals": [
+  {
+   "company_name": "NorthStar Retail",
+   "contact_name": "Alex Rivera",
+   "contact_email": "alex@northstarretail.com",
+   "domain": "northstarretail.com",
+   "stage": "Lead",
+   "account_owner": "ravi@humblesolutions.test"
+  },
+  {
+   "company_name": "BrightPath",
+   "contact_name": "Maria Lopez",
+   "contact_email": "maria@brightpath.io",
+   "domain": "brightpath.io",
+   "stage": "Replied",
+   "account_owner": "ravi@humblesolutions.test"
+  },
+  {
+   "company_name": "Kestrel Logistics",
+   "contact_name": "Tom Okafor",
+   "contact_email": "tom@kestrellogistics.com",
+   "domain": "kestrellogistics.com",
+   "stage": "Proposal",
+   "account_owner": "asha@humblesolutions.test"
+  },
+  {
+   "company_name": "Lumen Cafe",
+   "contact_name": "Dana Wu",
+   "contact_email": "lumen.owner@gmail.com",
+   "domain": "lumencafe.co",
+   "stage": "Lead",
+   "account_owner": "ravi@humblesolutions.test"
+  },
+  {
+   "company_name": "Harbor Dental",
+   "contact_name": "Dr Chen",
+   "contact_email": "dr.chen@harbordental.com",
+   "domain": "",
+   "stage": "Lead",
+   "account_owner": "ravi@humblesolutions.test"
+  },
+  {
+   "company_name": "Atlas Fitness",
+   "contact_name": "Jo Park",
+   "contact_email": "jo@atlasfit.co",
+   "domain": "atlasfit.co",
+   "stage": "Call Booked",
+   "account_owner": "ravi@humblesolutions.test"
+  },
+  {
+   "company_name": "Pine Legal",
+   "contact_name": "Sam Pine",
+   "contact_email": "sam@pinelegal.com",
+   "domain": "pinelegal.com",
+   "stage": "Lead",
+   "account_owner": "asha@humblesolutions.test"
+  },
+  {
+   "company_name": "Priya Consulting",
+   "contact_name": "Priya Raman",
+   "contact_email": "priya.consults@outlook.com",
+   "domain": "",
+   "stage": "Replied",
+   "account_owner": "ravi@humblesolutions.test"
+  }
+ ]
+}

@@ -636,6 +636,13 @@ def dispatch_schedule_item(item_id: int, db: Session = Depends(get_db), _user: s
     if row is None:
         raise HTTPException(status_code=404, detail="Schedule item not found.")
 
+    from core.workflow.accuracy import SendingStopped, assert_send_allowed
+
+    try:
+        assert_send_allowed(db, row.entity_id, "content_competitor_watch")
+    except SendingStopped as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     conn = resolve_connector(db, row.entity_id, "postiz")
     res = conn.send(client_id=row.entity_id, payload=row.postiz_payload_json or {})
     if res.confirmed and res.send_mode == "api":

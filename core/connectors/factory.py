@@ -30,6 +30,8 @@ def resolve_connector(db: Session, client_id: str, service: str) -> BaseConnecto
     cid = require_client_id(client_id)
     sync_client_connections(db, cid)
     row = db.scalars(scoped_select(ConnectionRecord, cid, ConnectionRecord.service == service)).first()
+    if service in ("gmail", "google_calendar"):
+        return _team_backbone_connector(db, cid, service, row)
     if row is None:
         return PracticeConnector(service)
 
@@ -55,6 +57,8 @@ def resolve_connector(db: Session, client_id: str, service: str) -> BaseConnecto
         return UpworkRealConnector(
             _resolve_secret("UPWORK_CLIENT_ID", cfg),
             _resolve_secret("UPWORK_ALERT_WEBHOOK_URL", cfg),
+            gmail_label=_resolve_secret("UPWORK_ALERT_GMAIL_LABEL", cfg),
+            gmail_token=_resolve_secret("GMAIL_ACCESS_TOKEN", cfg),
         )
     if service == "search_api":
         return WebSearchRealConnector(
@@ -78,3 +82,42 @@ def resolve_connector(db: Session, client_id: str, service: str) -> BaseConnecto
             _resolve_secret("TELEGRAM_CHAT_ID", cfg),
         )
     return PracticeConnector(service, display_name=row.display_name, category=row.category)
+
+
+def _team_backbone_connector(db: Session, cid: str, service: str, row: ConnectionRecord | None) -> BaseConnector:
+    """Gmail / Calendar: practice stand-ins read recorded fixtures; real clients only after a live test passed."""
+    from core.connectors.real.team_backbone import (
+        CalendarConnector,
+        GmailConnector,
+        practice_calendar,
+        practice_mailbox,
+    )
+    from core.workflow.accuracy import is_sending_stopped
+
+    def stopped() -> bool:
+        return is_sending_stopped(db)
+
+    real = False
+    cfg: dict = {}
+    if row is not None and row.mode == "real":
+        cfg = row.config_json or {}
+        real = check_connection_health(db, client_id=cid, service=service).healthy
+    if not real:
+        if service == "gmail":
+            return GmailConnector(practice_mailbox(), is_sending_stopped=stopped)
+        return CalendarConnector(practice_calendar())
+
+    from core.integrations.calendar_client import CalendarClient
+    from core.integrations.gmail_client import GmailClient
+    from core.integrations.google_auth import GoogleTokenProvider, load_credentials
+
+    token_file = _resolve_secret("GOOGLE_TOKEN_FILE", cfg)
+    creds = load_credentials(token_file=token_file)
+    if creds is None:
+        if service == "gmail":
+            return GmailConnector(practice_mailbox(), is_sending_stopped=stopped)
+        return CalendarConnector(practice_calendar())
+    provider = GoogleTokenProvider(creds, token_file=token_file)
+    if service == "gmail":
+        return GmailConnector(GmailClient(provider), is_sending_stopped=stopped)
+    return CalendarConnector(CalendarClient(provider))

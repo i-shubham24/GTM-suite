@@ -7,3 +7,6 @@ class OutputSchema(BaseModel):
     handoff_to_human: bool = False
     quoted_price: bool = False
     booked_confirmed: bool = False
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
+    facts_used: list[str] = Field(default_factory=list)

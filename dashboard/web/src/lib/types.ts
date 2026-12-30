@@ -25,6 +25,24 @@ export interface ApprovalItem {
   publish_result_json: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+  workflow?: string;
+  task_key?: string;
+  confidence?: number | null;
+  automation_level?: AutomationLevel | null;
+  violations?: ApprovalViolation[];
+  second_opinion?: ApprovalSecondOpinion | null;
+}
+
+export type AutomationLevel = "L1" | "L2" | "L3";
+
+export interface ApprovalViolation {
+  code: string;
+  message: string;
+}
+
+export interface ApprovalSecondOpinion {
+  agree: boolean;
+  reasons: string[];
 }
 
 export interface QASource {
@@ -567,4 +585,118 @@ export interface WorkflowScheduleItem {
   pillar: string;
   schedule: string;
   label: string;
+}
+
+// ---------------------------------------------------------------- Time audit, automation levels, controls, accuracy
+
+export interface TimeAuditTask {
+  key: string;
+  label: string;
+  owner: string;
+  estimate_hours_per_week: number;
+}
+
+export interface TimeAuditEntry {
+  id: number;
+  teammate: string;
+  task_key: string;
+  task_label: string;
+  minutes: number;
+  tool_used: string;
+  date: string;
+  note: string;
+}
+
+export interface TimeAuditSummary {
+  weeks_covered: number;
+  total_hours_per_week: number;
+  entries: number;
+  by_task: Array<{
+    task_key: string;
+    label: string;
+    hours_per_week: number;
+    estimate_hours_per_week: number;
+    entries: number;
+  }>;
+  by_person: Array<{
+    teammate: string;
+    hours_per_week: number;
+    top_tasks: Array<{ task_key: string; hours_per_week: number }>;
+  }>;
+}
+
+export interface AutomationLevelItem {
+  task_key: string;
+  label: string;
+  owner: string;
+  level: AutomationLevel;
+  default_level: AutomationLevel;
+  target_level: AutomationLevel;
+  confidence_threshold: number;
+  accuracy_bar: number;
+  note: string;
+  updated_by: string;
+}
+
+export interface ControlsState {
+  client_id: string;
+  stop_all_sending: boolean;
+  stop_reason: string;
+  stop_set_by: string;
+  paused_workflows: string[];
+  workflows: string[];
+}
+
+export interface SpotCheckItem {
+  id: number;
+  task_key: string;
+  task_label: string;
+  inbox_item_id: number | null;
+  title: string;
+  text: string;
+  week_label: string;
+  result: string;
+  note: string;
+  checked_by: string;
+}
+
+export interface SpotCheckResult {
+  id: number;
+  result: string;
+  task_key: string;
+  error_rate: number | null;
+  checked: number;
+  demoted: boolean;
+}
+
+export interface AccuracyHelperRow {
+  helper: string;
+  task_key: string;
+  task_label: string;
+  holdout_accuracy: number | null;
+  holdout_count: number;
+  eval_set: string;
+  approve_without_edit_rate: number | null;
+  decided_count: number;
+  spot_check_error_rate: number | null;
+  spot_checks: number;
+  level: AutomationLevel | string;
+  confidence_threshold: number;
+  hours_saved_this_week: number;
+}
+
+export interface AccuracyDashboard {
+  client_id: string;
+  week: string;
+  hours_saved_this_week: number;
+  helpers: AccuracyHelperRow[];
+}
+
+export interface AlertItem {
+  id: number;
+  kind: string;
+  severity: string;
+  message: string;
+  delivered_via: string;
+  created_at: string;
 }

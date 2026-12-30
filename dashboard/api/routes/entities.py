@@ -33,7 +33,6 @@ from core.db.models import (
     OutcomeRecord,
     PartnerCommission,
     QACommunityDirectory,
-    QAOutcome,
     QASetting,
     QASource,
     QAWatchlist,
@@ -157,13 +156,18 @@ def delete_client_entity(
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    inbox_ids = select(InboxItemRecord.id).where(InboxItemRecord.client_id == entity_id)
     deal_ids = select(CRMDeal.id).where(CRMDeal.entity_id == entity_id)
 
-    db.execute(delete(QAOutcome).where(QAOutcome.approval_id.in_(inbox_ids)))
     db.execute(delete(PartnerCommission).where(PartnerCommission.deal_id.in_(deal_ids)))
 
+    from core.db.models import AlertRecord, AutomationLevel, ControlFlag, EditPair, EvalResult, SpotCheck, TimeLog
+
     for model in (
+        SpotCheck,
+        EditPair,
+        EvalResult,
+        TimeLog,
+        AutomationLevel,
         OutcomeRecord,
         SendRecord,
         InboxItemRecord,
@@ -201,6 +205,8 @@ def delete_client_entity(
     ):
         db.execute(delete(model).where(model.entity_id == entity_id))
 
+    db.execute(delete(ControlFlag).where(ControlFlag.client_id == entity_id))
+    db.execute(delete(AlertRecord).where(AlertRecord.client_id == entity_id))
     rec = db.get(EntityRecord, entity_id)
     if rec is not None:
         db.delete(rec)
@@ -276,6 +282,19 @@ def remove_client_handle(
     return {"deleted": True, "id": handle_id}
 
 
+def _tier1_and_budget(db: Session, entity_id: str) -> dict:
+    from core.workflow.gates import tier1_settings
+
+    rec = db.get(EntityRecord, entity_id)
+    t1 = tier1_settings(db, entity_id)
+    return {
+        "tier1_budget_line_usd": t1["budget_line_usd"],
+        "tier1_target_accounts": t1["target_accounts"],
+        "tier1_partner_agencies": t1["partner_agencies"],
+        "daily_ai_budget_usd": float(rec.daily_ai_budget_usd) if rec and rec.daily_ai_budget_usd is not None else 5.0,
+    }
+
+
 @router.get("/{entity_id}/settings")
 def get_client_tool_settings(
     entity_id: str,
@@ -292,6 +311,7 @@ def get_client_tool_settings(
             "cooldown_minutes": settings.pillar3_cooldown_minutes,
             "worker_enabled": True,
             "require_target_region": False,
+            **_tier1_and_budget(db, entity_id),
         }
     return {
         "entity_id": cfg.entity_id,
@@ -300,6 +320,7 @@ def get_client_tool_settings(
         "cooldown_minutes": cfg.cooldown_minutes,
         "worker_enabled": cfg.worker_enabled,
         "require_target_region": cfg.require_target_region,
+        **_tier1_and_budget(db, entity_id),
     }
 
 
@@ -332,6 +353,20 @@ def patch_client_tool_settings(
         cfg.worker_enabled = payload.worker_enabled
     if payload.require_target_region is not None:
         cfg.require_target_region = payload.require_target_region
+    rec = db.get(EntityRecord, entity_id)
+    if rec is not None:
+        rules = dict(rec.reply_rules_json or {})
+        tier1 = dict(rules.get("tier1", {}) or {})
+        if payload.tier1_budget_line_usd is not None:
+            tier1["budget_line_usd"] = float(payload.tier1_budget_line_usd)
+        if payload.tier1_target_accounts is not None:
+            tier1["target_accounts"] = [a.strip() for a in payload.tier1_target_accounts if a.strip()]
+        if payload.tier1_partner_agencies is not None:
+            tier1["partner_agencies"] = [a.strip() for a in payload.tier1_partner_agencies if a.strip()]
+        rules["tier1"] = tier1
+        rec.reply_rules_json = rules
+        if payload.daily_ai_budget_usd is not None:
+            rec.daily_ai_budget_usd = float(payload.daily_ai_budget_usd)
     db.commit()
     db.refresh(cfg)
     return {
@@ -341,6 +376,7 @@ def patch_client_tool_settings(
         "cooldown_minutes": cfg.cooldown_minutes,
         "worker_enabled": cfg.worker_enabled,
         "require_target_region": cfg.require_target_region,
+        **_tier1_and_budget(db, entity_id),
     }
 
 

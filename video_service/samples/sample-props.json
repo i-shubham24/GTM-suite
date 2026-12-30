@@ -1,0 +1,48 @@
+{
+  "hookText": "Three checks before you hire a dev agency",
+  "segments": [
+    { "text": "Ask for a live project you can click.", "start": 3.0, "end": 5.4 },
+    { "text": "Ask who writes the code day to day.", "start": 5.4, "end": 7.6 },
+    { "text": "Ask how changes are priced after launch.", "start": 7.6, "end": 10.0 }
+  ],
+  "captions": [
+    { "word": "Ask", "start": 3.0, "end": 3.3 },
+    { "word": "for", "start": 3.3, "end": 3.5 },
+    { "word": "a", "start": 3.5, "end": 3.6 },
+    { "word": "live", "start": 3.6, "end": 3.9 },
+    { "word": "project", "start": 3.9, "end": 4.4 },
+    { "word": "you", "start": 4.4, "end": 4.6 },
+    { "word": "can", "start": 4.6, "end": 4.8 },
+    { "word": "click.", "start": 4.8, "end": 5.4 },
+    { "word": "Ask", "start": 5.4, "end": 5.7 },
+    { "word": "who", "start": 5.7, "end": 5.9 },
+    { "word": "writes", "start": 5.9, "end": 6.3 },
+    { "word": "the", "start": 6.3, "end": 6.4 },
+    { "word": "code", "start": 6.4, "end": 6.8 },
+    { "word": "day", "start": 6.8, "end": 7.0 },
+    { "word": "to", "start": 7.0, "end": 7.1 },
+    { "word": "day.", "start": 7.1, "end": 7.6 },
+    { "word": "Ask", "start": 7.6, "end": 7.9 },
+    { "word": "how", "start": 7.9, "end": 8.1 },
+    { "word": "changes", "start": 8.1, "end": 8.6 },
+    { "word": "are", "start": 8.6, "end": 8.8 },
+    { "word": "priced", "start": 8.8, "end": 9.2 },
+    { "word": "after", "start": 9.2, "end": 9.5 },
+    { "word": "launch.", "start": 9.5, "end": 10.0 }
+  ],
+  "voiceoverSrc": null,
+  "broll": [],
+  "cameraClip": null,
+  "music": null,
+  "brand": {
+    "canvas": "#eef2ff",
+    "ink": "#111827",
+    "accent": "#8ea9f8",
+    "coral": "#e17066",
+    "black": "#0d0e12"
+  },
+  "logoSrc": null,
+  "platform": "tiktok",
+  "durationSec": null,
+  "hookDurationSec": 3
+}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import CRMDeal, PartnerAccount, QAOpportunity
+from core.db.models import CRMDeal, FindRecord, OpportunityRecord, PartnerAccount
 
 VALID_STAGES = ("Lead", "Replied", "Call Booked", "Proposal", "Won", "Lost")
 VALID_REGIONS = ("US", "CA", "EU", "AU", "UK", "IN")
@@ -173,19 +173,22 @@ def update_deal_stage(
 
 def convert_opportunity_to_deal(db: Session, opportunity_id: int) -> CRMDeal:
     """Promote a qualified Pillar 3 Q/A opportunity directly into a Central CRM Lead."""
-    opp = db.get(QAOpportunity, opportunity_id)
+    opp = db.get(OpportunityRecord, opportunity_id)
     if opp is None:
         raise KeyError(f"Opportunity {opportunity_id} not found")
+    find = db.get(FindRecord, opp.find_id)
+    raw = (find.raw_json or {}) if find else {}
+    author = str(raw.get("author") or raw.get("company_name") or "Community lead")
     rev_model = "One-Time" if opp.matched_service == "web_portfolio" else "MRR / AMC"
     return create_deal(
         db,
-        entity_id=opp.entity_id,
+        entity_id=opp.client_id,
         source_pillar="Pillar 3",
-        source_detail=f"{opp.platform}: {opp.title[:80]}",
-        region=opp.region_match,
+        source_detail=f"{find.platform if find else opp.pillar}: {(find.title if find else '')[:80]}",
+        region=opp.region,
         revenue_model=rev_model,
         stage="Lead",
-        company_name=opp.author,
-        contact_name=opp.author,
-        notes=f"Converted from Q/A Opportunity #{opp.id} ({opp.url})\n{opp.triage_rationale}",
+        company_name=author,
+        contact_name=author,
+        notes=f"Converted from Opportunity #{opp.id} ({find.url if find else ''})\n{'; '.join(opp.reasons_json or [])}",
     )

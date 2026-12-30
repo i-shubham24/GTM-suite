@@ -1,0 +1,17 @@
+{
+ "id": "pm012",
+ "thread_id": "pt012",
+ "from": "Barista <shifts@lumencafe.co>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Photos for the site",
+ "date": "2027-01-06T11:15:00+00:00",
+ "text_body": "Attaching new shop photos.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Lumen Cafe",
+ "expected_class": "deal_email"
+}

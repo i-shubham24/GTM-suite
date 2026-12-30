@@ -30,6 +30,7 @@ class ApproveRequest(BaseModel):
     reviewer_notes: str | None = None
     publish_now: bool = False
     mark_posted: bool = False
+    confirm_override: bool = False  # send even though the second-opinion check disagrees
 
 
 class RejectRequest(BaseModel):
@@ -105,6 +106,11 @@ class QASettingPatchRequest(BaseModel):
     cooldown_minutes: int | None = Field(default=None, ge=1, le=1440)
     worker_enabled: bool | None = None
     require_target_region: bool | None = None
+    # Gate 2 Tier 1 rules (per client): budget line, named target accounts, partner agencies
+    tier1_budget_line_usd: float | None = Field(default=None, ge=0)
+    tier1_target_accounts: list[str] | None = None
+    tier1_partner_agencies: list[str] | None = None
+    daily_ai_budget_usd: float | None = Field(default=None, ge=0)
 
 
 class QAWatchlistCreateRequest(BaseModel):

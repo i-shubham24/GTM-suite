@@ -1,0 +1,29 @@
+{
+ "note": "Practice sample alert emails (hand-written, not real Upwork/Fiverr emails). Jobs from these are labelled sample.",
+ "messages": [
+  {
+   "id": "practice-upwork-1",
+   "from": "Upwork Notifications <notifications@mail.upwork.com>",
+   "subject": "Upwork job alert: 3 new jobs for \"shopify speed\"",
+   "date": "2026-12-29T09:00:00+00:00",
+   "text_body": "Hello,\n\n3 new jobs match your search \"shopify speed\".\n\nShopify Plus store speed audit and monthly maintenance retainer\nhttps://www.upwork.com/jobs/Shopify-Plus-speed-audit_~01aa11bb22cc33dd44?referrer_url_path=alert\nFixed: $1,200\nPosted 2 hours ago\nClient location: United States\nOur US Shopify Plus checkout is slow on mobile. Need a speed audit, app cleanup and an ongoing maintenance retainer after launch.\nSkills: Shopify, Core Web Vitals, Liquid\n\nPayments Operations Specialist (Full-time W2)\nhttps://www.upwork.com/jobs/~01ee55ff66aa77bb88\nHourly: $18.00-$22.00\nPosted 3 hours ago\nClient location: United States\nFull-time W2 payroll role handling ACH settlement, chargeback queues and reconciliation spreadsheets.\nSkills: Excel, Banking\n\nWhite label React and Next.js partner for agency\nhttps://www.upwork.com/jobs/~01cc99dd00ee11ff22\nHourly: $35.00-$60.00\nPosted 5 hours ago\nClient location: United Kingdom\nUK agency looking for a white label Next.js and React team for client builds plus monthly support.\nSkills: Next.js, React, TypeScript\n\n----\nEdit saved search | Unsubscribe\n",
+   "html_body": ""
+  },
+  {
+   "id": "practice-fiverr-1",
+   "from": "Fiverr <noreply@e.fiverr.com>",
+   "subject": "You've got a new Brief that matches your Gig",
+   "date": "2026-12-29T10:00:00+00:00",
+   "text_body": "",
+   "html_body": "<html><body><h2>New Brief for you</h2><h3><a href=\"https://www.fiverr.com/briefs/seller/br7a1b2c3d4?source=brief_email\">WordPress site hacked, need cleanup and monthly care plan</a></h3><p>Budget: $200 - $400</p><p>Our WordPress site was hacked and shows malware redirects. Need cleanup, plugin hardening and a monthly maintenance plan.</p><p>Buyer location: Canada</p><p><a href=\"https://www.fiverr.com/briefs/seller/br7a1b2c3d4?source=brief_email_cta\">Send offer</a></p><p><a href=\"https://www.fiverr.com/settings/notifications\">Unsubscribe</a></p></body></html>"
+  },
+  {
+   "id": "practice-upwork-2",
+   "from": "Upwork <donotreply@upwork.com>",
+   "subject": "Your proposal was viewed",
+   "date": "2026-12-29T11:00:00+00:00",
+   "text_body": "A client viewed your proposal for Shopify speed work.",
+   "html_body": ""
+  }
+ ]
+}

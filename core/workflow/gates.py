@@ -7,9 +7,10 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import CRMDeal, FindRecord
+from core.db.models import CRMDeal, EntityRecord, FindRecord, PartnerAccount
 from core.models.scope import require_client_id, scoped_select
 
 PERSONAL_MAIL_DOMAINS: frozenset[str] = frozenset({
@@ -40,6 +41,53 @@ HUMAN_ONLY_TRIGGERS: tuple[str, ...] = (
     "unacceptable",
     "enterprise procurement",
 )
+
+
+# Gate 3: inquiry types the AI may never answer (always a person).
+HUMAN_ONLY_INQUIRY_TYPES: frozenset[str] = frozenset({"partnership", "pricing", "support", "complaint", "legal"})
+
+DEFAULT_TIER1_BUDGET_USD = 5000.0
+
+_BUDGET_RE = re.compile(
+    r"(?:[$€£]\s?(\d[\d,]*(?:\.\d+)?)\s?(k|m)?\b)|(?:\b(\d[\d,]*(?:\.\d+)?)\s?(k|m)?\s?(?:usd|dollars|eur|gbp)\b)|(?:\bbudget\D{0,12}(\d[\d,]*(?:\.\d+)?)\s?(k|m)?\b)",
+    re.I,
+)
+_AMC_RE = re.compile(r"\b(amc|annual maintenance|maintenance contract|monthly maintenance|ongoing maintenance|retainer|monthly support)\b", re.I)
+_BUILD_RE = re.compile(r"\b(build|rebuild|redesign|new website|new site|develop|development|migration|migrate|launch)\b", re.I)
+
+
+def _has_word(haystack: str, needle: str) -> bool:
+    clean = (needle or "").strip().lower()
+    return bool(clean) and re.search(rf"(?<![a-z0-9]){re.escape(clean)}(?![a-z0-9])", haystack) is not None
+
+
+def extract_budgets_usd(text: str) -> list[float]:
+    """Budget amounts mentioned in text ($12k, 8000 USD, budget: 5,000)."""
+    out: list[float] = []
+    for m in _BUDGET_RE.finditer(text or ""):
+        groups = m.groups()
+        for num_i, suf_i in ((0, 1), (2, 3), (4, 5)):
+            if groups[num_i]:
+                try:
+                    val = float(groups[num_i].replace(",", ""))
+                except ValueError:
+                    continue
+                suf = (groups[suf_i] or "").lower()
+                val *= 1000 if suf == "k" else (1_000_000 if suf == "m" else 1)
+                out.append(val)
+                break
+    return out
+
+
+def tier1_settings(db: Session, client_id: str) -> dict[str, Any]:
+    """Per-client Tier 1 rules stored in entities.reply_rules_json['tier1'] (editable in entity settings)."""
+    ent = db.get(EntityRecord, client_id)
+    cfg = dict(((ent.reply_rules_json or {}) if ent else {}).get("tier1", {}) or {})
+    return {
+        "budget_line_usd": float(cfg.get("budget_line_usd", DEFAULT_TIER1_BUDGET_USD) or DEFAULT_TIER1_BUDGET_USD),
+        "target_accounts": [str(x).strip() for x in cfg.get("target_accounts", []) if str(x).strip()],
+        "partner_agencies": [str(x).strip() for x in cfg.get("partner_agencies", []) if str(x).strip()],
+    }
 
 
 @dataclass(frozen=True)
@@ -90,6 +138,7 @@ def evaluate_lead_gates(
     approved_services: list[str] | None = None,
     do_not_offer: list[str] | None = None,
     current_find_id: int | None = None,
+    budget_usd: float | None = None,
 ) -> GateEvaluation:
     """Run hard-coded Gate 1 (Dedup), Gate 2 (Tier), and Gate 3 (AI Speech) before any AI writes."""
     cid = require_client_id(client_id)
@@ -129,39 +178,73 @@ def evaluate_lead_gates(
                 break
 
     if not kept_owner:
-        kept_owner = "founder" if score >= 9 else "operator"
+        kept_owner = "operator"
     if clean_email and not domain and company_name:
         needs_human = True
         audit_note = (audit_note + " Personal email with company name; human verify.").strip()
 
-    # --- GATE 2: Tier classification (Strategic / Standard / Nurture) ---
+    # --- GATE 2: Tier = explicit strategic signals only (a high score alone is NOT Tier 1) ---
+    rules = tier1_settings(db, cid)
     signals: list[str] = []
-    tier = 2
-    strategic_cues = ("amc", "retainer", "white-label", "white label", "agency partner", "enterprise", "multi-branch", "$10k", "$12k", "$5,000")
-    if score >= 9 or any(cue in combined for cue in strategic_cues):
+    strategic: list[str] = []
+    budgets = extract_budgets_usd(f"{title} {body}")
+    if budget_usd:
+        budgets.append(float(budget_usd))
+    if budgets and max(budgets) >= rules["budget_line_usd"]:
+        strategic.append(f"Budget {max(budgets):,.0f} USD is above the Tier 1 line ({rules['budget_line_usd']:,.0f} USD)")
+    company_hay = f"{company_name} {domain} {clean_email}".lower()
+    for acct in rules["target_accounts"]:
+        if _has_word(company_hay, acct) or _has_word(combined, acct):
+            strategic.append(f"Named target account: {acct}")
+            break
+    partner_names = list(rules["partner_agencies"])
+    try:
+        partner_names += [p.agency_name for p in db.scalars(select(PartnerAccount).where(PartnerAccount.active.is_(True))).all()]
+        partner_domains = [
+            extract_company_domain(email=p.contact_email)
+            for p in db.scalars(select(PartnerAccount).where(PartnerAccount.active.is_(True))).all()
+        ]
+    except Exception:  # noqa: BLE001
+        partner_domains = []
+    if any(_has_word(company_hay, n) for n in partner_names if n) or (domain and domain in [d for d in partner_domains if d]):
+        strategic.append("Known partner agency")
+    elif (inquiry_type or "").strip().lower() == "partnership" and _has_word(combined, "agency"):
+        strategic.append("Agency partnership enquiry")
+    if _AMC_RE.search(combined) and _BUILD_RE.search(combined):
+        strategic.append("AMC plus build together")
+
+    if strategic:
         tier = 1
         if not dedup_matched:
             kept_owner = "founder"
-        signals.append("High-value retainer, strategic partnership, or priority ICP score >= 9")
+        signals.extend(strategic)
     elif score >= 7:
         tier = 2
-        signals.append("Qualified standard fit (score >= 7)")
+        signals.append("Qualified standard fit (score >= 7, no strategic signal)")
     else:
         tier = 3
         signals.append("Low intent, exploring, or outside immediate buying window")
 
-    if do_not_offer and any(bad.lower() in combined for bad in do_not_offer if bad.strip()):
+    if do_not_offer and any(_has_word(combined, bad) for bad in do_not_offer if bad.strip()):
         tier = 3
         signals.append("Matches do-not-offer list")
 
-    # --- GATE 3: May AI speak? ---
+    # --- GATE 3: May AI speak? Never for Tier 1, human-only inquiry types, or human-only triggers ---
     may_speak = True
     block_reason = ""
-    for trig in HUMAN_ONLY_TRIGGERS:
-        if trig in combined:
-            may_speak = False
-            block_reason = f"Human-only trigger matched ('{trig}'); never invent prices, terms, or timelines."
-            break
+    inq = (inquiry_type or "").strip().lower()
+    if tier == 1:
+        may_speak = False
+        block_reason = "Tier 1 strategic lead: a person replies first (instant alert to the owner)."
+    elif inq in HUMAN_ONLY_INQUIRY_TYPES:
+        may_speak = False
+        block_reason = f"Inquiry type '{inq}' is human-only; the AI never answers {inq} questions."
+    if may_speak:
+        for trig in HUMAN_ONLY_TRIGGERS:
+            if _has_word(combined, trig):
+                may_speak = False
+                block_reason = f"Human-only trigger matched ('{trig}'); never invent prices, terms, or timelines."
+                break
     if may_speak and requested_service and approved_services:
         req_low = requested_service.strip().lower()
         if req_low == "something else" or (req_low not in [s.lower() for s in approved_services] and req_low not in ("general", "")):

@@ -1,0 +1,17 @@
+{
+ "id": "pm036",
+ "thread_id": "pt036",
+ "from": "Upwork Notifications <notifications@mail.upwork.com>",
+ "to": "meera@humblesolutions.test",
+ "cc": "",
+ "subject": "Upwork job alert: 2 new jobs for \"shopify\"",
+ "date": "2027-01-05T06:15:00+00:00",
+ "text_body": "Hello,\r\n\r\n2 new jobs match your search \"shopify\".\r\n\r\nShopify checkout speed fix\r\nhttps://www.upwork.com/jobs/Shopify-checkout-speed-fix_~01aa11bb22cc33dd44?utm_source=alert\r\nHourly: $30-$50 / hr\r\nPosted 2 hours ago\r\nClient location: Canada\r\nOur checkout takes 6 seconds on mobile. Need an expert to fix speed.\r\nSkills: Shopify, Liquid\r\n\r\nWordPress malware cleanup\r\nhttps://www.upwork.com/jobs/~01bb22cc33dd44ee55\r\nFixed: $300\r\nPosted 3 hours ago\r\nSite redirects to spam pages. Need cleanup and hardening.\r\n\r\n----\r\nEdit saved search | Unsubscribe\r\n",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "job_alert"
+}

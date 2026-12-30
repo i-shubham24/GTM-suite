@@ -1,0 +1,17 @@
+{
+ "id": "pm031",
+ "thread_id": "pt031",
+ "from": "Google <no-reply@accounts.google.com>",
+ "to": "nisha@humblesolutions.test",
+ "cc": "",
+ "subject": "Security alert",
+ "date": "2027-01-06T07:15:00+00:00",
+ "text_body": "New sign-in on your account.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

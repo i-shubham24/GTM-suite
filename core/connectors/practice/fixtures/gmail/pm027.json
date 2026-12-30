@@ -1,0 +1,17 @@
+{
+ "id": "pm027",
+ "thread_id": "pt027",
+ "from": "Sam Pine <sam@pinelegal.com>",
+ "to": "asha@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: Intro",
+ "date": "2027-01-08T14:15:00+00:00",
+ "text_body": "Next week works.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Pine Legal",
+ "expected_class": "deal_email"
+}

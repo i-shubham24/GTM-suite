@@ -125,6 +125,8 @@ export const NAV_DOMAINS: DomainDef[] = [
       { id: "connections", label: "1. Connections (Real / Practice)" },
       { id: "projects", label: "2. Clients & Accounts" },
       { id: "settings", label: "3. Reply Rules & Roles" },
+      { id: "time_audit", label: "4. Time Audit" },
+      { id: "automation", label: "5. Automation & AI Accuracy" },
     ],
   },
 ];

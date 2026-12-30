@@ -1,0 +1,391 @@
+"""Job sources: Freelancer.com API, Upwork / Fiverr alert emails (Gmail), and job boards (labelled honestly).
+
+* Freelancer: real only when the ``freelancer`` connection is real AND passed a live check; else practice fixtures.
+  We call the project search here (not ``FreelancerRealConnector.fetch``) because scoring needs the budget,
+  job type and client details that the connector drops. Mode still comes from ``resolve_connector``.
+* Upwork / Fiverr: no scraping. ``ingest_alert_messages(db, client_id, messages)`` takes Gmail message dicts
+  (wired by the Gmail ingest job) and parses them with ``pillar1_listings.email_alerts``.
+* Job boards: practice fixtures only in this package; every item says "Job board", never "Upwork".
+* Dedupe by (platform, external_id) through ``WorkflowEngine.ingest_find``.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+from sqlalchemy.orm import Session
+
+from core.ai.runner import HelperRunner
+from core.db.models import FindRecord, RunRecord
+from core.models.scope import require_client_id, scoped_select
+from core.workflow.engine import WorkflowEngine
+from pillar1_listings.jobs_flow.common import (
+    ALERT_RUN,
+    PILLAR,
+    SCAN_RUN,
+    WORKFLOW,
+    as_utc,
+    get_settings,
+    iso,
+    platform_label,
+    utcnow,
+)
+from pillar1_listings.jobs_flow.scoring import apply_score, score_job
+
+FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+JOBS_FIXTURE = FIXTURES_DIR / "practice_jobs.jsonl"
+ALERTS_FIXTURE = FIXTURES_DIR / "practice_alert_emails.json"
+
+# Tests monkeypatch this to block real HTTP.
+HttpClient = httpx.Client
+
+
+@dataclass
+class FreelancerBackend:
+    mode: str  # real | practice
+    token: str = ""
+    detail: str = ""
+
+
+def resolve_freelancer(db: Session, client_id: str) -> FreelancerBackend:
+    try:
+        from core.connectors.factory import resolve_connector
+        from core.connectors.real import FreelancerRealConnector
+
+        conn = resolve_connector(db, client_id, "freelancer")
+        if isinstance(conn, FreelancerRealConnector) and conn.token:
+            return FreelancerBackend(mode="real", token=conn.token, detail="Freelancer.com API (live)")
+        return FreelancerBackend(mode="practice", detail="Freelancer.com not connected; using recorded practice jobs.")
+    except Exception as exc:  # noqa: BLE001
+        return FreelancerBackend(mode="practice", detail=f"Freelancer check failed ({str(exc)[:80]}); using practice jobs.")
+
+
+def _load_fixture_jobs(client_id: str, platforms: tuple[str, ...]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    if not JOBS_FIXTURE.exists():
+        return rows
+    for line in JOBS_FIXTURE.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            if r.get("target_client") in (client_id, "both") and r.get("platform") in platforms:
+                rows.append({**r, "origin": "sample", "source": "practice_fixture"})
+    return rows
+
+
+def default_queries(client_id: str) -> list[str]:
+    try:
+        from core.knowledge_base import KnowledgeBase, is_placeholder_text
+
+        prof = KnowledgeBase().get_entity(client_id)
+        out: list[str] = []
+        for svc in prof.service_lines:
+            kws = [k for k in svc.keywords if k and not is_placeholder_text(k)]
+            if kws:
+                out.append(" ".join(kws[:2]))
+        return out[:6] or ["website maintenance"]
+    except Exception:  # noqa: BLE001
+        return ["website maintenance"]
+
+
+def _freelancer_live(backend: FreelancerBackend, query: str, limit: int) -> list[dict[str, Any]]:
+    headers = {"freelancer-oauth-v1": backend.token}
+    params = {
+        "query": query, "limit": min(50, limit), "compact": "true", "full_description": "true", "job_details": "true",
+        "user_details": "true", "user_country_details": "true", "user_status": "true", "user_employer_reputation": "true",
+    }
+    with HttpClient(timeout=15.0, headers=headers) as client:
+        resp = client.get("https://www.freelancer.com/api/projects/0.1/projects/active/", params=params)
+        resp.raise_for_status()
+        result = (resp.json() or {}).get("result", {}) or {}
+    users = result.get("users") or {}
+    out: list[dict[str, Any]] = []
+    for proj in (result.get("projects") or [])[:limit]:
+        owner = users.get(str(proj.get("owner_id"))) or users.get(proj.get("owner_id")) or {}
+        country = ((owner.get("location") or {}).get("country") or {}).get("name") or ""
+        status = owner.get("status") or {}
+        rep = (((owner.get("employer_reputation") or {}).get("entire_history") or {}))
+        budget = proj.get("budget") or {}
+        seo = proj.get("seo_url") or ""
+        ptype = str(proj.get("type") or "").lower()
+        out.append({
+            "external_id": f"fl-{proj.get('id')}",
+            "platform": "freelancer",
+            "title": proj.get("title") or "Freelancer project",
+            "body": proj.get("description") or proj.get("preview_description") or "",
+            "url": f"https://www.freelancer.com/projects/{seo}" if seo else "",
+            "budget_min": budget.get("minimum"),
+            "budget_max": budget.get("maximum"),
+            "budget_type": "hourly" if ptype == "hourly" else "fixed",
+            "currency": ((proj.get("currency") or {}).get("code") or "USD"),
+            "client_region": country,
+            "client_payment_verified": status.get("payment_verified") if status else None,
+            "client_hires": int(rep.get("complete") or 0) if rep else None,
+            "job_type": "contract",
+            "posted_at": iso(datetime.fromtimestamp(int(proj["time_submitted"]), tz=utcnow().tzinfo)) if proj.get("time_submitted") else None,
+            "bid_count": (proj.get("bid_stats") or {}).get("bid_count"),
+            "origin": "live",
+            "source": "freelancer_api",
+        })
+    return out
+
+
+def fetch_freelancer(db: Session, client_id: str) -> tuple[list[dict[str, Any]], str, list[str]]:
+    backend = resolve_freelancer(db, client_id)
+    if backend.mode == "practice":
+        return _load_fixture_jobs(client_id, ("freelancer",)), "practice", [backend.detail]
+    settings = get_settings(db, client_id)
+    queries = list(settings.get("freelancer_queries") or []) or default_queries(client_id)
+    limit = int(settings.get("freelancer_limit", 20))
+    jobs: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    for q in queries:
+        try:
+            jobs.extend(_freelancer_live(backend, q, limit))
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"Freelancer search failed for '{q}': {str(exc)[:120]}")
+    return jobs, "real", warnings
+
+
+def fetch_job_boards(client_id: str) -> tuple[list[dict[str, Any]], str, list[str]]:
+    rows = _load_fixture_jobs(client_id, ("job_board",))
+    return rows, "practice", ["Job boards: practice samples. Many board posts are full-time roles; they are filtered as traps."]
+
+
+# ---------------------------------------------------------------- ingest + score
+
+
+def _existing(db: Session, client_id: str, platform: str, external_id: str) -> FindRecord | None:
+    return db.scalars(scoped_select(FindRecord, client_id, FindRecord.platform == platform, FindRecord.external_id == external_id)).first()
+
+
+def ingest_jobs(
+    db: Session,
+    client_id: str,
+    jobs: list[dict[str, Any]],
+    *,
+    prefer_real_ai: bool = True,
+    auto_draft: bool = True,
+    counts: dict[str, Any] | None = None,
+    warnings: list[str] | None = None,
+) -> dict[str, Any]:
+    """Save, dedupe, score and (for qualified jobs) draft. Shared by every source."""
+    cid = require_client_id(client_id)
+    counts = counts if counts is not None else {}
+    warnings = warnings if warnings is not None else []
+    for k in ("received", "new_finds", "duplicates", "qualified", "skipped", "traps", "drafted"):
+        counts.setdefault(k, 0)
+    settings = get_settings(db, cid)
+    min_score = int(settings.get("min_score", 7))
+    max_drafts = int(settings.get("max_drafts_per_run", 10))
+    engine = WorkflowEngine(db, cid)
+    runner = HelperRunner(db, cid)
+    seen: set[tuple[str, str]] = set()
+    to_draft: list[int] = []
+    for job in jobs:
+        counts["received"] += 1
+        platform = str(job.get("platform") or "job_board").lower()
+        ext = str(job.get("external_id") or "").strip()
+        if not ext or (platform, ext) in seen or _existing(db, cid, platform, ext) is not None:
+            counts["duplicates"] += 1
+            continue
+        seen.add((platform, ext))
+        origin = str(job.get("origin") or "live")
+        body = str(job.get("body") or job.get("description") or "")
+        raw = {
+            "platform_label": job.get("platform_label") or platform_label(platform),
+            "channel_label": job.get("channel_label") or platform_label(platform),
+            "source": job.get("source", ""),
+            "budget_label": job.get("budget_label") or _budget_text(job),
+            "budget_min": job.get("budget_min"),
+            "budget_max": job.get("budget_max"),
+            "budget_type": job.get("budget_type", ""),
+            "currency": job.get("currency", "USD"),
+            "client_region": job.get("client_region", ""),
+            "client_payment_verified": job.get("client_payment_verified"),
+            "client_hires": job.get("client_hires"),
+            "job_type": job.get("job_type", ""),
+            "skills": job.get("skills", []),
+            "posted_at": job.get("posted_at"),
+            "alert_kind": job.get("alert_kind", ""),
+            "parse_confidence": job.get("parse_confidence"),
+            "parse_warnings": job.get("warnings", []),
+            "gmail_message_id": job.get("gmail_message_id", ""),
+        }
+        if origin == "sample":
+            raw["sample_data"] = True
+        find, created = engine.ingest_find(
+            pillar=PILLAR, platform=platform, external_id=ext, url=str(job.get("url") or ""),
+            title=str(job.get("title") or "(untitled job)"), body=body, origin=origin, raw_json=raw,
+        )
+        if not created:
+            counts["duplicates"] += 1
+            continue
+        counts["new_finds"] += 1
+        result = score_job(db, cid, {**job, "body": body}, find_id=find.id, prefer_real=prefer_real_ai, runner=runner)
+        for w in result.warnings:
+            if w not in warnings:
+                warnings.append(w)
+        opp = apply_score(db, engine, find, result, min_score=min_score)
+        if result.trap:
+            counts["traps"] += 1
+        if opp.status == "qualified":
+            counts["qualified"] += 1
+            to_draft.append(opp.id)
+        else:
+            counts["skipped"] += 1
+    if auto_draft and to_draft:
+        from pillar1_listings.jobs_flow.proposals import draft_proposal
+
+        for opp_id in to_draft[:max_drafts]:
+            try:
+                draft_proposal(db, cid, opp_id, prefer_real=prefer_real_ai, runner=runner)
+                counts["drafted"] += 1
+            except Exception as exc:  # noqa: BLE001
+                warnings.append(f"Proposal draft failed for job {opp_id}: {str(exc)[:100]}")
+        if len(to_draft) > max_drafts:
+            warnings.append(f"{len(to_draft) - max_drafts} good jobs wait for a draft (limit {max_drafts} per run). Use 'Draft proposal' on them.")
+    return {"counts": counts, "warnings": warnings}
+
+
+def _budget_text(job: dict[str, Any]) -> str:
+    lo, hi, bt = job.get("budget_min"), job.get("budget_max"), str(job.get("budget_type") or "")
+    if not lo and not hi:
+        return ""
+    cur = job.get("currency") or "USD"
+    rng = f"{lo:,.0f}-{hi:,.0f}" if lo and hi and lo != hi else f"{(hi or lo):,.0f}"
+    return f"{'Hourly' if bt == 'hourly' else 'Fixed'}: {rng} {cur}"
+
+
+def _paused(db: Session, cid: str) -> bool:
+    try:
+        from core.workflow.accuracy import is_workflow_paused
+
+        return is_workflow_paused(db, cid, WORKFLOW)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _finish(db: Session, cid: str, name: str, trigger: str, counts: dict[str, Any], warnings: list[str], status: str, summary: str, started: float, cur: datetime) -> dict[str, Any]:
+    run = RunRecord(
+        client_id=cid, workflow=name, trigger=trigger, counts_json=dict(counts), warnings_json=list(warnings), status=status,
+        summary=summary, duration_ms=int((time.perf_counter() - started) * 1000), started_at=cur, finished_at=utcnow(),
+    )
+    db.add(run)
+    db.flush()
+    return {"run_id": run.id, "status": status, "summary": summary, "counts": counts, "warnings": warnings}
+
+
+def run_job_scan(
+    db: Session,
+    client_id: str,
+    *,
+    trigger: str = "button",
+    include_freelancer: bool = True,
+    include_job_boards: bool = True,
+    prefer_real_ai: bool = True,
+    auto_draft: bool = True,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Scheduler entry point (every 30 min): Freelancer + job boards -> dedupe -> score -> draft."""
+    cid = require_client_id(client_id)
+    cur = as_utc(now) or utcnow()
+    started = time.perf_counter()
+    counts: dict[str, Any] = {"freelancer_mode": "off", "job_board_mode": "off"}
+    warnings: list[str] = []
+    if _paused(db, cid):
+        warnings.append("Jobs is paused. Resume it to scan again.")
+        return _finish(db, cid, SCAN_RUN, trigger, counts, warnings, "skipped", "Paused; nothing scanned.", started, cur)
+    jobs: list[dict[str, Any]] = []
+    if include_freelancer:
+        fl, mode, w = fetch_freelancer(db, cid)
+        counts["freelancer_mode"] = mode
+        counts["freelancer_found"] = len(fl)
+        jobs += fl
+        warnings += w
+    if include_job_boards:
+        jb, mode, w = fetch_job_boards(cid)
+        counts["job_board_mode"] = mode
+        counts["job_board_found"] = len(jb)
+        jobs += jb
+        warnings += w
+    ingest_jobs(db, cid, jobs, prefer_real_ai=prefer_real_ai, auto_draft=auto_draft, counts=counts, warnings=warnings)
+    summary = f"{counts['new_finds']} new jobs, {counts['qualified']} good fits (score 7+), {counts['traps']} traps filtered, {counts['drafted']} proposals drafted."
+    return _finish(db, cid, SCAN_RUN, trigger, counts, warnings, "completed", summary, started, cur)
+
+
+def ingest_alert_messages(
+    db: Session,
+    client_id: str,
+    messages: list[Any],
+    *,
+    origin: str = "live",
+    trigger: str = "gmail",
+    prefer_real_ai: bool = True,
+    auto_draft: bool = True,
+) -> dict[str, Any]:
+    """Hook for the Gmail ingest job: Upwork / Fiverr alert emails -> Finds (deduped) -> score -> draft.
+
+    ``messages`` are Gmail message dicts (``GmailMessage.as_dict()``: subject, from, text_body, html_body, date, id).
+    Non-job emails (payments, proposals viewed, contracts) are ignored and counted.
+    """
+    from pillar1_listings.email_alerts import parse_gmail_message
+
+    cid = require_client_id(client_id)
+    cur = utcnow()
+    started = time.perf_counter()
+    counts: dict[str, Any] = {"emails": 0, "job_emails": 0, "ignored_emails": 0, "parsed_jobs": 0, "upwork": 0, "fiverr": 0}
+    warnings: list[str] = []
+    if _paused(db, cid):
+        warnings.append("Jobs is paused. Alert emails were not read.")
+        return _finish(db, cid, ALERT_RUN, trigger, counts, warnings, "skipped", "Paused; alerts not read.", started, cur)
+    jobs: list[dict[str, Any]] = []
+    for msg in messages:
+        counts["emails"] += 1
+        data = msg.as_dict() if hasattr(msg, "as_dict") else dict(msg)
+        try:
+            parsed = parse_gmail_message(data)
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"Could not read email '{str(data.get('subject', ''))[:60]}': {str(exc)[:80]}")
+            continue
+        warnings += [w for w in parsed.warnings if w not in warnings]
+        if parsed.kind == "not_a_job_alert" or not parsed.jobs:
+            counts["ignored_emails"] += 1
+            continue
+        counts["job_emails"] += 1
+        for job in parsed.jobs:
+            counts["parsed_jobs"] += 1
+            counts[job["platform"]] = counts.get(job["platform"], 0) + 1
+            jobs.append({
+                **job,
+                "body": job.get("description", ""),
+                "origin": origin,
+                "source": f"{job['platform']}_alert_email",
+                "gmail_message_id": str(data.get("id", "")),
+                "job_type": "contract",
+            })
+    ingest_jobs(db, cid, jobs, prefer_real_ai=prefer_real_ai, auto_draft=auto_draft, counts=counts, warnings=warnings)
+    summary = f"{counts['emails']} emails read, {counts['parsed_jobs']} jobs found, {counts['new_finds']} new, {counts['qualified']} good fits."
+    return _finish(db, cid, ALERT_RUN, trigger, counts, warnings, "completed", summary, started, cur)
+
+
+def ingest_practice_alerts(db: Session, client_id: str, *, prefer_real_ai: bool = True) -> dict[str, Any]:
+    """Practice button: run the hand-written sample alert emails through the same parser (jobs labelled sample)."""
+    data = json.loads(ALERTS_FIXTURE.read_text(encoding="utf-8"))
+    return ingest_alert_messages(db, client_id, data.get("messages", []), origin="sample", trigger="practice", prefer_real_ai=prefer_real_ai)
+
+
+def latest_runs(db: Session, client_id: str, limit: int = 10) -> list[dict[str, Any]]:
+    rows = db.scalars(
+        scoped_select(RunRecord, client_id, RunRecord.workflow.in_((SCAN_RUN, ALERT_RUN))).order_by(RunRecord.id.desc()).limit(limit)
+    ).all()
+    return [
+        {"id": r.id, "kind": "alerts" if r.workflow == ALERT_RUN else "scan", "trigger": r.trigger, "status": r.status, "summary": r.summary,
+         "counts": r.counts_json or {}, "warnings": r.warnings_json or [], "started_at": iso(r.started_at)}
+        for r in rows
+    ]

@@ -11,6 +11,14 @@ from pydantic import BaseModel, Field
 
 from core.config import get_settings
 
+PLACEHOLDER_MARKERS: tuple[str, ...] = ("[customize", "[replace", "example.com")
+
+
+def is_placeholder_text(value: str | None) -> bool:
+    """True when a fact still carries a setup placeholder ([CUSTOMIZE, [REPLACE, example.com)."""
+    low = (value or "").lower()
+    return any(marker in low for marker in PLACEHOLDER_MARKERS)
+
 
 class ServiceLine(BaseModel):
     id: str
@@ -57,6 +65,8 @@ class EntityProfile(BaseModel):
     tagline: str
     website_url: str = ""
     portfolio_url: str = ""
+    calendar_url: str = ""  # booking link used by writers; never invented
+    sender_names: list[str] = Field(default_factory=list)  # names writers may sign with
     target_regions: list[str] = Field(default_factory=list)
     revenue_model: list[str] = Field(default_factory=list)
     active_pillars: list[str] = Field(default_factory=list)
@@ -195,6 +205,40 @@ class KnowledgeBase:
         path.unlink(missing_ok=True)
         self._cache.pop(entity_id, None)
 
+    @staticmethod
+    def case_study_is_placeholder(cs: CaseStudy) -> bool:
+        return any(
+            is_placeholder_text(v)
+            for v in (cs.title, cs.problem, cs.solution, cs.outcome_metric, cs.client_archetype)
+        )
+
+    def usable_case_studies(self, entity_id: str, public_only: bool = True) -> list[CaseStudy]:
+        """Case studies writers may cite: approved and free of setup placeholders."""
+        return [
+            cs
+            for cs in self.get_entity(entity_id).case_studies
+            if (not public_only or cs.approved_for_public) and not self.case_study_is_placeholder(cs)
+        ]
+
+    def placeholder_facts(self, entity_id: str) -> list[str]:
+        """List every Business Profile fact still holding a placeholder (excluded from writer context)."""
+        p = self.get_entity(entity_id)
+        out: list[str] = []
+        for cs in p.case_studies:
+            if self.case_study_is_placeholder(cs):
+                out.append(f"Case study '{cs.id}' ({cs.title}) still has placeholder text")
+        for label, url in (("Website URL", p.website_url), ("Portfolio URL", p.portfolio_url), ("Calendar link", p.calendar_url)):
+            if url and is_placeholder_text(url):
+                out.append(f"{label} is a placeholder ({url})")
+        return out
+
+    def safe_url(self, value: str) -> str:
+        return "" if (not value or is_placeholder_text(value)) else value.strip()
+
+    def safe_calendar_url(self, entity_id: str) -> str:
+        """Calendar link from the Business Profile only; empty when missing or a placeholder."""
+        return self.safe_url(self.get_entity(entity_id).calendar_url)
+
     def match_case_study(
         self,
         entity_id: str,
@@ -202,14 +246,12 @@ class KnowledgeBase:
         service_line: str | None = None,
         public_only: bool = True,
     ) -> CaseStudy | None:
-        """Select the highest-relevance case study for a thread or prospect."""
-        profile = self.get_entity(entity_id)
+        """Select the highest-relevance usable case study (placeholder case studies are never returned)."""
         lowered = text.lower()
         best: tuple[int, CaseStudy] | None = None
+        usable = self.usable_case_studies(entity_id, public_only=public_only)
 
-        for cs in profile.case_studies:
-            if public_only and not cs.approved_for_public:
-                continue
+        for cs in usable:
             score = 0
             if service_line and cs.service_line == service_line:
                 score += 4
@@ -222,8 +264,8 @@ class KnowledgeBase:
         if best is not None:
             return best[1]
         if service_line:
-            for cs in profile.case_studies:
-                if (not public_only or cs.approved_for_public) and cs.service_line == service_line:
+            for cs in usable:
+                if cs.service_line == service_line:
                     return cs
         return None
 
@@ -250,13 +292,23 @@ class KnowledgeBase:
             f"BANNED PHRASES: {', '.join(p.brand_voice.banned_phrases)}",
             f"LINK POLICY: {p.brand_voice.link_policy}",
             f"CTA STYLE: {p.brand_voice.cta_style}",
+            f"WEBSITE: {self.safe_url(p.website_url) or 'not set'}",
+            f"PORTFOLIO: {self.safe_url(p.portfolio_url) or 'not set'}",
+            f"CALENDAR LINK: {self.safe_url(p.calendar_url) or 'not set'}",
+            f"SENDER NAMES: {', '.join(n for n in p.sender_names if n.strip()) or 'not set'}",
         ]
         if include_case_studies:
+            # Placeholder case studies ([CUSTOMIZE / [REPLACE / example.com) are never given to writers
             studies = "\n".join(
                 f"- {c.id} ({c.service_line}, {c.client_archetype}): Problem={c.problem} | Outcome={c.outcome_metric}"
-                for c in p.case_studies
-                if c.approved_for_public
+                for c in self.usable_case_studies(entity_id)
             )
-            if studies:
-                lines.append(f"APPROVED CASE STUDIES:\n{studies}")
+            lines.append(f"APPROVED CASE STUDIES:\n{studies}" if studies else "APPROVED CASE STUDIES: none ready (do not cite results)")
         return "\n".join(lines)
+
+    def grounding_text(self, entity_id: str) -> str:
+        """All facts a draft may cite (profile context without placeholders), lowercased."""
+        ctx = self.build_prompt_context(entity_id, include_case_studies=True)
+        # Banned phrases are rules, not facts: a draft may never "ground" a claim on them.
+        lines = [ln for ln in ctx.splitlines() if not ln.startswith(("BANNED PHRASES:", "LINK POLICY:"))]
+        return "\n".join(lines).lower()

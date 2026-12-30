@@ -1,0 +1,191 @@
+{
+ "meridianclinics.example": {
+  "title": "Meridian Clinics Group | Healthcare",
+  "facts": [
+   "Multi-clinic group scaling to 9 branches"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "thameslogistics.example": {
+  "title": "Thames Logistics | Logistics",
+  "facts": [
+   "Multi-depot dispatch handoffs slip"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "harbourbridge.example": {
+  "title": "HarbourBridge Accounting | Accounting",
+  "facts": [
+   "Multi-office onboarding checklists in spreadsheets across 4 offices"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "northpeakfacilities.example": {
+  "title": "NorthPeak Facilities | Facilities management",
+  "facts": [
+   "Field coordinators assign work orders by spreadsheet"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "brightlane.example": {
+  "title": "Brightlane Home Care | Home care",
+  "facts": [
+   "Care coordinators juggle handoffs between branch teams"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "quayside.example": {
+  "title": "Quayside Dental Group | Dental",
+  "facts": [
+   "Multi-clinic dental group"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "coastalpropertymgmt.example": {
+  "title": "Coastal Property Management | Property management",
+  "facts": [
+   "Maintenance requests assigned through spreadsheets"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "vantagestaffing.example": {
+  "title": "Vantage Staffing | Staffing",
+  "facts": [
+   "Branch recruiters hand off placements"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "nordicvet.example": {
+  "title": "Nordic Vet Clinics | Veterinary",
+  "facts": [
+   "Multi-clinic vet chain"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "ridgewayschools.example": {
+  "title": "Ridgeway Learning Centres | Education services",
+  "facts": [
+   "Branch coordinators assign tasks by email"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "catchall.example": {
+  "title": "CatchAll Co | General",
+  "facts": [
+   "Branch coordinators and SLA tracking in spreadsheets"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "guessedmail.example": {
+  "title": "Guessed Mail Ltd | Logistics",
+  "facts": [
+   "Multi-depot SLA escalations and spreadsheet handoffs"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "unverified.example": {
+  "title": "Unverified Systems | Healthcare",
+  "facts": [
+   "Multi-clinic branch SOP tasks in spreadsheets"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "bouncemail.example": {
+  "title": "Bounce Mail Inc | Facilities",
+  "facts": [
+   "Coordinators and SLA tracking"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "campusclub.example": {
+  "title": "Campus Coding Club | Student club",
+  "facts": [
+   "Student society looking for free tools for a class project"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "pixelagency.example": {
+  "title": "Pixel Agency | Marketing agency",
+  "facts": [
+   "We offer SEO services and are looking for clients"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "sunriseclinics.example": {
+  "title": "Sunrise Clinics | Healthcare",
+  "facts": [
+   "Multi-clinic network"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "keystonecare.example": {
+  "title": "Keystone Care Homes | Care homes",
+  "facts": [
+   "Care home branches track SOP compliance and handoffs in spreadsheets"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "summitfreight.example": {
+  "title": "Summit Freight | Logistics",
+  "facts": [
+   "Depot coordinators assign loads by email"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ },
+ "alderdental.example": {
+  "title": "Alder Dental Partners | Dental",
+  "facts": [
+   "Multi-clinic dental branches"
+  ],
+  "stack": [
+   "HubSpot"
+  ]
+ },
+ "metroplumbing.example": {
+  "title": "Metro Plumbing Services | Home services",
+  "facts": [
+   "Dispatch coordinators assign jobs from spreadsheets"
+  ],
+  "stack": [
+   "WordPress"
+  ]
+ }
+}

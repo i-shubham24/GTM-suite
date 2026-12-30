@@ -1,0 +1,7 @@
+# Optional extras for core/integrations, pillar1_listings/email_alerts.py and
+# pillar4_outbound/tender_pdf.py. Everything degrades gracefully without them.
+# (httpx and pydantic are already core dependencies in pyproject.toml.)
+
+# Bid PDF text extraction for the Tender Reader (pillar4_outbound/tender_pdf.py).
+# Without it, read_tender_pdf() returns source_status="pdf_text_unavailable".
+pypdf>=4.0

@@ -147,7 +147,8 @@
         "published_days_ago": 60
       }
     ],
-    "origin": "sample"
+    "origin": "sample",
+    "sample_data": true
   },
   {
     "profile_handle": "@shopify_cro_insider",
@@ -297,7 +298,8 @@
         "published_days_ago": 60
       }
     ],
-    "origin": "sample"
+    "origin": "sample",
+    "sample_data": true
   },
   {
     "profile_handle": "@saas_seo_sprint",
@@ -447,7 +449,8 @@
         "published_days_ago": 60
       }
     ],
-    "origin": "sample"
+    "origin": "sample",
+    "sample_data": true
   },
   {
     "profile_handle": "@ops_automation_hq",
@@ -597,7 +600,8 @@
         "published_days_ago": 60
       }
     ],
-    "origin": "sample"
+    "origin": "sample",
+    "sample_data": true
   },
   {
     "profile_handle": "@gov_tender_desk",
@@ -747,6 +751,7 @@
         "published_days_ago": 60
       }
     ],
-    "origin": "sample"
+    "origin": "sample",
+    "sample_data": true
   }
 ]

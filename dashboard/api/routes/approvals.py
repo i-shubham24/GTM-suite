@@ -36,11 +36,13 @@ def get_approvals(
     platform: str | None = Query(default=None),
     min_score: int | None = Query(default=None, ge=1, le=10),
     limit: int = Query(default=100, ge=1, le=250),
+    spot_check: bool = Query(default=False, description="Only items waiting in the weekly spot-check list"),
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
     items = list_inbox_items(
         db,
+        spot_check=spot_check,
         status=status,
         pillar=pillar,
         entity_id=entity_id,
@@ -113,6 +115,7 @@ def post_approve_item(
             publish_now=payload.publish_now,
             mark_posted=payload.mark_posted,
             reviewed_by=user,
+            confirm_override=payload.confirm_override,
         )
         return to_ui_item_dict(item)
     except ValueError as exc:

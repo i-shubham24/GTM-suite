@@ -1,0 +1,25 @@
+# Optional runtime extras for the Content media toolkit (pillar2_content/media).
+# Everything works without these: each adapter falls back to a practice stand-in
+# and says so in its result. Install only what you plan to use.
+#
+#   pip install -r requirements-media.txt
+#
+# Required by the toolkit itself (already core deps of the app): httpx, pydantic.
+
+# Thumbnails as PNG (without it, only the thumbnail spec is produced).
+Pillow>=10.1
+
+# Word-level captions from real audio (pick one; WhisperX is preferred when both exist).
+faster-whisper>=1.0
+# whisperx>=3.1          # heavier (torch); uncomment if you want forced alignment
+
+# Local voice without an API key (Microsoft online voices, no key needed).
+edge-tts>=6.1
+
+# Silence cuts for camera clips (needs ffmpeg on PATH).
+auto-editor>=24.0
+
+# Not pip packages, install separately if wanted:
+#   ffmpeg / ffprobe   measures media length and is needed by auto-editor and whisper
+#   piper              local text to speech; set PIPER_MODEL to a .onnx voice file
+#   Node 18+           for video_service/ (Remotion render server)

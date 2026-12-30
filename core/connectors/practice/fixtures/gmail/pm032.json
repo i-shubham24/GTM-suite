@@ -1,0 +1,17 @@
+{
+ "id": "pm032",
+ "thread_id": "pt032",
+ "from": "Kabir <kabir@humblesolutions.test>",
+ "to": "asha@humblesolutions.test",
+ "cc": "",
+ "subject": "Video plan",
+ "date": "2027-01-06T16:15:00+00:00",
+ "text_body": "Draft plan for next week's videos.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

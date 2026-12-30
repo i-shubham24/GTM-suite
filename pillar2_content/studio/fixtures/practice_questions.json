@@ -1,0 +1,11 @@
+[
+  {"target_client": "humble_solutions", "platform": "reddit", "question": "Why does my Shopify store load so slowly on mobile even after compressing images?", "demand": 8},
+  {"target_client": "humble_solutions", "platform": "quora", "question": "Is a monthly website maintenance plan worth it for a small agency?", "demand": 7},
+  {"target_client": "humble_solutions", "platform": "indiehackers", "question": "How do you stop plugin updates from breaking a WordPress site?", "demand": 7},
+  {"target_client": "humble_solutions", "platform": "reddit", "question": "What should a white label development partner handle for an agency?", "demand": 6},
+  {"target_client": "humble_solutions", "platform": "linkedin", "question": "How do you automate client onboarding without losing the personal touch?", "demand": 6},
+  {"target_client": "assignxperts", "platform": "reddit", "question": "How do operations managers track recurring tasks across a team without spreadsheets?", "demand": 8},
+  {"target_client": "assignxperts", "platform": "quora", "question": "What is the best way to escalate overdue tasks automatically?", "demand": 7},
+  {"target_client": "assignxperts", "platform": "linkedin", "question": "How do you hand off work between shifts so nothing slips?", "demand": 6},
+  {"target_client": "assignxperts", "platform": "reddit", "question": "Why do task checklists fail after the first month?", "demand": 6}
+]

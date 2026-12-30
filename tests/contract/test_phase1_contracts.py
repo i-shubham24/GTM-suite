@@ -54,7 +54,38 @@ def test_practice_connector_send_never_claims_confirmed() -> None:
     assert res.live_url == ""
 
 
-def test_toggle_connection_real_with_key_requires_no_code_change(isolated_db: Session) -> None:
+class _FakeResp:
+    def __init__(self, status_code: int = 200, payload: dict | None = None) -> None:
+        self.status_code = status_code
+        self._payload = payload or {}
+
+    def json(self) -> dict:
+        return self._payload
+
+
+class _FakeClient:
+    """Stands in for httpx.Client so no real (or paid) endpoint is ever called."""
+
+    calls: list[str] = []
+    status = 200
+
+    def __init__(self, *a, **k) -> None: ...
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a) -> None: ...
+
+    def request(self, method: str, url: str, **kwargs) -> _FakeResp:
+        _FakeClient.calls.append(url)
+        return _FakeResp(_FakeClient.status, {"is_logged_in": True})
+
+
+def test_toggle_connection_real_with_key_requires_no_code_change(isolated_db: Session, monkeypatch) -> None:
+    import core.connectors.live_health as lh
+
+    monkeypatch.setattr(lh, "_HttpClient", _FakeClient)
+    _FakeClient.calls = []
     conns = list_client_connections(isolated_db, "humble_solutions")
     assert len(conns) >= 15
 
@@ -69,7 +100,7 @@ def test_toggle_connection_real_with_key_requires_no_code_change(isolated_db: Se
     assert missing["health_status"] == "missing_key"
     assert missing["healthy"] is False
 
-    # Adding the key in Settings makes the connection healthy immediately
+    # Adding the key in Settings makes the connection healthy once the live test call succeeds (mocked here)
     ready = toggle_connection_mode(
         isolated_db,
         client_id="humble_solutions",
@@ -80,3 +111,17 @@ def test_toggle_connection_real_with_key_requires_no_code_change(isolated_db: Se
     assert ready["healthy"] is True
     assert ready["health_status"] == "healthy"
     assert check_connection_health(isolated_db, client_id="humble_solutions", service="apollo").healthy is True
+    assert any("api.apollo.io" in u for u in _FakeClient.calls)
+
+    # A rejected key is never reported healthy
+    _FakeClient.status = 401
+    bad = toggle_connection_mode(
+        isolated_db,
+        client_id="humble_solutions",
+        service="apollo",
+        mode="real",
+        config_updates={"APOLLO_API_KEY": "rejected_key"},
+    )
+    _FakeClient.status = 200
+    assert bad["healthy"] is False
+    assert bad["health_status"] == "error"

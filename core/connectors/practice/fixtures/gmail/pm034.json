@@ -1,0 +1,17 @@
+{
+ "id": "pm034",
+ "thread_id": "pt034",
+ "from": "Marco Bianchi <marco@verdeplants.it>",
+ "to": "nisha@humblesolutions.test",
+ "cc": "",
+ "subject": "Need a maintenance partner",
+ "date": "2027-01-06T18:15:00+00:00",
+ "text_body": "Our Shopify store keeps breaking after app updates. We need a reliable maintenance plan. Interested in your services.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "inbound_lead"
+}

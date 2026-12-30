@@ -1,0 +1,6 @@
+[
+  {"id": "c1", "author": "maya_builds", "text": "This is exactly what happened to our store last month. Saving this.", "sentiment_hint": "positive"},
+  {"id": "c2", "author": "ops_dan", "text": "Useful breakdown, would love a follow up on the checklist part.", "sentiment_hint": "positive"},
+  {"id": "c3", "author": "angry_owner", "text": "This is a scam, you just want to sell your service. Total waste of time.", "sentiment_hint": "negative"},
+  {"id": "c4", "author": "quietreader", "text": "What tool did you use for the second step?", "sentiment_hint": "question"}
+]

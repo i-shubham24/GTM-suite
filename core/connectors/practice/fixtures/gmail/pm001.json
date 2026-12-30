@@ -1,0 +1,17 @@
+{
+ "id": "pm001",
+ "thread_id": "pt001",
+ "from": "Alex Rivera <alex@northstarretail.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: checkout speed",
+ "date": "2027-01-04T09:15:00+00:00",
+ "text_body": "Thanks, the LCP numbers look better on staging.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "NorthStar Retail",
+ "expected_class": "deal_email"
+}

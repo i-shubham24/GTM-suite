@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from core.config import get_settings
 from core.db.connection import init_db
 from dashboard.api.auth import auth_router
+from dashboard.api.routes.accuracy import router as accuracy_router
 from dashboard.api.routes.agent import router as agent_router
 from dashboard.api.routes.analytics import router as analytics_router
 from dashboard.api.routes.approvals import router as approvals_router
@@ -26,6 +27,10 @@ from dashboard.api.routes.pillar2 import router as pillar2_router
 from dashboard.api.routes.pillar3 import router as pillar3_router
 from dashboard.api.routes.pillar4 import router as pillar4_router
 from dashboard.api.routes.webhooks import router as webhooks_router
+from dashboard.api.routes.communities import router as communities_router
+from dashboard.api.routes.inbound import public_router as public_inbound_router
+from dashboard.api.routes.inbound import router as inbound_router
+from dashboard.api.routes.team import router as team_router
 
 
 @asynccontextmanager
@@ -74,6 +79,11 @@ def create_app() -> FastAPI:
     app.include_router(entities_router)
     app.include_router(governance_router)
     app.include_router(analytics_router)
+    app.include_router(accuracy_router)
+    app.include_router(communities_router)
+    app.include_router(team_router)
+    app.include_router(inbound_router)
+    app.include_router(public_inbound_router)
 
     dist_dir = settings.dashboard_dist_dir
     assets_dir = dist_dir / "assets"

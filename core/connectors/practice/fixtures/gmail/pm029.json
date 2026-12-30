@@ -1,0 +1,17 @@
+{
+ "id": "pm029",
+ "thread_id": "pt029",
+ "from": "SaaS Weekly <newsletter@saasweekly.com>",
+ "to": "kabir@humblesolutions.test",
+ "cc": "",
+ "subject": "This week in SaaS",
+ "date": "2027-01-04T07:15:00+00:00",
+ "text_body": "Top stories this week.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

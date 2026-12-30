@@ -46,8 +46,45 @@ def main() -> int:
     pg_cmd.add_argument("--source", default="sqlite:///./data/gtm.db")
     pg_cmd.add_argument("--target", required=True)
 
+    lx = sub.add_parser("label-export", help="Export recent real Finds/drafts for a helper to CSV for human labelling")
+    lx.add_argument("--helper", required=True)
+    lx.add_argument("--entity", default=None, help="Client id (default: all clients)")
+    lx.add_argument("--out", default=None, help="CSV path (default: data/labels/<helper>.csv)")
+    lx.add_argument("--limit", type=int, default=100)
+    lx.add_argument("--include-sample", action="store_true", help="Also export sample (practice) items")
+
+    li = sub.add_parser("label-import", help="Import a human-labelled CSV into examples.jsonl / holdout.jsonl (80/20)")
+    li.add_argument("--helper", required=True)
+    li.add_argument("--file", required=True)
+
+    ml = sub.add_parser("migrate-legacy", help="Copy legacy Communities tables into the core tables")
+    ml.add_argument("--drop", action="store_true", help="Drop the legacy tables after copying")
+
     args = parser.parse_args()
+    if args.command == "label-import":
+        from core.ai.golden import import_csv
+
+        print(json.dumps(import_csv(args.helper, args.file), indent=2))
+        return 0
     init_db()
+
+    if args.command == "label-export":
+        from pathlib import Path
+
+        from core.ai.golden import export_csv
+
+        out = args.out or str(Path("data") / "labels" / f"{args.helper}.csv")
+        with SessionLocal() as db:
+            n = export_csv(db, args.helper, out, client_id=args.entity, limit=args.limit, include_sample=args.include_sample)
+        print(f"Exported {n} row(s) to {out}. Fill label_score / label_category / label_decision / label_text, then run label-import.")
+        return 0
+
+    if args.command == "migrate-legacy":
+        from core.db.connection import engine
+        from core.db.legacy_migration import migrate_legacy_tables
+
+        print(json.dumps(migrate_legacy_tables(engine, drop=args.drop), indent=2, default=str))
+        return 0
 
     if args.command == "scan-pillar3":
         with SessionLocal() as db:
@@ -90,6 +127,9 @@ def main() -> int:
                 prefer_real=args.real,
                 pass_threshold=args.threshold,
             )
+            from core.workflow.accuracy import store_eval_results
+
+            store_eval_results(db, args.entity, report)
             print(json.dumps(report, indent=2))
             return 0 if report["all_passed"] else 1
 

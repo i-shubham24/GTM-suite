@@ -1,0 +1,17 @@
+{
+ "id": "pm009",
+ "thread_id": "pt009",
+ "from": "Ops <ops@kestrellogistics.com>",
+ "to": "asha@humblesolutions.test",
+ "cc": "",
+ "subject": "WordPress access",
+ "date": "2027-01-05T15:15:00+00:00",
+ "text_body": "Admin access is ready for your team.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Kestrel Logistics",
+ "expected_class": "deal_email"
+}

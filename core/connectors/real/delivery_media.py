@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import httpx
@@ -12,6 +13,7 @@ from core.connectors.base import (
     ConnectorHealth,
     ConnectorSendResult,
 )
+from core.connectors.live_health import probe
 
 
 class YouTubeRealConnector(BaseConnector):
@@ -23,16 +25,14 @@ class YouTubeRealConnector(BaseConnector):
         self.api_key = api_key
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.api_key)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="YouTube Data API v3 configured." if ok else "YOUTUBE_API_KEY missing.",
-            requires_env_vars=["YOUTUBE_API_KEY"],
+        env = ["YOUTUBE_API_KEY"]
+        if not self.api_key:
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="YOUTUBE_API_KEY missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url="https://www.googleapis.com/youtube/v3/videos",
+            params={"part": "id", "chart": "mostPopular", "maxResults": 1, "key": self.api_key},
+            success_detail="YouTube key verified with a 1-unit live call.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
@@ -83,16 +83,13 @@ class PostizRealConnector(BaseConnector):
         self.api_key = api_key
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.api_url and self.api_key)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Postiz API ready for YT/TikTok/IG/LinkedIn/X/FB." if ok else "POSTIZ_API_URL or POSTIZ_API_KEY missing.",
-            requires_env_vars=["POSTIZ_API_URL", "POSTIZ_API_KEY"],
+        env = ["POSTIZ_API_URL", "POSTIZ_API_KEY"]
+        if not (self.api_url and self.api_key):
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="POSTIZ_API_URL or POSTIZ_API_KEY missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url=f"{self.api_url}/public/v1/integrations", headers={"Authorization": self.api_key},
+            success_detail="Postiz key verified with a live call.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
@@ -129,45 +126,50 @@ class TelegramRealConnector(BaseConnector):
         self.chat_id = chat_id
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.bot_token and self.chat_id)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Telegram bot ready for mobile approvals & alerts." if ok else "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing.",
-            requires_env_vars=["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"],
+        env = ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
+        if not (self.bot_token and self.chat_id):
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url=f"https://api.telegram.org/bot{self.bot_token}/getMe",
+            ok=lambda r: r.status_code < 300 and bool((r.json() or {}).get("ok")),
+            success_detail="Telegram bot verified with getMe.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
         return ConnectorFetchResult(service=self.service, origin="live", items=[], warnings=[])
 
     def send(self, *, client_id: str, payload: dict[str, Any]) -> ConnectorSendResult:  # noqa: ARG002
-        text = str(payload.get("text", "")).strip()
-        approval_id = payload.get("approval_id")
-        body: dict[str, Any] = {"chat_id": self.chat_id, "text": text}
-        if approval_id:
-            body["reply_markup"] = {
-                "inline_keyboard": [
-                    [
-                        {"text": "Approve", "callback_data": f"approve:{approval_id}"},
-                        {"text": "Reject", "callback_data": f"reject:{approval_id}"},
-                    ]
-                ]
-            }
-        try:
-            with httpx.Client(timeout=10.0) as client:
-                resp = client.post(f"https://api.telegram.org/bot{self.bot_token}/sendMessage", json=body)
-                resp.raise_for_status()
-                msg_id = str((resp.json().get("result") or {}).get("message_id", ""))
-                return ConnectorSendResult(
-                    service=self.service,
-                    send_mode="api",
-                    confirmed=bool(msg_id),
-                    external_id=msg_id,
-                    detail="Delivered approval/alert card to Telegram.",
+        """Send through core.integrations.telegram_bot. Approval buttons are always signed (never plain ids).
+
+        ``payload`` may carry a ready Bot API payload (``telegram_payload`` with chat_id/text/reply_markup),
+        or plain ``text`` (+ optional ``approval_id`` and ``chat_id``).
+        """
+        from core.integrations.telegram_bot import TelegramSender, build_approval_message
+
+        sender = TelegramSender(self.bot_token)
+        ready = payload.get("telegram_payload")
+        if isinstance(ready, dict) and ready.get("text"):
+            body = dict(ready)
+            body.setdefault("chat_id", payload.get("chat_id") or self.chat_id)
+        else:
+            text = str(payload.get("text", "")).strip()
+            chat_id = payload.get("chat_id") or self.chat_id
+            approval_id = payload.get("approval_id")
+            secret = os.environ.get("TELEGRAM_CALLBACK_SECRET", "").strip()
+            if approval_id and len(secret) >= 16:
+                body = build_approval_message(
+                    item_id=f"ib.{approval_id}", title=str(payload.get("title") or "Item to review"), secret=secret,
+                    chat_id=chat_id, summary=text,
                 )
-        except Exception as exc:  # noqa: BLE001
-            return ConnectorSendResult(service=self.service, send_mode="not_sent", confirmed=False, error=str(exc))
+            else:
+                body = {"chat_id": chat_id, "text": text, "parse_mode": None}
+        res = sender.send_message(body["chat_id"], str(body.get("text", "")), reply_markup=body.get("reply_markup"), parse_mode=body.get("parse_mode"))
+        return ConnectorSendResult(
+            service=self.service,
+            send_mode=res.send_mode,
+            confirmed=res.confirmed,
+            external_id=res.external_id,
+            detail=res.detail,
+            error=res.error,
+        )

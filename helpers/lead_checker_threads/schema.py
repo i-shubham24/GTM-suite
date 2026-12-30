@@ -9,3 +9,5 @@ class OutputSchema(BaseModel):
     reasons: list[str] = Field(default_factory=list)
     tier_signals: list[str] = Field(default_factory=list)
     red_flags: list[str] = Field(default_factory=list)
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)

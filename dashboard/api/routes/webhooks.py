@@ -10,12 +10,10 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from core.ai.runner import HelperRunner
-from core.approvals.service import approve_item, reject_item
 from core.crm.webhooks import process_calcom_booking, verify_calcom_signature
 from core.db.connection import get_db
 from core.db.models import CRMDeal, SuppressionEntry
 from core.models.scope import scoped_select
-from core.workflow.inbox_service import to_ui_item_dict
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
@@ -43,8 +41,29 @@ async def calcom_booking_webhook(
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="Invalid JSON webhook payload.") from exc
 
+    # A signed webhook is the live proof that the Cal.com connection works.
+    from datetime import datetime, timezone
+
+    from core.db.models import ConnectionRecord
+
+    for row in db.query(ConnectionRecord).filter(ConnectionRecord.service == "calcom", ConnectionRecord.mode == "real").all():
+        row.last_live_ok_at = datetime.now(timezone.utc)
+        row.last_checked_at = row.last_live_ok_at
+        row.health_status = "healthy"
+        row.health_detail = "Signed Cal.com webhook received."
+    db.flush()
+
     result = process_calcom_booking(db, payload)
     deal = result.get("deal")
+    inbound: dict[str, Any] = {}
+    if deal is not None and not result.get("cancelled"):
+        try:
+            from core.inbound.calls import on_calcom_booking
+
+            inbound = on_calcom_booking(db, deal, payload)
+        except Exception as exc:  # noqa: BLE001 - the booking itself is already saved
+            db.rollback()
+            inbound = {"error": str(exc)[:200]}
     if deal is None:
         return {
             "received": True,
@@ -62,6 +81,7 @@ async def calcom_booking_webhook(
         "pre_call_brief": deal.pre_call_brief,
         "crm_sync": result["crm_sync"],
         "alert": result["alert"],
+        "inbound": inbound,
     }
 
 
@@ -122,22 +142,82 @@ def outbound_reply_webhook(payload: OutboundReplyWebhookIn, db: Session = Depend
 
 @router.post("/telegram")
 async def telegram_callback_webhook(request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Handle Telegram inline Approve/Reject callback payloads cleanly."""
-    payload = await request.json()
-    cb = payload.get("callback_query") or {}
-    data = str(cb.get("data") or payload.get("data") or "").strip()
-    if ":" not in data:
-        return {"ok": True, "ignored": True}
-    action, id_str = data.split(":", 1)
-    try:
-        approval_id = int(id_str)
-    except ValueError:
-        return {"ok": True, "ignored": True}
+    """Telegram updates: kill-switch commands, signed Approve / Fix / Skip / Stop-all buttons, fix-note replies.
 
-    if action == "approve":
-        item = approve_item(db, approval_id, publish_now=False, reviewed_by="telegram_mobile")
-        return {"ok": True, "approval_id": item.id, "status": to_ui_item_dict(item)["status"]}
-    if action == "reject":
-        item = reject_item(db, approval_id, reason="Rejected via Telegram", reviewed_by="telegram_mobile")
-        return {"ok": True, "approval_id": item.id, "status": to_ui_item_dict(item)["status"]}
-    return {"ok": True, "ignored": True}
+    Buttons are HMAC-signed and bound to the teammate's chat (core.integrations.telegram_bot); unsigned,
+    forged, expired or foreign-chat taps are rejected. Communities buttons (cm. / cmp.) go to the Communities flow.
+    """
+    import os
+
+    expected = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    if expected and request.headers.get("X-Telegram-Bot-Api-Secret-Token", "") != expected:
+        raise HTTPException(status_code=401, detail="Bad Telegram webhook secret.")
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        return {"ok": True, "ignored": True}
+    message = payload.get("message") or {}
+    if isinstance(message, dict) and str(message.get("text") or "").startswith("/"):
+        from core.workflow.telegram_commands import handle_telegram_command
+
+        res = handle_telegram_command(
+            db,
+            str(message.get("text")),
+            chat_id=(message.get("chat") or {}).get("id"),
+            sender=str((message.get("from") or {}).get("username") or (message.get("from") or {}).get("id") or "telegram"),
+        )
+        return {"ok": bool(res.get("ok", True)), **res}
+
+    from core.team.service import teammate_by_chat
+    from core.team.telegram import handle_update, send_payload, send_text
+
+    if isinstance(message, dict) and message.get("reply_to_message"):
+        reply_to = str((message.get("reply_to_message") or {}).get("text") or "")
+        if "#cmp" in reply_to or "#cmf" in reply_to:
+            chat_id = (message.get("chat") or {}).get("id")
+            user = teammate_by_chat(db, chat_id)
+            if user is None:
+                return {"ok": False, "rejected": True, "reason": "This chat is not a teammate's chat."}
+            from pillar3_qa.communities.telegram_flow import handle_text_reply
+
+            try:
+                res = handle_text_reply(db, str(message.get("text") or ""), reply_to, chat_id=chat_id, actor=f"telegram:{user.name}")
+            except (KeyError, PermissionError, ValueError) as exc:
+                db.rollback()
+                return {"ok": False, "reason": str(exc)}
+            cid = user.client_id or user.mailbox_client_id or "humble_solutions"
+            if res.get("payload"):
+                send_payload(db, client_id=cid, user=user, kind="approval", payload=res["payload"], item_ref="communities")
+            elif res.get("message"):
+                send_text(db, client_id=cid, user=user, kind="answer", text=str(res["message"]), item_ref="communities")
+            db.commit()
+            return {"ok": bool(res.get("ok")), "message": res.get("message", ""), "communities": True}
+        return handle_update(db, payload)
+
+    cb = payload.get("callback_query") or {}
+    data = str((cb.get("data") if isinstance(cb, dict) else "") or "")
+    if not data:
+        return {"ok": True, "ignored": True}
+    parts = data.split(":")
+    if len(parts) == 4 and parts[1].startswith(("cm.", "cmp.")):
+        chat_id = ((cb.get("message") or {}).get("chat") or {}).get("id")
+        user = teammate_by_chat(db, chat_id)
+        sender_id = str((cb.get("from") or {}).get("id") or "")
+        if user is None or ((user.telegram_user_id or "").strip() and sender_id != user.telegram_user_id.strip()):
+            return {"ok": False, "rejected": True, "reason": "This chat is not allowed to approve items."}
+        from pillar3_qa.communities.telegram_flow import handle_callback
+
+        try:
+            res = handle_callback(db, data, chat_id=chat_id, client_id=user.client_id or None, actor=f"telegram:{user.name}")
+        except (KeyError, PermissionError, ValueError) as exc:
+            db.rollback()
+            return {"ok": False, "reason": str(exc)}
+        if not res.get("ok"):
+            return {"ok": False, "rejected": True, "reason": res.get("answer", "")}
+        cid = user.client_id or user.mailbox_client_id or "humble_solutions"
+        if res.get("payload"):
+            send_payload(db, client_id=cid, user=user, kind="approval", payload=res["payload"], item_ref=parts[1])
+        db.commit()
+        return {"ok": True, "communities": True, "answer": res.get("answer", "")}
+    if len(parts) != 4:
+        return {"ok": False, "rejected": True, "reason": "Unsigned button data is not accepted."}
+    return handle_update(db, payload)

@@ -4,14 +4,25 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.browser import InternalBrowserCrawler
 from core.config import get_settings
 from core.db.connection import get_db
-from core.db.models import InboxItemRecord, QACommunityDirectory, QAOpportunity, QAOutcome, QASetting, QASource, QAWatchlist, RunRecord, SubstackDigest
+from core.db.models import (
+    FindRecord,
+    InboxItemRecord,
+    OpportunityRecord,
+    OutcomeRecord,
+    QACommunityDirectory,
+    QASetting,
+    QASource,
+    QAWatchlist,
+    RunRecord,
+    SubstackDigest,
+)
 from core.workflow.inbox_service import get_platform_safety_snapshot, to_ui_item_dict
 from dashboard.api.auth import require_auth
 from dashboard.api.schemas import (
@@ -180,10 +191,10 @@ def capture_thread(
         "drafted": result["drafted"],
         "opportunity": {
             "id": opp.id,
-            "intent_score": opp.intent_score,
-            "intent_category": opp.intent_category,
+            "intent_score": opp.score,
+            "intent_category": _category_for(opp.score),
             "matched_service": opp.matched_service,
-            "triage_rationale": opp.triage_rationale,
+            "triage_rationale": "; ".join(opp.reasons_json or []),
             "status": opp.status,
         }
         if opp
@@ -200,32 +211,54 @@ def list_opportunities(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> list[dict]:
-    stmt = select(QAOpportunity).order_by(QAOpportunity.discovered_at.desc()).limit(limit)
+    """Communities opportunities read from the shared finds + opportunities tables."""
+    stmt = (
+        select(OpportunityRecord, FindRecord)
+        .join(FindRecord, FindRecord.id == OpportunityRecord.find_id)
+        .where(OpportunityRecord.pillar == "communities")
+        .order_by(FindRecord.created_at.desc(), OpportunityRecord.id.desc())
+        .limit(limit)
+    )
     if entity_id:
-        stmt = stmt.where(QAOpportunity.entity_id == entity_id)
+        stmt = stmt.where(OpportunityRecord.client_id == entity_id)
     if status and status != "all":
-        stmt = stmt.where(QAOpportunity.status == status)
-    opps = db.scalars(stmt).all()
+        legacy_alias = {"new": ("found",), "filtered_out": ("skipped",), "qualified_queued": ("qualified",)}
+        stmt = stmt.where(OpportunityRecord.status.in_(legacy_alias.get(status, (status,))))
+    rows = db.execute(stmt).all()
+    case_ids = {
+        i.opportunity_id: i.matched_case_study_id
+        for i in db.scalars(
+            select(InboxItemRecord).where(InboxItemRecord.opportunity_id.in_([o.id for o, _ in rows] or [-1]))
+        ).all()
+    }
     return [
         {
             "id": o.id,
-            "platform": o.platform,
-            "title": o.title,
-            "body": o.body,
-            "url": o.url,
-            "author": o.author,
-            "intent_score": o.intent_score,
-            "intent_category": o.intent_category,
+            "platform": f.platform,
+            "title": f.title,
+            "body": f.body,
+            "url": f.url,
+            "author": str((f.raw_json or {}).get("author") or "anonymous"),
+            "intent_score": o.score,
+            "intent_category": _category_for(o.score),
             "matched_service": o.matched_service,
-            "matched_case_study_id": o.matched_case_study_id,
-            "triage_rationale": o.triage_rationale,
-            "region_match": o.region_match,
-            "origin": o.origin,
+            "matched_case_study_id": case_ids.get(o.id, ""),
+            "triage_rationale": "; ".join(o.reasons_json or []),
+            "region_match": o.region,
+            "origin": f.origin,
             "status": o.status,
-            "discovered_at": o.discovered_at,
+            "discovered_at": f.created_at,
         }
-        for o in opps
+        for o, f in rows
     ]
+
+
+def _category_for(score: int) -> str:
+    if score >= 8:
+        return "high_intent"
+    if score >= 4:
+        return "medium_review"
+    return "low_intent"
 
 
 @router.get("/radar")
@@ -261,13 +294,18 @@ def get_pillar3_radar(
             select(func.count(QASource.id)).where(QASource.entity_id == entity_id, QASource.platform == plat, QASource.enabled.is_(True))
         ) or 0
         total_opps = db.scalar(
-            select(func.count(QAOpportunity.id)).where(QAOpportunity.entity_id == entity_id, QAOpportunity.platform == plat)
+            select(func.count(FindRecord.id)).where(
+                FindRecord.client_id == entity_id, FindRecord.pillar == "communities", FindRecord.platform == plat
+            )
         ) or 0
         qualified_opps = db.scalar(
-            select(func.count(QAOpportunity.id)).where(
-                QAOpportunity.entity_id == entity_id,
-                QAOpportunity.platform == plat,
-                QAOpportunity.intent_score >= settings_out["min_intent_score"],
+            select(func.count(OpportunityRecord.id))
+            .join(FindRecord, FindRecord.id == OpportunityRecord.find_id)
+            .where(
+                OpportunityRecord.client_id == entity_id,
+                OpportunityRecord.pillar == "communities",
+                FindRecord.platform == plat,
+                OpportunityRecord.score >= settings_out["min_intent_score"],
             )
         ) or 0
         pending_items = db.scalar(
@@ -517,45 +555,67 @@ def list_outcomes(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> list[dict]:
-    stmt = select(QAOutcome).order_by(QAOutcome.logged_at.desc()).limit(50)
+    """Communities outcomes read from the shared outcomes table (stage details kept in metadata)."""
+    stmt = (
+        select(OutcomeRecord)
+        .join(OpportunityRecord, OpportunityRecord.id == OutcomeRecord.opportunity_id)
+        .where(OpportunityRecord.pillar == "communities")
+        .order_by(OutcomeRecord.recorded_at.desc())
+        .limit(50)
+    )
     if entity_id:
-        app_ids = select(InboxItemRecord.id).where(InboxItemRecord.client_id == entity_id)
-        opp_ids = select(QAOpportunity.id).where(QAOpportunity.entity_id == entity_id)
-        stmt = stmt.where(or_(QAOutcome.approval_id.in_(app_ids), QAOutcome.opportunity_id.in_(opp_ids)))
-    rows = db.scalars(stmt).all()
-    return [
-        {
-            "id": r.id,
-            "approval_id": r.approval_id,
-            "opportunity_id": r.opportunity_id,
-            "platform": r.platform,
-            "outcome_stage": r.outcome_stage,
-            "utm_link": r.utm_link,
-            "notes": r.notes,
-            "deal_id": r.deal_id,
-            "logged_at": r.logged_at,
-        }
-        for r in rows
-    ]
+        stmt = stmt.where(OutcomeRecord.client_id == entity_id)
+    return [_outcome_dict(r) for r in db.scalars(stmt).all()]
+
+
+def _outcome_dict(r: OutcomeRecord) -> dict:
+    meta = r.metadata_json or {}
+    return {
+        "id": r.id,
+        "approval_id": meta.get("approval_id"),
+        "opportunity_id": r.opportunity_id,
+        "platform": meta.get("platform", ""),
+        "outcome_stage": meta.get("outcome_stage", "posted"),
+        "utm_link": meta.get("utm_link", ""),
+        "notes": meta.get("notes", ""),
+        "deal_id": meta.get("deal_id"),
+        "logged_at": r.recorded_at,
+    }
 
 
 @router.post("/outcomes", status_code=201)
 def create_outcome(payload: QAOutcomeCreateRequest, db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict:
-    row = QAOutcome(**payload.model_dump())
+    opp_id = payload.opportunity_id
+    client_id = ""
+    if payload.approval_id is not None:
+        item = db.get(InboxItemRecord, payload.approval_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Inbox item not found.")
+        opp_id = opp_id or item.opportunity_id
+        client_id = item.client_id
+    opp = db.get(OpportunityRecord, opp_id) if opp_id else None
+    if opp is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found.")
+    client_id = client_id or opp.client_id
+    stage = payload.outcome_stage
+    row = OutcomeRecord(
+        client_id=client_id,
+        opportunity_id=opp.id,
+        replied=stage in ("op_replied", "dm_started", "call_booked", "won"),
+        call_booked=stage in ("call_booked", "won"),
+        metadata_json={
+            "approval_id": payload.approval_id,
+            "platform": payload.platform,
+            "outcome_stage": stage,
+            "utm_link": payload.utm_link,
+            "notes": payload.notes,
+            "deal_id": payload.deal_id,
+        },
+    )
     db.add(row)
     db.commit()
     db.refresh(row)
-    return {
-        "id": row.id,
-        "approval_id": row.approval_id,
-        "opportunity_id": row.opportunity_id,
-        "platform": row.platform,
-        "outcome_stage": row.outcome_stage,
-        "utm_link": row.utm_link,
-        "notes": row.notes,
-        "deal_id": row.deal_id,
-        "logged_at": row.logged_at,
-    }
+    return _outcome_dict(row)
 
 
 @router.get("/digests")
@@ -650,13 +710,15 @@ def check_opportunity_thread_activity(
     _user: str = Depends(require_auth),
 ) -> dict:
     """Inspect a public opportunity thread URL to check live reply/comment warmth."""
-    opp = db.get(QAOpportunity, opp_id)
+    opp = db.get(OpportunityRecord, opp_id)
     if opp is None:
         raise HTTPException(status_code=404, detail="Opportunity not found.")
-    if not opp.url:
+    find = db.get(FindRecord, opp.find_id)
+    thread_url = find.url if find else ""
+    if not thread_url:
         return {"opportunity_id": opp.id, "reachable": False, "excerpt": "", "note": "No public URL recorded for this thread."}
     try:
-        crawled = InternalBrowserCrawler().fetch_public_page(opp.url, prefer_chromium=False)
+        crawled = InternalBrowserCrawler().fetch_public_page(thread_url, prefer_chromium=False)
         return {
             "opportunity_id": opp.id,
             "reachable": not crawled.gated,

@@ -1,0 +1,17 @@
+{
+ "id": "pm028",
+ "thread_id": "pt028",
+ "from": "Dana Wu <lumen.owner@gmail.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: Menu page",
+ "date": "2027-01-08T15:15:00+00:00",
+ "text_body": "Looks great.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Lumen Cafe",
+ "expected_class": "deal_email"
+}

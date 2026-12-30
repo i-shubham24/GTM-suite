@@ -1,0 +1,17 @@
+{
+ "id": "pm013",
+ "thread_id": "pt013",
+ "from": "Someone Else <lumen.fan@gmail.com>",
+ "to": "kabir@humblesolutions.test",
+ "cc": "",
+ "subject": "Love your posts",
+ "date": "2027-01-06T12:15:00+00:00",
+ "text_body": "Great post about cafe websites, keep it up.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

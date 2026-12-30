@@ -1,0 +1,17 @@
+{
+ "id": "pm035",
+ "thread_id": "pt035",
+ "from": "Jen Holt <jen.holt@gmail.com>",
+ "to": "nisha@humblesolutions.test",
+ "cc": "",
+ "subject": "quick question",
+ "date": "2027-01-07T23:15:00+00:00",
+ "text_body": "What is your price for a 5 page website?",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "inbound_lead"
+}

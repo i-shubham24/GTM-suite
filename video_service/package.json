@@ -1,0 +1,30 @@
+{
+  "name": "gtm-video-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Remotion templates and a small render server for the GTM Suite Content pillar.",
+  "type": "commonjs",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "server": "tsx src/server.ts",
+    "render:sample": "remotion render src/index.ts Vertical916 out/sample-vertical.mp4 --props=samples/sample-props.json"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "express": "5.1.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.2.3",
+    "tsx": "4.23.18",
+    "typescript": "5.9.3"
+  }
+}

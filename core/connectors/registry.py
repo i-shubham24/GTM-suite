@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -23,7 +23,7 @@ CONNECTOR_CATALOG: list[dict[str, Any]] = [
     {"service": "gemini", "display_name": "Gemini API", "category": "ai", "env_vars": ["GEMINI_API_KEY"], "notes": "Fast scoring, extraction & bulk checks"},
     {"service": "search_api", "display_name": "Web Search API", "category": "discovery", "env_vars": ["BRAVE_SEARCH_API_KEY"], "notes": "Replaces dead Reddit RSS for community search"},
     {"service": "freelancer", "display_name": "Freelancer.com API", "category": "discovery", "env_vars": ["FREELANCER_OAUTH_TOKEN"], "notes": "Official public project search"},
-    {"service": "upwork", "display_name": "Upwork Email Alerts / GraphQL", "category": "discovery", "env_vars": ["UPWORK_CLIENT_ID", "UPWORK_ALERT_WEBHOOK_URL"], "notes": "RSS ended Aug 2024; requires GraphQL token + email-alert feed"},
+    {"service": "upwork", "display_name": "Upwork Email Alerts / GraphQL", "category": "discovery", "env_vars": ["UPWORK_ALERT_GMAIL_LABEL", "GMAIL_ACCESS_TOKEN"], "notes": "RSS ended Aug 2024; reads saved-search alert emails from a Gmail label (GraphQL later)"},
     {"service": "youtube", "display_name": "YouTube Data API v3", "category": "discovery", "env_vars": ["YOUTUBE_API_KEY"], "notes": "Real channel medians and topic stats"},
     {"service": "postiz", "display_name": "Postiz Social Scheduler", "category": "delivery", "env_vars": ["POSTIZ_API_URL", "POSTIZ_API_KEY"], "notes": "Publishes YT, TikTok, IG, LinkedIn, X, FB"},
     {"service": "apollo", "display_name": "Apollo Lead Data", "category": "discovery", "env_vars": ["APOLLO_API_KEY"], "notes": "Verified B2B ICP companies and contacts"},
@@ -36,6 +36,8 @@ CONNECTOR_CATALOG: list[dict[str, Any]] = [
     {"service": "heygen", "display_name": "HeyGen Avatar", "category": "video", "env_vars": ["HEYGEN_API_KEY"], "notes": "AI avatar talking-head renders"},
     {"service": "pexels", "display_name": "Pexels Stock B-Roll", "category": "video", "env_vars": ["PEXELS_API_KEY"], "notes": "Non-camera background footage"},
     {"service": "telegram", "display_name": "Telegram Bot", "category": "delivery", "env_vars": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"], "notes": "Mobile approvals, pre-call briefs, failure alerts"},
+    {"service": "gmail", "display_name": "Gmail (team mailboxes)", "category": "team_backbone", "env_vars": ["GOOGLE_TOKEN_FILE"], "notes": "Reads alerts, replies and inbound leads; sends approved replies only after all checks"},
+    {"service": "google_calendar", "display_name": "Google Calendar", "category": "team_backbone", "env_vars": ["GOOGLE_TOKEN_FILE"], "notes": "Meetings -> deal activity, stage rules and pre-call briefs (read-only)"},
     {"service": "calcom", "display_name": "Cal.com Bookings", "category": "crm", "env_vars": ["CALCOM_WEBHOOK_SECRET"], "notes": "Inbound call webhooks -> Deals"},
     {"service": "twenty_crm", "display_name": "Twenty / HubSpot CRM", "category": "crm", "env_vars": ["TWENTY_CRM_URL"], "notes": "Optional external CRM sync"},
 ]
@@ -55,7 +57,22 @@ def _resolve_secret(env_var: str, config_json: dict[str, Any] | None = None) -> 
     return os.environ.get(env_var, "").strip()
 
 
+LIVE_CHECK_TTL = timedelta(hours=12)
+
+
+def _as_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def live_check_is_fresh(row: ConnectionRecord) -> bool:
+    ok_at = _as_utc(row.last_live_ok_at)
+    return bool(ok_at and utcnow() - ok_at < LIVE_CHECK_TTL and row.health_status == "healthy")
+
+
 def evaluate_health(row: ConnectionRecord) -> ConnectorHealth:
+    """Status from saved state only (no network). Real + keys present is "healthy" ONLY after a recent live test."""
     spec = CATALOG_BY_SERVICE.get(row.service, {})
     req_vars: list[str] = list(spec.get("env_vars", []))
     missing = [var for var in req_vars if not _resolve_secret(var, row.config_json)]
@@ -73,7 +90,7 @@ def evaluate_health(row: ConnectionRecord) -> ConnectorHealth:
         )
 
     if missing:
-        status_label = "incomplete" if row.service == "upwork" else "missing_key"
+        status_label = "not_configured" if row.service == "upwork" else "missing_key"
         return ConnectorHealth(
             service=row.service,
             display_name=row.display_name or spec.get("display_name", row.service),
@@ -85,16 +102,61 @@ def evaluate_health(row: ConnectionRecord) -> ConnectorHealth:
             requires_env_vars=req_vars,
         )
 
+    if live_check_is_fresh(row):
+        return ConnectorHealth(
+            service=row.service,
+            display_name=row.display_name or spec.get("display_name", row.service),
+            category=row.category or spec.get("category", "connector"),
+            mode="real",
+            healthy=True,
+            status="healthy",
+            detail=row.health_detail or f"{row.display_name or row.service}: live test passed",
+            requires_env_vars=req_vars,
+        )
+    if row.health_status in ("error", "not_configured", "unverified") and row.last_checked_at is not None:
+        return ConnectorHealth(
+            service=row.service,
+            display_name=row.display_name or spec.get("display_name", row.service),
+            category=row.category or spec.get("category", "connector"),
+            mode="real",
+            healthy=False,
+            status=row.health_status,
+            detail=row.health_detail,
+            requires_env_vars=req_vars,
+        )
     return ConnectorHealth(
         service=row.service,
         display_name=row.display_name or spec.get("display_name", row.service),
         category=row.category or spec.get("category", "connector"),
         mode="real",
-        healthy=True,
-        status="healthy",
-        detail=f"{row.display_name or row.service}: real ✓",
+        healthy=False,
+        status="unverified",
+        detail="Key saved; waiting for a live test call (press Check).",
         requires_env_vars=req_vars,
     )
+
+
+def run_live_check(row: ConnectionRecord) -> ConnectorHealth:
+    """Make the lightweight live test call for this connection and store the result on the row."""
+    from core.connectors.live_health import live_health_for
+
+    spec = CATALOG_BY_SERVICE.get(row.service, {})
+    base = evaluate_health(row)
+    if base.mode == "practice" or base.status in ("missing_key",):
+        return base
+    health = live_health_for(
+        row.service,
+        lambda var: _resolve_secret(var, row.config_json),
+        display_name=row.display_name or spec.get("display_name", row.service),
+        category=row.category or spec.get("category", "connector"),
+    )
+    now = utcnow()
+    row.last_checked_at = now
+    row.health_status = health.status
+    row.health_detail = health.detail
+    if health.healthy:
+        row.last_live_ok_at = now
+    return health
 
 
 def sync_client_connections(db: Session, client_id: str) -> list[ConnectionRecord]:
@@ -116,11 +178,14 @@ def sync_client_connections(db: Session, client_id: str) -> list[ConnectionRecor
                 display_name=entry["display_name"],
                 category=entry["category"],
                 mode="real" if has_keys and entry["env_vars"] else "practice",
-                health_status="healthy" if has_keys and entry["env_vars"] else "practice",
+                health_status="unverified" if has_keys and entry["env_vars"] else "practice",
                 health_detail=entry["notes"],
                 config_json={},
             )
             db.add(row)
+        if row.mode == "real" and live_check_is_fresh(row):
+            created_or_updated.append(row)
+            continue
         health = evaluate_health(row)
         row.health_status = health.status
         row.health_detail = health.detail
@@ -176,9 +241,12 @@ def toggle_connection_mode(
                 merged[k] = str(v).strip()
         row.config_json = merged
 
+    if config_updates or row.mode != mode:
+        row.last_live_ok_at = None  # new key or mode: must pass a fresh live test
+        row.health_status = "unverified"
     row.mode = mode
     row.last_checked_at = utcnow()
-    health = evaluate_health(row)
+    health = run_live_check(row) if mode == "real" else evaluate_health(row)
     row.health_status = health.status
     row.health_detail = health.detail
     db.commit()
@@ -203,10 +271,13 @@ def check_connection_health(db: Session, *, client_id: str, service: str) -> Con
     ).first()
     if row is None:
         raise ValueError(f"Unknown service '{service}'")
-    health = evaluate_health(row)
-    row.health_status = health.status
-    row.health_detail = health.detail
-    row.last_checked_at = utcnow()
+    if row.mode == "real" and not live_check_is_fresh(row):
+        health = run_live_check(row)
+    else:
+        health = evaluate_health(row)
+        row.health_status = health.status
+        row.health_detail = health.detail
+        row.last_checked_at = row.last_checked_at or utcnow()
     db.commit()
     return health
 
@@ -217,7 +288,7 @@ def is_practice_mode_active(db: Session, client_id: str) -> dict[str, Any]:
     rows = sync_client_connections(db, cid)
     practice = [r.service for r in rows if r.mode == "practice"]
     real = [r.service for r in rows if r.mode == "real" and r.health_status == "healthy"]
-    missing = [r.service for r in rows if r.mode == "real" and r.health_status == "missing_key"]
+    missing = [r.service for r in rows if r.mode == "real" and r.health_status in ("missing_key", "not_configured")]
     return {
         "client_id": cid,
         "in_practice": bool(practice) or len(real) == 0,

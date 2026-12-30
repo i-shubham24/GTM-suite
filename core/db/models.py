@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Index,
     Text,
     UniqueConstraint,
 )
@@ -42,6 +43,7 @@ class EntityRecord(Base):
     offer_profile_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     brand_voice: Mapped[str] = mapped_column(Text, default="")
     monthly_ai_budget_usd: Mapped[float] = mapped_column(Float, default=65.0)
+    daily_ai_budget_usd: Mapped[float] = mapped_column(Float, default=5.0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -60,64 +62,6 @@ class QASource(Base):
     config_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class QAOpportunity(Base):
-    __tablename__ = "qa_opportunities"
-    __table_args__ = (UniqueConstraint("platform", "external_id", name="uq_qa_opp_platform_ext"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    entity_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
-    source_id: Mapped[int | None] = mapped_column(ForeignKey("qa_sources.id", ondelete="SET NULL"), nullable=True)
-    external_id: Mapped[str] = mapped_column(String(256), nullable=False)
-    platform: Mapped[str] = mapped_column(String(32), index=True)
-    url: Mapped[str] = mapped_column(String(1024), default="")
-    author: Mapped[str] = mapped_column(String(128), default="anonymous")
-    title: Mapped[str] = mapped_column(String(512), default="")
-    body: Mapped[str] = mapped_column(Text, default="")
-    intent_score: Mapped[int] = mapped_column(Integer, default=0, index=True)
-    intent_category: Mapped[str] = mapped_column(String(64), default="pending")
-    matched_service: Mapped[str] = mapped_column(String(64), default="")
-    matched_case_study_id: Mapped[str] = mapped_column(String(64), default="")
-    triage_rationale: Mapped[str] = mapped_column(Text, default="")
-    region_match: Mapped[str] = mapped_column(String(64), default="global")
-    origin: Mapped[str] = mapped_column(String(24), default="live")
-    status: Mapped[str] = mapped_column(String(32), default="new", index=True)
-    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    raw_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-
-
-class ApprovalItem(Base):
-    __tablename__ = "approval_queue"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    pillar: Mapped[str] = mapped_column(String(32), index=True)
-    entity_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), index=True)
-    source_ref: Mapped[str] = mapped_column(String(128), default="")
-    opportunity_id: Mapped[int | None] = mapped_column(
-        ForeignKey("qa_opportunities.id", ondelete="SET NULL"), nullable=True
-    )
-    platform: Mapped[str] = mapped_column(String(32), index=True)
-    channel_label: Mapped[str] = mapped_column(String(160), default="")
-    source_url: Mapped[str] = mapped_column(String(1024), default="")
-    title: Mapped[str] = mapped_column(String(512), default="")
-    context_preview: Mapped[str] = mapped_column(Text, default="")
-    draft_text: Mapped[str] = mapped_column(Text, default="")
-    edited_text: Mapped[str] = mapped_column(Text, default="")
-    matched_case_study_id: Mapped[str] = mapped_column(String(64), default="")
-    intent_score: Mapped[int] = mapped_column(Integer, default=0)
-    safety_flags_json: Mapped[list[str]] = mapped_column(JSON, default=list)
-    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
-    origin: Mapped[str] = mapped_column(String(24), default="manual")  # live | sample | manual | import
-    ai_mode: Mapped[str] = mapped_column(String(24), default="practice")  # real | practice | none
-    send_mode: Mapped[str] = mapped_column(String(24), default="not_sent")  # api | manual | not_sent
-    reviewer_notes: Mapped[str] = mapped_column(Text, default="")
-    reviewed_by: Mapped[str] = mapped_column(String(64), default="")
-    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    publish_result_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class SubstackDigest(Base):
@@ -151,23 +95,6 @@ class LLMRun(Base):
     status: Mapped[str] = mapped_column(String(32), default="ok")
     error_message: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class PipelineRun(Base):
-    __tablename__ = "pipeline_runs"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    pillar: Mapped[str] = mapped_column(String(32), index=True)
-    entity_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), index=True)
-    trigger: Mapped[str] = mapped_column(String(32), default="manual")
-    ingested_count: Mapped[int] = mapped_column(Integer, default=0)
-    triaged_count: Mapped[int] = mapped_column(Integer, default=0)
-    qualified_count: Mapped[int] = mapped_column(Integer, default=0)
-    drafted_count: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(String(32), default="completed")
-    summary: Mapped[str] = mapped_column(Text, default="")
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 # --- Reserved Schema Interfaces for Pillar 2 (Content Engine) & Pillar 4 (Outbound) ---
@@ -337,26 +264,6 @@ class QACommunityDirectory(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class QAOutcome(Base):
-    """Post-dispatch engagement & attribution outcomes closing the Pillar 3 feedback loop."""
-
-    __tablename__ = "qa_outcomes"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    approval_id: Mapped[int | None] = mapped_column(
-        ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    opportunity_id: Mapped[int | None] = mapped_column(
-        ForeignKey("qa_opportunities.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    platform: Mapped[str] = mapped_column(String(32), default="reddit")
-    outcome_stage: Mapped[str] = mapped_column(String(32), default="posted")  # posted | op_replied | dm_started | call_booked | won
-    utm_link: Mapped[str] = mapped_column(String(1024), default="")
-    notes: Mapped[str] = mapped_column(Text, default="")
-    deal_id: Mapped[int | None] = mapped_column(ForeignKey("crm_deals.id", ondelete="SET NULL"), nullable=True)
-    logged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
 # --- Pillar 2 (2. Content: Camera & Non Camera) Workbench Models ---
 
 
@@ -476,6 +383,18 @@ class UserAccount(Base):
     password_hash: Mapped[str] = mapped_column(String(256), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Sprint 2 team backbone: one of the 5 teammate roles (founder | sales | freelance |
+    # content_communities | ops_inbound); empty for partner / legacy accounts.
+    team_role: Mapped[str] = mapped_column(String(32), default="", index=True)
+    telegram_chat_id: Mapped[str] = mapped_column(String(64), default="")
+    telegram_user_id: Mapped[str] = mapped_column(String(64), default="")
+    gmail_address: Mapped[str] = mapped_column(String(256), default="")
+    gmail_query: Mapped[str] = mapped_column(String(256), default="")  # Gmail search for new mail, e.g. "in:inbox newer_than:2d"
+    gmail_label: Mapped[str] = mapped_column(String(128), default="GTM/Processed")  # label added after processing
+    gmail_token_file: Mapped[str] = mapped_column(String(512), default="")  # path to this mailbox's OAuth token file (never the token)
+    mailbox_client_id: Mapped[str] = mapped_column(String(64), default="")  # workspace this mailbox feeds (empty = home client)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    backup_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ConnectionRecord(Base):
@@ -494,6 +413,7 @@ class ConnectionRecord(Base):
     health_detail: Mapped[str] = mapped_column(Text, default="")
     config_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_live_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -609,6 +529,12 @@ class InboxItemRecord(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     publish_result_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    workflow: Mapped[str] = mapped_column(String(64), default="", index=True)
+    task_key: Mapped[str] = mapped_column(String(48), default="", index=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    automation_level: Mapped[str] = mapped_column(String(4), default="L2")  # level the item was routed at
+    violations_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    second_opinion_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -617,6 +543,7 @@ class SendRecord(Base):
     """Actual outbound/community/social delivery record."""
 
     __tablename__ = "sends"
+    __table_args__ = (Index("uq_sends_idempotency_key", "idempotency_key", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
@@ -632,6 +559,8 @@ class SendRecord(Base):
     live_url: Mapped[str] = mapped_column(String(1024), default="")
     external_message_id: Mapped[str] = mapped_column(String(256), default="")
     error: Mapped[str] = mapped_column(Text, default="")
+    # client + lead/item + campaign + step; NULL for manual hand-offs and failed attempts (retry allowed)
+    idempotency_key: Mapped[str | None] = mapped_column(String(256), nullable=True)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -794,3 +723,220 @@ class LearningSuggestion(Base):
     status: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | approved | dismissed
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+# --- Sprint 0/1: time audit, golden sets, accuracy system ---
+
+
+class TimeLog(Base):
+    """Sprint 0 time audit: minutes a teammate spent on one Section C task."""
+
+    __tablename__ = "time_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    teammate: Mapped[str] = mapped_column(String(96), index=True)
+    task_key: Mapped[str] = mapped_column(String(48), index=True)
+    minutes: Mapped[int] = mapped_column(Integer, default=0)
+    tool_used: Mapped[str] = mapped_column(String(128), default="")
+    log_date: Mapped[str] = mapped_column(String(10), index=True)  # YYYY-MM-DD
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AutomationLevel(Base):
+    """Per-client automation level (L1 assist, L2 one-tap approve, L3 auto + spot-check) for one task."""
+
+    __tablename__ = "automation_levels"
+    __table_args__ = (UniqueConstraint("client_id", "task_key", name="uq_automation_level_client_task"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    task_key: Mapped[str] = mapped_column(String(48), index=True)
+    level: Mapped[str] = mapped_column(String(4), default="L2")
+    confidence_threshold: Mapped[float] = mapped_column(Float, default=0.8)
+    note: Mapped[str] = mapped_column(Text, default="")
+    updated_by: Mapped[str] = mapped_column(String(64), default="system")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ControlFlag(Base):
+    """Kill switches: global "stop all sending" (client_id='*') and per-workflow pause."""
+
+    __tablename__ = "control_flags"
+    __table_args__ = (UniqueConstraint("client_id", "flag", name="uq_control_flag_client_flag"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(String(64), default="*", index=True)
+    flag: Mapped[str] = mapped_column(String(96), index=True)  # stop_all_sending | pause:<workflow>
+    active: Mapped[bool] = mapped_column(Boolean, default=False)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    set_by: Mapped[str] = mapped_column(String(64), default="operator")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class SpotCheck(Base):
+    """Random 10% sample of L3 actions reviewed weekly by the task owner."""
+
+    __tablename__ = "spot_checks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    task_key: Mapped[str] = mapped_column(String(48), index=True)
+    inbox_item_id: Mapped[int | None] = mapped_column(ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True, index=True)
+    week_label: Mapped[str] = mapped_column(String(16), index=True)
+    result: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending | ok | error
+    note: Mapped[str] = mapped_column(Text, default="")
+    checked_by: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EditPair(Base):
+    """Before/after pair captured when a human edits a draft before approving (weekly learning input)."""
+
+    __tablename__ = "edit_pairs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    inbox_item_id: Mapped[int | None] = mapped_column(ForeignKey("inbox_items.id", ondelete="SET NULL"), nullable=True, index=True)
+    draft_id: Mapped[int | None] = mapped_column(ForeignKey("drafts.id", ondelete="SET NULL"), nullable=True)
+    task_key: Mapped[str] = mapped_column(String(48), default="", index=True)
+    kind: Mapped[str] = mapped_column(String(32), default="reply")
+    before_text: Mapped[str] = mapped_column(Text, default="")
+    after_text: Mapped[str] = mapped_column(Text, default="")
+    editor: Mapped[str] = mapped_column(String(64), default="operator")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AlertRecord(Base):
+    """Monitoring alert (run failure, connector error, cost cap, demotion) logged and pushed to Telegram."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(String(64), default="*", index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)  # run_failed | connector_error | cost_cap | demotion | kill_switch
+    severity: Mapped[str] = mapped_column(String(16), default="warning")
+    message: Mapped[str] = mapped_column(Text, default="")
+    delivered_via: Mapped[str] = mapped_column(String(24), default="practice_log")  # telegram | practice_log | failed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class EvalResult(Base):
+    """Last hold-out evaluation per helper (feeds the AI Accuracy view)."""
+
+    __tablename__ = "eval_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    helper_name: Mapped[str] = mapped_column(String(64), index=True)
+    evaluated_set: Mapped[str] = mapped_column(String(24), default="holdout")  # holdout | examples
+    label_source: Mapped[str] = mapped_column(String(24), default="author_written")  # human_labelled | author_written
+    ai_mode: Mapped[str] = mapped_column(String(24), default="practice")
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[int] = mapped_column(Integer, default=0)
+    accuracy: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class DealActivity(Base):
+    """Sprint 2 auto CRM logging: one row per email / meeting / stage move / brief on a deal."""
+
+    __tablename__ = "deal_activities"
+    __table_args__ = (UniqueConstraint("client_id", "source", "external_id", name="uq_deal_activity_source"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    deal_id: Mapped[int] = mapped_column(ForeignKey("crm_deals.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32), default="note")  # email_in | email_out | meeting | stage_move | brief | call_summary | note
+    source: Mapped[str] = mapped_column(String(32), default="manual")  # gmail | calendar | calcom | rule | inbound | manual
+    external_id: Mapped[str] = mapped_column(String(256), default="")
+    subject: Mapped[str] = mapped_column(String(512), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    actor: Mapped[str] = mapped_column(String(128), default="")
+    match_rule: Mapped[str] = mapped_column(String(64), default="")  # company_domain | full_email | manual
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MailIngestRecord(Base):
+    """Idempotency log for the Gmail ingest job: one row per (client, mailbox, Gmail message id)."""
+
+    __tablename__ = "mail_ingest_log"
+    __table_args__ = (UniqueConstraint("client_id", "mailbox", "message_id", name="uq_mail_ingest_message"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    mailbox: Mapped[str] = mapped_column(String(256), default="", index=True)
+    message_id: Mapped[str] = mapped_column(String(256), default="")
+    thread_id: Mapped[str] = mapped_column(String(256), default="")
+    sender: Mapped[str] = mapped_column(String(256), default="")
+    subject: Mapped[str] = mapped_column(String(512), default="")
+    classification: Mapped[str] = mapped_column(String(32), default="ignored")  # job_alert | thread_reply | inbound_lead | deal_email | ignored
+    result_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    labeled: Mapped[bool] = mapped_column(Boolean, default=False)
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class TelegramMessageLog(Base):
+    """Every Telegram payload the tool sends (or would send in Practice Mode) per teammate."""
+
+    __tablename__ = "telegram_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(String(64), default="*", index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    chat_id: Mapped[str] = mapped_column(String(64), default="")
+    kind: Mapped[str] = mapped_column(String(32), default="alert", index=True)  # approval | digest | alert | inbound_alert | brief | prompt | answer
+    item_ref: Mapped[str] = mapped_column(String(64), default="", index=True)
+    text_preview: Mapped[str] = mapped_column(Text, default="")
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    delivered_via: Mapped[str] = mapped_column(String(24), default="practice_log")  # telegram | practice_log | failed | no_chat
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class InboundLead(Base):
+    """Sprint 3 Inbound Desk: one row per lead from any source, with reply timing and gate result."""
+
+    __tablename__ = "inbound_leads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    source: Mapped[str] = mapped_column(String(24), default="form", index=True)  # form | gmail | calcom | whatsapp | manual
+    external_ref: Mapped[str] = mapped_column(String(256), default="", index=True)
+    contact_name: Mapped[str] = mapped_column(String(160), default="")
+    contact_email: Mapped[str] = mapped_column(String(256), default="", index=True)
+    phone: Mapped[str] = mapped_column(String(48), default="")
+    company: Mapped[str] = mapped_column(String(256), default="")
+    service: Mapped[str] = mapped_column(String(128), default="")
+    inquiry_type: Mapped[str] = mapped_column(String(32), default="other")
+    message: Mapped[str] = mapped_column(Text, default="")
+    origin: Mapped[str] = mapped_column(String(24), default="live")  # live | sample | manual
+    status: Mapped[str] = mapped_column(String(24), default="new", index=True)  # new | replied | waiting | booked | closed
+    tier: Mapped[int] = mapped_column(Integer, default=2)
+    may_ai_speak: Mapped[bool] = mapped_column(Boolean, default=False)
+    handoff_reason: Mapped[str] = mapped_column(Text, default="")
+    gate_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    find_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    inbox_item_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    deal_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    owner_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    backup_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    after_hours: Mapped[bool] = mapped_column(Boolean, default=False)
+    reply_window_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    first_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    first_reply_by: Mapped[str] = mapped_column(String(24), default="")  # ai | human
+    first_reply_text: Mapped[str] = mapped_column(Text, default="")
+    human_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    booked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    breached: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    breach_owner_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    breach_backup_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    wa_link: Mapped[str] = mapped_column(String(256), default="")
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

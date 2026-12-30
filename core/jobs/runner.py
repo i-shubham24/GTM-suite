@@ -37,7 +37,12 @@ WORKFLOW_PILLARS: dict[str, str] = {
     "offline_shop_scan": "offline",
     "inbound_desk": "inbound",
     "daily_planner": "shared",
+    # Run history only (scheduled by their own modules, not by UnifiedJobRunner.run_workflow):
+    "communities_finder": "communities",
+    "gmail_ingest": "shared",
+    "calendar_sync": "shared",
 }
+SCHEDULED_ELSEWHERE: frozenset[str] = frozenset({"communities_finder", "gmail_ingest", "calendar_sync"})
 
 DEFAULT_WORKFLOW_SCHEDULE: list[dict[str, Any]] = [
     {"workflow": "jobs_find_check", "pillar": "jobs", "schedule": "every 30 min", "cadence_minutes": 30, "label": "Jobs: Find + Check"},
@@ -101,6 +106,18 @@ class UnifiedJobRunner:
             self.db.refresh(run)
             return run
 
+        from core.workflow.accuracy import is_workflow_paused, raise_alert
+
+        # Kill switch: a paused workflow does not run at all.
+        if is_workflow_paused(self.db, self.client_id, workflow):
+            run.status = "paused"
+            run.summary = f"Workflow '{workflow}' is paused for {self.client_id}; nothing was run."
+            run.warnings_json = [run.summary]
+            run.finished_at = utcnow()
+            self.db.commit()
+            self.db.refresh(run)
+            return run
+
         started = time.perf_counter()
         within_budget, alert_90, spent_mo, cap_mo = self.helpers._monthly_budget_status()
         warnings: list[str] = []
@@ -126,6 +143,14 @@ class UnifiedJobRunner:
                 run.duration_ms = max(1, int((time.perf_counter() - started) * 1000))
                 run.finished_at = utcnow()
                 run.summary = self._plain_summary(workflow, counts)
+                connector_errors = [w for w in wf_warnings if " error" in w.lower() and "ai error" not in w.lower()]
+                if connector_errors:
+                    raise_alert(
+                        self.db,
+                        client_id=self.client_id,
+                        kind="connector_error",
+                        message=f"{workflow}: {connector_errors[0][:300]}",
+                    )
                 self.db.commit()
                 self.db.refresh(run)
                 return run
@@ -134,10 +159,17 @@ class UnifiedJobRunner:
                 warnings.append(f"Attempt {attempt + 1} failed: {last_err}")
 
         run.status = "failed"
-        run.warnings_json = warnings + [f"Failed after {max_retries} attempts; Telegram alert queued."]
+        run.warnings_json = warnings + [f"Failed after {max_retries} attempts; alert sent."]
         run.summary = f"{workflow} failed: {last_err}"
         run.duration_ms = max(1, int((time.perf_counter() - started) * 1000))
         run.finished_at = utcnow()
+        raise_alert(
+            self.db,
+            client_id=self.client_id,
+            kind="run_failed",
+            severity="critical",
+            message=f"Run {run.id} ({workflow}) failed after {max_retries} attempts: {last_err[:300]}",
+        )
         self.db.commit()
         self.db.refresh(run)
         return run
@@ -253,6 +285,21 @@ class UnifiedJobRunner:
                 prefer_real=prefer_real,
             )
             return {"found": len(posted), "qualified": len(posted), "skipped": 0, "drafted": 0, "in_inbox": 0}, wf_w
+        if workflow == "gmail_ingest":
+            from core.team.gmail_ingest import ingest_all
+
+            t = ingest_all(self.db, self.client_id)["totals"]
+            return {"found": t.get("new", 0), "qualified": t.get("inbound_lead", 0) + t.get("thread_reply", 0), "skipped": t.get("ignored", 0), "drafted": 0, "in_inbox": 0}, []
+        if workflow == "calendar_sync":
+            from core.team.jobs import sync_calendar
+
+            c = sync_calendar(self.db, self.client_id, trigger="button")["counts"]
+            return {"found": c["events"], "qualified": c["logged"], "skipped": 0, "drafted": c["briefs"], "in_inbox": 0}, []
+        if workflow == "communities_finder":
+            from pillar3_qa.communities.finder import run_finder
+
+            run_finder(self.db, self.client_id, trigger="button")
+            return {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}, ["Communities finder ran; see its own run row."]
         if workflow == "daily_planner":
             tasks = self.build_today_tasks(max_items=15)
             return {"found": len(tasks), "qualified": len(tasks), "skipped": 0, "drafted": 0, "in_inbox": 0}, []
@@ -274,7 +321,19 @@ class UnifiedJobRunner:
         text_key: str,
     ) -> tuple[dict[str, int], list[str]]:
         connector = resolve_connector(self.db, self.client_id, service)
-        fetched = connector.fetch(client_id=self.client_id, params={"query": query, "limit": limit})
+        params: dict[str, Any] = {"query": query, "limit": limit}
+        alert_jobs: list[dict[str, Any]] = []
+        if pillar == "jobs":
+            # Upwork / Fiverr alert emails read by the Gmail ingest job reach the connector as email_alerts.
+            from core.team.gmail_ingest import take_pending_alert_jobs
+
+            alert_jobs = take_pending_alert_jobs(self.db, self.client_id)
+            params["email_alerts"] = alert_jobs
+        fetched = connector.fetch(client_id=self.client_id, params=params)
+        if alert_jobs:
+            have = {str(r.get("external_id")) for r in fetched.items}
+            extra = [j for j in alert_jobs if str(j.get("external_id")) not in have]
+            fetched.items = extra + list(fetched.items)
         run_warnings = list(fetched.warnings)
 
         suppressed_emails: set[str] = set()
@@ -321,6 +380,7 @@ class UnifiedJobRunner:
                 inquiry_type=str(row.get("inquiry_type") or ""),
                 requested_service=str(row.get("requested_service") or scored.get("matched_service") or ""),
                 current_find_id=find.id,
+                budget_usd=float(row["budget_usd"]) if isinstance(row.get("budget_usd"), (int, float)) else None,
             )
 
             reasons = list(scored.get("reasons", []))
@@ -350,11 +410,12 @@ class UnifiedJobRunner:
                 if not gate.may_ai_speak:
                     draft_text = f"[HUMAN HANDOFF REQUIRED] {gate.ai_block_reason}\nOriginal message: {body[:300]}"
                     ai_mode = "none"
-                    safety_flags = ["human_only_gate"]
+                    safety_flags = ["human_only_gate", f"tier_{gate.tier}"]
+                    confidence, conf_reasons = 0.0, [f"Human only: {gate.ai_block_reason}"]
                 else:
                     written, ai_mode, write_w = self.helpers.run_with_meta(
                         write_helper,
-                        {**row, "matched_service": opp.matched_service},
+                        {**row, "matched_service": opp.matched_service, "score": raw_score},
                         run_id=run_id,
                         prefer_real=prefer_real,
                     )
@@ -362,13 +423,25 @@ class UnifiedJobRunner:
                     item_warnings.extend(write_w)
                     draft_text = str(written.get(text_key) or written.get("summary") or "")
                     safety_flags = [f"tier_{gate.tier}"]
+                    confidence = float(written.get("confidence", 0.5) or 0.0)
+                    conf_reasons = list(written.get("confidence_reasons", []))
+                    if written.get("handoff_to_human"):
+                        safety_flags.append("human_only")
 
+                source_text = "\n".join(
+                    [title, body] + [str(v) for k, v in row.items() if isinstance(v, (str, int, float)) and not k.startswith("expected")]
+                )
                 draft = self.engine.save_draft(
                     opp,
                     kind=draft_kind,
                     text=draft_text,
                     ai_mode=ai_mode,
-                    checks_passed={"warnings": item_warnings} if item_warnings else {},
+                    checks_passed={
+                        **({"warnings": item_warnings} if item_warnings else {}),
+                        "confidence": confidence,
+                        "confidence_reasons": conf_reasons,
+                        "source_text": source_text[:4000],
+                    },
                 )
                 counts["drafted"] += 1
                 self.engine.push_to_inbox(
@@ -379,6 +452,7 @@ class UnifiedJobRunner:
                     channel_label=str(row.get("channel_label") or email_val or find.platform),
                     safety_flags=safety_flags,
                     workflow_name=workflow,
+                    human_only=not gate.may_ai_speak,
                 )
                 counts["in_inbox"] += 1
             elif opp.status == "skipped":

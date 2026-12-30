@@ -1,0 +1,17 @@
+{
+ "id": "pm030",
+ "thread_id": "pt030",
+ "from": "Billing <billing@hostingco.com>",
+ "to": "nisha@humblesolutions.test",
+ "cc": "",
+ "subject": "Invoice 2231",
+ "date": "2027-01-05T07:15:00+00:00",
+ "text_body": "Your hosting invoice is ready.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

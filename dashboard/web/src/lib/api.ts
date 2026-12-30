@@ -58,11 +58,12 @@ export const api = {
     }),
   logout: () => request<{ authenticated: boolean }>("/api/auth/logout", { method: "POST" }),
 
-  listApprovals: (params: { status?: string; platform?: string; entity_id?: string }) => {
+  listApprovals: (params: { status?: string; platform?: string; entity_id?: string; spot_check?: boolean }) => {
     const qs = new URLSearchParams();
     if (params.status && params.status !== "all") qs.set("status", params.status);
     if (params.platform && params.platform !== "all") qs.set("platform", params.platform);
     if (params.entity_id) qs.set("entity_id", params.entity_id);
+    if (params.spot_check) qs.set("spot_check", "true");
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return request<{ items: ApprovalItem[]; counts: Record<string, number> }>(`/api/approvals${suffix}`);
   },
@@ -82,7 +83,7 @@ export const api = {
     }),
   approveItem: (
     id: number,
-    payload: { edited_text?: string; publish_now?: boolean; mark_posted?: boolean }
+    payload: { edited_text?: string; publish_now?: boolean; mark_posted?: boolean; confirm_override?: boolean }
   ) =>
     request<ApprovalItem>(`/api/approvals/${id}/approve`, {
       method: "POST",
@@ -784,4 +785,79 @@ export const api = {
       `/api/learning/${suggestionId}/decision?entity_id=${encodeURIComponent(entityId)}&approve=${approve}`,
       { method: "POST" }
     ),
+
+  // Time audit (Sprint 0)
+  getTimeAuditTasks: () => request<{ tasks: import("./types").TimeAuditTask[] }>("/api/time-audit/tasks"),
+  logTime: (payload: {
+    entity_id: string;
+    teammate: string;
+    task_key: string;
+    minutes: number;
+    tool_used: string;
+    date?: string;
+    note: string;
+  }) =>
+    request<{ id: number; teammate: string; task_key: string; minutes: number; date: string }>("/api/time-audit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listTimeLogs: (entityId: string) =>
+    request<{ entity_id: string; items: import("./types").TimeAuditEntry[] }>(
+      `/api/time-audit?entity_id=${encodeURIComponent(entityId)}`
+    ),
+  getTimeAuditSummary: (entityId: string) =>
+    request<import("./types").TimeAuditSummary>(`/api/time-audit/summary?entity_id=${encodeURIComponent(entityId)}`),
+
+  // Automation levels
+  listAutomationLevels: (entityId: string) =>
+    request<{ items: import("./types").AutomationLevelItem[] }>(
+      `/api/automation-levels?entity_id=${encodeURIComponent(entityId)}`
+    ),
+  setAutomationLevel: (payload: {
+    entity_id: string;
+    task_key: string;
+    level: import("./types").AutomationLevel;
+    confidence_threshold?: number;
+    note?: string;
+  }) =>
+    request<{ task_key: string; level: string; confidence_threshold: number }>("/api/automation-levels", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Kill switches
+  getControls: (entityId: string) =>
+    request<import("./types").ControlsState>(`/api/controls?entity_id=${encodeURIComponent(entityId)}`),
+  setStopAllSending: (active: boolean, reason: string) =>
+    request<Record<string, unknown>>("/api/controls/stop-all", {
+      method: "POST",
+      body: JSON.stringify({ active, reason }),
+    }),
+  setWorkflowPaused: (payload: { entity_id: string; workflow: string; paused: boolean; reason: string }) =>
+    request<Record<string, unknown>>("/api/controls/pause-workflow", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Weekly spot-checks
+  listSpotChecks: (entityId: string, status = "pending") =>
+    request<{ items: import("./types").SpotCheckItem[] }>(
+      `/api/spot-checks?entity_id=${encodeURIComponent(entityId)}&status=${encodeURIComponent(status)}`
+    ),
+  recordSpotCheck: (id: number, payload: { entity_id: string; result: "ok" | "error"; note: string }) =>
+    request<import("./types").SpotCheckResult>(`/api/spot-checks/${id}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // AI accuracy
+  getAccuracy: (entityId: string) =>
+    request<import("./types").AccuracyDashboard>(`/api/accuracy?entity_id=${encodeURIComponent(entityId)}`),
+  runAccuracyEval: (entityId: string) =>
+    request<{ stored: number; all_passed: boolean; helpers: unknown }>(
+      `/api/accuracy/eval?entity_id=${encodeURIComponent(entityId)}`,
+      { method: "POST" }
+    ),
+  listAlerts: (entityId: string) =>
+    request<{ items: import("./types").AlertItem[] }>(`/api/alerts?entity_id=${encodeURIComponent(entityId)}`),
 };

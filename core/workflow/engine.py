@@ -8,7 +8,6 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from core.db.models import (
-    AutoApproveRule,
     DraftRecord,
     FindRecord,
     InboxItemRecord,
@@ -222,8 +221,10 @@ class WorkflowEngine:
         matched_case_study_id: str = "",
         workflow_name: str = "",
         auto_dispatch_if_earned: bool = True,
+        human_only: bool = False,
+        task_key: str = "",
     ) -> InboxItemRecord:
-        """Step 4: place item in unified Inbox, checking AutoApproveRule if enabled & earned."""
+        """Step 4: place item in the unified Inbox, then confidence-route it (L3 auto only when earned)."""
         if verify_client_record(self.db, OpportunityRecord, opp.id, self.client_id) is None:
             raise PermissionError(f"Opportunity {opp.id} does not belong to client {self.client_id}")
 
@@ -268,31 +269,23 @@ class WorkflowEngine:
             priority=priority,
             decision="pending",
             publish_result_json={"warnings": warnings} if warnings else {},
+            workflow=workflow_name,
+            task_key=task_key,
+            confidence=float((draft.checks_passed_json or {}).get("confidence", 0.0) or 0.0),
         )
         self.db.add(inbox)
         self.db.flush()
 
-        # Apply Phase 4 Auto-Approve rule ONLY when explicitly enabled AND earned (>= 90% over >= 20 items) & no warnings
-        if auto_dispatch_if_earned and workflow_name and not warnings:
-            rule = self.db.scalars(
-                scoped_select(AutoApproveRule, self.client_id, AutoApproveRule.workflow == workflow_name)
-            ).first()
-            if (
-                rule is not None
-                and rule.enabled
-                and rule.sample_size >= rule.min_sample_size
-                and rule.measured_approval_rate >= rule.min_approval_rate
-            ):
-                from core.workflow.inbox_service import approve_inbox_item
+        # Section D.2 confidence routing: validators, fact grounding, second opinion, kill switches.
+        from core.workflow.accuracy import route_new_item
 
-                inbox = approve_inbox_item(
-                    self.db,
-                    inbox.id,
-                    publish_now=True,
-                    reviewed_by=f"auto_approve:{workflow_name}",
-                )
-
-        return inbox
+        return route_new_item(
+            self.db,
+            inbox,
+            workflow=workflow_name,
+            human_only=human_only,
+            allow_auto=auto_dispatch_if_earned,
+        )
 
     def decide_inbox_item(
         self,

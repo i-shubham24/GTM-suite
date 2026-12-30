@@ -1,0 +1,17 @@
+{
+ "id": "pm021",
+ "thread_id": "pt021",
+ "from": "Ravi <ravi@humblesolutions.test>",
+ "to": "priya.consults@outlook.com",
+ "cc": "",
+ "subject": "Re: site refresh",
+ "date": "2027-01-07T13:15:00+00:00",
+ "text_body": "Colours received, thank you.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Priya Consulting",
+ "expected_class": "deal_email"
+}

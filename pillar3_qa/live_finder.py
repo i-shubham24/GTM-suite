@@ -13,13 +13,41 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import ContentTrend, InboxItemRecord, QAOpportunity, QASource, QAWatchlist
+from core.db.models import ContentTrend, FindRecord, InboxItemRecord, OpportunityRecord, QASource, QAWatchlist
 from core.knowledge_base import KnowledgeBase
 from core.models.scope import scoped_select
 from pillar3_qa.adapters.base import IngestedPost
 from pillar3_qa.adapters.reddit import RedditJSONAdapter
 from pillar3_qa.pipeline import Pillar3Pipeline
 
+
+
+def _find_and_opp(db: Session, entity_id: str, platform: str, external_id: str) -> tuple[FindRecord | None, OpportunityRecord | None]:
+    """Look up a Communities thread in the shared finds/opportunities tables."""
+    find = db.scalars(
+        scoped_select(FindRecord, entity_id, FindRecord.platform == platform, FindRecord.external_id == external_id)
+    ).first()
+    if find is None:
+        return None, None
+    opp = db.scalars(scoped_select(OpportunityRecord, entity_id, OpportunityRecord.find_id == find.id)).first()
+    return find, opp
+
+
+def _summary(find: FindRecord, opp: OpportunityRecord | None, channel_label: str, drafted: bool) -> "FoundThreadSummary":
+    raw = find.raw_json or {}
+    return FoundThreadSummary(
+        external_id=find.external_id,
+        platform=find.platform,
+        channel_label=channel_label or find.platform,
+        title=find.title,
+        body=(find.body or "")[:260],
+        url=find.url,
+        author=str(raw.get("author") or "anonymous"),
+        intent_score=int(opp.score) if opp else 0,
+        drafted=drafted,
+        matched_service=opp.matched_service if opp else "",
+        rationale="; ".join(opp.reasons_json or []) if opp else "",
+    )
 
 class FoundThreadSummary(BaseModel):
     external_id: str
@@ -213,29 +241,10 @@ class InAppLiveFinder:
         qualified_count = 0
 
         for post in raw_posts[:8]:
-            existing = db.scalar(
-                select(QAOpportunity).where(
-                    QAOpportunity.entity_id == entity_id,
-                    QAOpportunity.platform == post.platform,
-                    QAOpportunity.external_id == post.external_id,
-                )
-            )
-            if existing is not None:
-                found_items.append(
-                    FoundThreadSummary(
-                        external_id=existing.external_id,
-                        platform=existing.platform,
-                        channel_label=post.channel_label or existing.platform,
-                        title=existing.title,
-                        body=existing.body[:260],
-                        url=existing.url,
-                        author=existing.author,
-                        intent_score=existing.intent_score,
-                        drafted=existing.status == "drafted",
-                        matched_service=existing.matched_service,
-                        rationale=existing.triage_rationale,
-                    )
-                )
+            ex_find, ex_opp = _find_and_opp(db, entity_id, post.platform, post.external_id)
+            if ex_find is not None:
+                was_drafted = bool(ex_opp and ex_opp.status in ("drafted", "in_inbox", "approved", "handed_off", "sent"))
+                found_items.append(_summary(ex_find, ex_opp, post.channel_label, was_drafted))
                 continue
 
             try:
@@ -253,33 +262,13 @@ class InAppLiveFinder:
                 db.rollback()
                 warnings.append(f"Skipped one thread ({str(exc).splitlines()[0][:80]})")
                 continue
-            saved = db.scalar(
-                select(QAOpportunity).where(
-                    QAOpportunity.entity_id == entity_id,
-                    QAOpportunity.platform == post.platform,
-                    QAOpportunity.external_id == post.external_id,
-                )
-            )
-            if saved is not None:
+            saved_find, saved_opp = _find_and_opp(db, entity_id, post.platform, post.external_id)
+            if saved_find is not None:
                 if qualified:
                     qualified_count += 1
                 if drafted:
                     drafted_count += 1
-                found_items.append(
-                    FoundThreadSummary(
-                        external_id=saved.external_id,
-                        platform=saved.platform,
-                        channel_label=post.channel_label or saved.platform,
-                        title=saved.title,
-                        body=saved.body[:260],
-                        url=saved.url,
-                        author=saved.author,
-                        intent_score=saved.intent_score,
-                        drafted=drafted,
-                        matched_service=saved.matched_service,
-                        rationale=saved.triage_rationale,
-                    )
-                )
+                found_items.append(_summary(saved_find, saved_opp, post.channel_label, bool(drafted)))
 
         return {
             "query": query,
@@ -300,11 +289,16 @@ def build_newbie_strategy_plan(db: Session, entity_id: str = "humble_solutions")
         ).all()
     )
     opps = db.scalars(
-        select(QAOpportunity)
-        .where(QAOpportunity.entity_id == entity_id)
-        .order_by(QAOpportunity.id.desc())
+        scoped_select(OpportunityRecord, entity_id, OpportunityRecord.pillar == "communities")
+        .order_by(OpportunityRecord.id.desc())
         .limit(12)
     ).all()
+    opp_titles = {
+        f.id: f.title
+        for f in db.scalars(
+            scoped_select(FindRecord, entity_id, FindRecord.id.in_([o.find_id for o in opps] or [-1]))
+        ).all()
+    }
     watchlists = db.scalars(
         select(QAWatchlist).where(QAWatchlist.entity_id == entity_id, QAWatchlist.is_negative.is_(False))
     ).all()
@@ -314,7 +308,7 @@ def build_newbie_strategy_plan(db: Session, entity_id: str = "humble_solutions")
 
     kb = KnowledgeBase()
     ent = kb.get_entity(entity_id)
-    top_questions = [o.title for o in opps if o.intent_score >= 7][:3]
+    top_questions = [opp_titles.get(o.find_id, "") for o in opps if o.score >= 7][:3]
 
     recommended_kws = [
         "white label web developer",

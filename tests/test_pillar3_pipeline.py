@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import InboxItemRecord, QAOpportunity
+from core.db.models import FindRecord, InboxItemRecord, OpportunityRecord
 from core.workflow.inbox_service import to_ui_item_dict
 from pillar3_qa.digest import generate_weekly_digest
 from pillar3_qa.pipeline import Pillar3Pipeline
@@ -21,11 +21,11 @@ def test_pillar3_end_to_end_pipeline_and_deduplication(isolated_db: Session) -> 
     assert run1.qualified_count == 5
     assert run1.drafted_count == 5
 
-    noise = isolated_db.scalar(
-        select(QAOpportunity).where(QAOpportunity.external_id == "demo_reddit_noise_6")
-    )
+    noise_find = isolated_db.scalar(select(FindRecord).where(FindRecord.external_id == "demo_reddit_noise_6"))
+    assert noise_find is not None
+    noise = isolated_db.scalar(select(OpportunityRecord).where(OpportunityRecord.find_id == noise_find.id))
     assert noise is not None
-    assert noise.status == "filtered_out"
+    assert noise.status == "skipped"
 
     pending = isolated_db.scalars(
         select(InboxItemRecord).where(InboxItemRecord.decision == "pending")

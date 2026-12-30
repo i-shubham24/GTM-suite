@@ -1,0 +1,45 @@
+{
+  "kind": "calendar#events",
+  "items": [
+    {
+      "id": "evt_discovery_1",
+      "status": "confirmed",
+      "htmlLink": "https://www.google.com/calendar/event?eid=evt1",
+      "summary": "Discovery call: Bright Dental x Agency",
+      "description": "Booked via Cal.com. Topic: website redesign + AMC.\nNotes: 3 clinics in Austin.",
+      "start": {"dateTime": "2026-12-30T15:00:00+05:30"},
+      "end": {"dateTime": "2026-12-30T15:30:00+05:30"},
+      "organizer": {"email": "Sales@Example-Agency.test"},
+      "hangoutLink": "https://meet.google.com/abc-defg-hij",
+      "attendees": [
+        {"email": "sales@example-agency.test", "self": true, "organizer": true, "responseStatus": "accepted"},
+        {"email": "Dr.Lee@BrightDental.example", "displayName": "Dr Lee", "responseStatus": "needsAction"},
+        {"email": "room-1@resource.calendar.google.com", "resource": true}
+      ]
+    },
+    {
+      "id": "evt_zoom_2",
+      "status": "confirmed",
+      "summary": "Follow-up with Shopify store owner",
+      "description": "Join Zoom: https://us02web.zoom.us/j/81234567890?pwd=abc123 (passcode in invite)",
+      "start": {"dateTime": "2027-01-02T10:00:00Z"},
+      "end": {"dateTime": "2027-01-02T10:45:00Z"},
+      "attendees": [{"email": "owner@shopstore.example", "responseStatus": "accepted"}]
+    },
+    {
+      "id": "evt_cancelled",
+      "status": "cancelled",
+      "summary": "Cancelled call",
+      "start": {"dateTime": "2026-12-31T10:00:00Z"},
+      "end": {"dateTime": "2026-12-31T10:30:00Z"}
+    },
+    {
+      "id": "evt_allday_far",
+      "status": "confirmed",
+      "summary": "GeM bid deadline",
+      "start": {"date": "2027-02-15"},
+      "end": {"date": "2027-02-16"},
+      "conferenceData": {"entryPoints": [{"entryPointType": "phone", "uri": "tel:+1"}]}
+    }
+  ]
+}

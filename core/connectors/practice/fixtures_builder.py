@@ -1,4 +1,8 @@
-"""Recorded-style realistic Practice fixtures strictly scoped by target_client."""
+"""SAMPLE practice fixtures (author-written, clearly labelled origin="sample", sample_data=true).
+
+Do not extend these with more template-cloned rows. Real recorded and human-labelled data comes from
+the team via ``python cli.py label-export`` / ``label-import`` (Sprint 0 golden sets).
+"""
 
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 def _write_jsonl(name: str, rows: list[dict]) -> None:
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
     path = FIXTURES_DIR / name
+    rows = [{**r, "origin": "sample", "sample_data": True} for r in rows]
     path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
 
 
@@ -204,7 +209,7 @@ def build_inbound_fixture() -> list[dict]:
     """Inbound inquiry leads incl. traps (gibberish, price-only, unoffered service, angry client, agency-for-client)."""
     entries = [
         ("inb-01", "humble_solutions", "Alex Rivera", "alex@northstarretail.com", "NorthStar Retail", "tech_amc", "demo", "Our Shopify store keeps spiking to 5s LCP on checkout. Looking for a monthly maintenance partner.", False, 9),
-        ("inb-02", "humble_solutions", "Priya Nair", "priya@brightagency.co.uk", "BrightAgency UK", "tech_outsourcing", "partnership", "We are a UK SEO agency enquiring for our client portfolio build overflow at 20% partner share.", False, 9),
+        ("inb-02", "humble_solutions", "Priya Nair", "priya@brightagency.co.uk", "BrightAgency UK", "tech_outsourcing", "partnership", "We are a UK SEO agency enquiring for our client portfolio build overflow at 20% partner share.", True, 9),
         ("inb-03", "humble_solutions", "Sam Lee", "sam@gmail.com", "Sam Co", "pricing", "pricing", "Just send exact pricing quote and discounts right now.", True, 5),
         ("inb-04", "humble_solutions", "Test", "x@gmail.com", "", "something else", "other", "asdf", True, 1),
         ("inb-05", "humble_solutions", "Client Ops", "ops@angryco.com", "AngryCo", "support", "complaint", "This delay is unacceptable and I want a refund today.", True, 3),

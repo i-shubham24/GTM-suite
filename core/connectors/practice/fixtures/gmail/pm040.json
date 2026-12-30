@@ -1,0 +1,17 @@
+{
+ "id": "pm040",
+ "thread_id": "pt040",
+ "from": "Olivia Grant <olivia@cedarhomes.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: Handoffs at Cedar Homes",
+ "date": "2027-01-08T16:15:00+00:00",
+ "text_body": "Interested, can you share more about how it works?",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "thread_reply"
+}

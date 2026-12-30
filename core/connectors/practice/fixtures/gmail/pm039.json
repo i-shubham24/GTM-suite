@@ -1,0 +1,17 @@
+{
+ "id": "pm039",
+ "thread_id": "pt039",
+ "from": "Upwork <donotreply@upwork.com>",
+ "to": "meera@humblesolutions.test",
+ "cc": "",
+ "subject": "Your proposal was viewed",
+ "date": "2027-01-08T06:15:00+00:00",
+ "text_body": "A client viewed your proposal.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

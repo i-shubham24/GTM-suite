@@ -12,6 +12,7 @@ from core.connectors.base import (
     ConnectorHealth,
     ConnectorSendResult,
 )
+from core.connectors.live_health import not_configured, probe
 
 
 class FreelancerRealConnector(BaseConnector):
@@ -23,16 +24,14 @@ class FreelancerRealConnector(BaseConnector):
         self.token = oauth_token
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.token)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Freelancer.com OAuth token present." if ok else "FREELANCER_OAUTH_TOKEN missing.",
-            requires_env_vars=["FREELANCER_OAUTH_TOKEN"],
+        env = ["FREELANCER_OAUTH_TOKEN"]
+        if not self.token:
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="FREELANCER_OAUTH_TOKEN missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url="https://www.freelancer.com/api/users/0.1/self/",
+            headers={"freelancer-oauth-v1": self.token},
+            success_detail="Freelancer.com token verified with a live call.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
@@ -79,26 +78,43 @@ class UpworkRealConnector(BaseConnector):
     display_name = "Upwork GraphQL / Alerts"
     category = "discovery"
 
-    def __init__(self, client_id_token: str, alert_feed_url: str = "") -> None:
+    def __init__(self, client_id_token: str = "", alert_feed_url: str = "", *, gmail_label: str = "", gmail_token: str = "") -> None:
         self.token = client_id_token
         self.alert_feed_url = alert_feed_url
+        self.gmail_label = gmail_label.strip()
+        self.gmail_token = gmail_token.strip()
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.token and self.alert_feed_url)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "incomplete",
-            detail=(
-                "Upwork GraphQL + Gmail alert parser feed active (manual bid submission)."
-                if ok
-                else "Upwork needs both UPWORK_CLIENT_ID and UPWORK_ALERT_WEBHOOK_URL (Gmail alert parser)."
-            ),
-            requires_env_vars=["UPWORK_CLIENT_ID", "UPWORK_ALERT_WEBHOOK_URL"],
+        """Healthy ONLY when the Upwork alert source (a Gmail label) is configured AND reachable."""
+        env = ["UPWORK_ALERT_GMAIL_LABEL", "GMAIL_ACCESS_TOKEN"]
+        if not self.gmail_label or not self.gmail_token:
+            return not_configured(
+                self.service, self.display_name, self.category, env,
+                "Upwork has no alert source: set UPWORK_ALERT_GMAIL_LABEL (the Gmail label your saved-search alerts land in) and connect Gmail.",
+            )
+        label = self.gmail_label.lower()
+
+        def _label_found(resp: httpx.Response) -> bool:
+            if resp.status_code >= 300:
+                return False
+            try:
+                labels = resp.json().get("labels", [])
+            except ValueError:
+                return False
+            return any(str(lb.get("name", "")).lower() == label for lb in labels)
+
+        res = probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url="https://gmail.googleapis.com/gmail/v1/users/me/labels",
+            headers={"Authorization": f"Bearer {self.gmail_token}"}, ok=_label_found,
+            success_detail=f"Gmail label '{self.gmail_label}' reachable; Upwork alerts can be read (bids stay manual).",
         )
+        if not res.healthy:
+            return not_configured(
+                self.service, self.display_name, self.category, env,
+                f"Upwork alert source not reachable: {res.detail} Check that Gmail is connected and the label '{self.gmail_label}' exists.",
+            )
+        return res
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
         # Never scrape Upwork; returns ingested email-alert / webhook payloads if provided
@@ -130,17 +146,23 @@ class WebSearchRealConnector(BaseConnector):
         self.tavily_key = tavily_key
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.brave_key or self.tavily_key)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Search API key configured (replaces dead Reddit RSS)." if ok else "BRAVE_SEARCH_API_KEY missing.",
-            requires_env_vars=["BRAVE_SEARCH_API_KEY"],
-        )
+        env = ["BRAVE_SEARCH_API_KEY"]
+        if self.brave_key:
+            return probe(
+                service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+                method="GET", url="https://api.search.brave.com/res/v1/web/search",
+                headers={"X-Subscription-Token": self.brave_key, "Accept": "application/json"},
+                params={"q": "health check", "count": 1},
+                success_detail="Brave Search key verified with a 1-result live call.",
+            )
+        if self.tavily_key:
+            return probe(
+                service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+                method="POST", url="https://api.tavily.com/search",
+                json_body={"api_key": self.tavily_key, "query": "health check", "max_results": 1},
+                success_detail="Tavily key verified with a 1-result live call.",
+            )
+        return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="BRAVE_SEARCH_API_KEY missing.", requires_env_vars=env)
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
         p = params or {}
@@ -209,16 +231,13 @@ class GeMRealConnector(BaseConnector):
         self.token = apify_token
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.token)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Apify token ready for GeM/CPPP public bid datasets." if ok else "APIFY_API_TOKEN missing.",
-            requires_env_vars=["APIFY_API_TOKEN"],
+        env = ["APIFY_API_TOKEN"]
+        if not self.token:
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="APIFY_API_TOKEN missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url="https://api.apify.com/v2/users/me", params={"token": self.token},
+            success_detail="Apify token verified with a live call.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
@@ -267,16 +286,15 @@ class PlacesRealConnector(BaseConnector):
         self.api_key = api_key
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.api_key)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Google Places API key configured." if ok else "GOOGLE_PLACES_API_KEY missing.",
-            requires_env_vars=["GOOGLE_PLACES_API_KEY"],
+        env = ["GOOGLE_PLACES_API_KEY"]
+        if not self.api_key:
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="GOOGLE_PLACES_API_KEY missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="POST", url="https://places.googleapis.com/v1/places:searchText",
+            headers={"X-Goog-Api-Key": self.api_key, "X-Goog-FieldMask": "places.id"},
+            json_body={"textQuery": "cafe", "maxResultCount": 1},
+            success_detail="Google Places key verified with an IDs-only live call.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002

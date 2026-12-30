@@ -31,7 +31,7 @@ def test_zero_legacy_router_and_approval_queue_usage_in_runtime_code() -> None:
     violations: list[str] = []
     for py_file in root.rglob("*.py"):
         rel = py_file.relative_to(root).as_posix()
-        if any(seg in rel for seg in (".venv/", "tests/", "__pycache__/", "core/db/models.py", "core/db/connection.py")):
+        if any(seg in rel for seg in (".venv/", "tests/", "__pycache__/", "core/db/models.py", "core/db/connection.py", "core/db/legacy_migration.py")):
             continue
         txt = py_file.read_text(encoding="utf-8", errors="ignore")
         for token in ("LLMRouter", "core.llm.router", "ApprovalItem", "approval_queue", "PipelineRun"):
@@ -83,7 +83,7 @@ def test_active_pillars_gates_honest_counts_and_approve_to_send(isolated_db: Ses
     money = compute_money_overview(isolated_db, "humble_solutions")
     assert money["one_time_won_usd"] < 99999.0
 
-    # 5. Upwork health check reports incomplete when webhook or client ID is missing (never healthy with client ID alone)
+    # 5. Upwork is never healthy without an alert source (Gmail label + Gmail access); client ID alone = not_configured
     from core.connectors.registry import toggle_connection_mode
 
     toggle_connection_mode(
@@ -95,7 +95,7 @@ def test_active_pillars_gates_honest_counts_and_approve_to_send(isolated_db: Ses
     )
     upwork_health = check_connection_health(isolated_db, client_id="humble_solutions", service="upwork")
     assert upwork_health.healthy is False
-    assert upwork_health.status == "incomplete"
+    assert upwork_health.status == "not_configured"
 
     # 6. Offer Check verifies complete Business Profile vs placeholder state
     hs_offer = evaluate_offer_check(isolated_db, "humble_solutions")
@@ -126,7 +126,8 @@ def test_active_pillars_gates_honest_counts_and_approve_to_send(isolated_db: Ses
     )
     assert g1.dedup_matched is True
     assert g1.kept_owner == "lead_rep"
-    assert g1.tier == 1
+    # Gate 2: a high score alone is NOT Tier 1 (no budget line, target account, partner or AMC+build signal)
+    assert g1.tier == 2
     assert g1.may_ai_speak is False
 
 

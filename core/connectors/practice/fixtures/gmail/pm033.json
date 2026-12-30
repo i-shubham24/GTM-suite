@@ -1,0 +1,17 @@
+{
+ "id": "pm033",
+ "thread_id": "pt033",
+ "from": "Lena Fischer <lena@quillandco.de>",
+ "to": "nisha@humblesolutions.test",
+ "cc": "",
+ "subject": "Website redesign enquiry",
+ "date": "2027-01-05T22:15:00+00:00",
+ "text_body": "Hi, we are looking for help with a website redesign for our stationery brand. Could someone get in touch?",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "inbound_lead"
+}

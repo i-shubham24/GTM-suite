@@ -59,6 +59,8 @@ import AssistantDrawer from "./AssistantDrawer";
 import ClientSetupWizardModal from "./ClientSetupWizardModal";
 import ClientsAndHandlesWorkbench from "./ClientsAndHandlesWorkbench";
 import ConnectionsWorkbench from "./ConnectionsWorkbench";
+import TimeAuditPanel from "./TimeAuditPanel";
+import AutomationAccuracyPanel from "./AutomationAccuracyPanel";
 import CrmDesk from "./CrmDesk";
 import FunnelDonutCard from "./FunnelDonutCard";
 import GlassSelect from "./GlassSelect";
@@ -93,6 +95,12 @@ export default function AdminDashboard() {
 
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [secondCheckBlock, setSecondCheckBlock] = useState<{
+    id: number;
+    publishNow?: boolean;
+    markPosted?: boolean;
+    message: string;
+  } | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
@@ -352,14 +360,28 @@ export default function AdminDashboard() {
     });
   };
 
-  const handleApprove = async (item: ApprovalItem, opts: { publishNow?: boolean; markPosted?: boolean }) => {
+  const handleApprove = async (
+    item: ApprovalItem,
+    opts: { publishNow?: boolean; markPosted?: boolean; confirmOverride?: boolean }
+  ) => {
     const editedText = draftEdits[item.id] ?? (item.edited_text || item.draft_text);
     await runAction(async () => {
-      const updated = await api.approveItem(item.id, {
-        edited_text: editedText,
-        publish_now: Boolean(opts.publishNow),
-        mark_posted: Boolean(opts.markPosted),
-      });
+      let updated: ApprovalItem;
+      try {
+        updated = await api.approveItem(item.id, {
+          edited_text: editedText,
+          publish_now: Boolean(opts.publishNow),
+          mark_posted: Boolean(opts.markPosted),
+          ...(opts.confirmOverride ? { confirm_override: true } : {}),
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.startsWith("Second check disagrees")) {
+          setSecondCheckBlock({ id: item.id, publishNow: opts.publishNow, markPosted: opts.markPosted, message: msg });
+        }
+        throw err;
+      }
+      setSecondCheckBlock((prev) => (prev && prev.id === item.id ? null : prev));
       await navigator.clipboard?.writeText(editedText).catch(() => undefined);
       const detail = String(updated.publish_result_json?.detail || `Status: ${updated.status}`);
       notify("ok", `${detail} (Copied draft to clipboard)`);
@@ -677,6 +699,7 @@ export default function AdminDashboard() {
                     })
                   }
                   onApprove={handleApprove}
+                  secondCheckBlock={secondCheckBlock}
                   onReject={(id) =>
                     runAction(async () => {
                       await api.rejectItem(id, "Rejected by operator");
@@ -736,7 +759,18 @@ export default function AdminDashboard() {
               />
             )}
 
-            {domain === "clients" && subOption !== "connections" && (
+            {domain === "clients" && subOption === "time_audit" && (
+              <TimeAuditPanel entityId={activeClient} onNotify={notify} />
+            )}
+
+            {domain === "clients" && subOption === "automation" && (
+              <AutomationAccuracyPanel entityId={activeClient} onNotify={notify} />
+            )}
+
+            {domain === "clients" &&
+              subOption !== "connections" &&
+              subOption !== "time_audit" &&
+              subOption !== "automation" && (
               <ClientsAndHandlesWorkbench
                 mode={subOption === "settings" ? "settings" : "projects"}
                 entities={entities}

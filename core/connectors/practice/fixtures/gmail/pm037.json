@@ -1,0 +1,17 @@
+{
+ "id": "pm037",
+ "thread_id": "pt037",
+ "from": "Upwork Notifications <notifications@mail.upwork.com>",
+ "to": "meera@humblesolutions.test",
+ "cc": "",
+ "subject": "Upwork job alert: 1 new job for \"nextjs\"",
+ "date": "2027-01-07T06:15:00+00:00",
+ "text_body": "Hello,\r\n\r\n1 new job matches your search \"nextjs\".\r\n\r\nNext.js marketing site rebuild\r\nhttps://www.upwork.com/jobs/Nextjs-marketing-site_~01cc33dd44ee55ff66\r\nFixed: $2,000\r\nPosted 1 hour ago\r\nRebuild our marketing site in Next.js with a CMS.\r\n\r\n----\r\nEdit saved search | Unsubscribe\r\n",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "job_alert"
+}

@@ -1,0 +1,17 @@
+{
+ "id": "pm011",
+ "thread_id": "pt011",
+ "from": "Ravi <ravi@humblesolutions.test>",
+ "to": "lumen.owner@gmail.com",
+ "cc": "",
+ "subject": "Re: Menu page",
+ "date": "2027-01-06T10:15:00+00:00",
+ "text_body": "Yes, we can add a daily specials block.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Lumen Cafe",
+ "expected_class": "deal_email"
+}

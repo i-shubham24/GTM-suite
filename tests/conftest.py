@@ -29,3 +29,31 @@ def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Se
         yield session
     eng.dispose()
     get_settings.cache_clear()
+
+
+class _OfflineProbeResponse:
+    status_code = 200
+
+    def json(self) -> dict:
+        return {"ok": True, "is_logged_in": True, "labels": []}
+
+
+class _OfflineProbeClient:
+    """Default stand-in for httpx.Client inside live health probes: tests never hit real endpoints."""
+
+    def __init__(self, *args: object, **kwargs: object) -> None: ...
+
+    def __enter__(self) -> "_OfflineProbeClient":
+        return self
+
+    def __exit__(self, *args: object) -> None: ...
+
+    def request(self, method: str, url: str, **kwargs: object) -> _OfflineProbeResponse:
+        return _OfflineProbeResponse()
+
+
+@pytest.fixture(autouse=True)
+def _no_live_health_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    import core.connectors.live_health as live_health
+
+    monkeypatch.setattr(live_health, "_HttpClient", _OfflineProbeClient)

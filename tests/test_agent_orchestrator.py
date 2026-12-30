@@ -24,8 +24,8 @@ from core.db.models import (
     ContentTrend,
     InboxItemRecord,
     LLMRun,
+    FindRecord,
     OutboundLead,
-    QAOpportunity,
 )
 from dashboard.api.routes.agent import router as agent_router
 
@@ -54,7 +54,7 @@ def test_agent_run_command_qa_and_youtube_video_manifest(isolated_db: Session) -
     assert result.navigation_hint is not None
     assert result.navigation_hint.domain == "content"
 
-    assert len(isolated_db.scalars(select(QAOpportunity)).all()) >= 1
+    assert len(isolated_db.scalars(select(FindRecord).where(FindRecord.pillar == "communities")).all()) >= 1
     assert len(isolated_db.scalars(select(ContentQuestion)).all()) >= 1
     assert len(isolated_db.scalars(select(ContentTrend)).all()) >= 1
     render_jobs = isolated_db.scalars(select(ContentRenderJob)).all()

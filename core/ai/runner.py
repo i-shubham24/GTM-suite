@@ -125,6 +125,43 @@ class HelperRunner:
             return True, False, spent, cap
         return (spent < cap), (spent >= cap * 0.90), spent, cap
 
+    def _practice_context(self) -> dict[str, Any]:
+        """Business Profile facts practice writers may use: calendar link, sender names, usable case studies."""
+        try:
+            kb = KnowledgeBase()
+            p = kb.get_entity(self.client_id)
+            return {
+                "_calendar_url": kb.safe_calendar_url(self.client_id),
+                "_sender_names": [n for n in p.sender_names if n.strip()],
+                "_case_studies": [
+                    {"id": c.id, "service_line": c.service_line, "title": c.title, "outcome_metric": c.outcome_metric}
+                    for c in kb.usable_case_studies(self.client_id)
+                ],
+            }
+        except Exception:  # noqa: BLE001
+            return {"_calendar_url": "", "_sender_names": [], "_case_studies": []}
+
+    def _daily_cost_guard(self) -> tuple[bool, str]:
+        """Daily AI cost cap per client; raises one alert per day when reached."""
+        from core.db.models import AlertRecord
+        from core.workflow.accuracy import daily_cost_status, raise_alert
+
+        within, spent, cap = daily_cost_status(self.db, self.client_id)
+        if within:
+            return True, ""
+        msg = f"Daily AI cost cap reached (${spent:.2f} / ${cap:.2f}); real AI calls stopped for today."
+        day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        already = self.db.scalars(
+            select(AlertRecord.id).where(
+                AlertRecord.client_id == self.client_id,
+                AlertRecord.kind == "cost_cap",
+                AlertRecord.created_at >= day_start,
+            )
+        ).first()
+        if already is None:
+            raise_alert(self.db, client_id=self.client_id, kind="cost_cap", message=msg, severity="critical")
+        return False, msg
+
     def _resolve_provider_key(self, service: str, env_var: str) -> str:
         conn = self.db.scalars(
             scoped_select(ConnectionRecord, self.client_id, ConnectionRecord.service == service)
@@ -186,6 +223,11 @@ class HelperRunner:
             warnings.append(f"Monthly AI budget >= 90% used (${spent_mo:.2f} / ${cap_mo:.2f}).")
         if prefer_real and not within_budget:
             warnings.append(f"Monthly AI budget reached (${spent_mo:.2f} / ${cap_mo:.2f}); stopped real AI calls.")
+        if prefer_real and within_budget and settings.llm_mode != "mock":
+            within_day, day_msg = self._daily_cost_guard()
+            if not within_day:
+                within_budget = False
+                warnings.append(day_msg)
 
         started = time.perf_counter()
         use_real = False
@@ -244,7 +286,7 @@ class HelperRunner:
                 warnings.append(f"AI error ({provider} {model_id}): using practice answer. Error: {err_msg[:120]}")
 
         if output_dict is None:
-            output_dict = generate_practice_output(helper_name, payload, examples)
+            output_dict = generate_practice_output(helper_name, {**self._practice_context(), **payload}, examples)
             ai_mode = "practice"
             used_model = "practice-rules-v2"
             in_tok = max(40, len(str(payload)) // 4)

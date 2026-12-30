@@ -1,0 +1,282 @@
+{
+ "items": [
+  {
+   "id": "ev01",
+   "status": "confirmed",
+   "summary": "NorthStar Retail: checkout review",
+   "start": {
+    "dateTime": "2027-01-04T15:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-04T15:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev01-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "alex@northstarretail.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "NorthStar Retail"
+  },
+  {
+   "id": "ev02",
+   "status": "confirmed",
+   "summary": "BrightPath discovery",
+   "start": {
+    "dateTime": "2027-01-07T10:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-07T10:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev02-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "maria@brightpath.io",
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "dev@brightpath.io",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "BrightPath"
+  },
+  {
+   "id": "ev03",
+   "status": "confirmed",
+   "summary": "Kestrel kickoff",
+   "start": {
+    "dateTime": "2027-01-08T09:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-08T09:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev03-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "tom@kestrellogistics.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "Kestrel Logistics"
+  },
+  {
+   "id": "ev04",
+   "status": "confirmed",
+   "summary": "Lumen Cafe menu",
+   "start": {
+    "dateTime": "2027-01-06T15:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-06T15:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev04-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "lumen.owner@gmail.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "Lumen Cafe"
+  },
+  {
+   "id": "ev05",
+   "status": "confirmed",
+   "summary": "Harbor Dental widget",
+   "start": {
+    "dateTime": "2027-01-05T16:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-05T16:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev05-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "frontdesk@harbordental.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "Harbor Dental"
+  },
+  {
+   "id": "ev06",
+   "status": "confirmed",
+   "summary": "Atlas Fitness call",
+   "start": {
+    "dateTime": "2027-01-07T14:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-07T14:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev06-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "jo@atlasfit.co",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "Atlas Fitness"
+  },
+  {
+   "id": "ev07",
+   "status": "confirmed",
+   "summary": "Pine Legal intro",
+   "start": {
+    "dateTime": "2027-01-08T15:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-08T15:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev07-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "sam@pinelegal.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "Pine Legal"
+  },
+  {
+   "id": "ev08",
+   "status": "confirmed",
+   "summary": "Team standup",
+   "start": {
+    "dateTime": "2027-01-04T04:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-04T04:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev08-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "asha@humblesolutions.test",
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "nisha@humblesolutions.test",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": null
+  },
+  {
+   "id": "ev09",
+   "status": "confirmed",
+   "summary": "Coffee with a stranger",
+   "start": {
+    "dateTime": "2027-01-05T12:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-05T12:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev09-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "random.person@gmail.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": null
+  },
+  {
+   "id": "ev10",
+   "status": "confirmed",
+   "summary": "Priya site review",
+   "start": {
+    "dateTime": "2027-01-06T11:00:00+00:00"
+   },
+   "end": {
+    "dateTime": "2027-01-06T11:30:00+00:00"
+   },
+   "organizer": {
+    "email": "ravi@humblesolutions.test"
+   },
+   "hangoutLink": "https://meet.google.com/abc-ev10-xyz",
+   "attendees": [
+    {
+     "email": "ravi@humblesolutions.test",
+     "self": true,
+     "responseStatus": "accepted"
+    },
+    {
+     "email": "priya.consults@outlook.com",
+     "responseStatus": "accepted"
+    }
+   ],
+   "expected_deal": "Priya Consulting"
+  }
+ ]
+}

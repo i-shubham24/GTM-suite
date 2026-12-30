@@ -1,0 +1,17 @@
+{
+ "id": "pm020",
+ "thread_id": "pt020",
+ "from": "Other Priya <priya.r@outlook.com>",
+ "to": "kabir@humblesolutions.test",
+ "cc": "",
+ "subject": "Question about your video",
+ "date": "2027-01-07T12:15:00+00:00",
+ "text_body": "Which mic do you use in your videos?",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "ignored"
+}

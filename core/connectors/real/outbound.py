@@ -13,6 +13,7 @@ from core.connectors.base import (
     ConnectorHealth,
     ConnectorSendResult,
 )
+from core.connectors.live_health import probe, unverifiable
 
 
 class ApolloRealConnector(BaseConnector):
@@ -24,16 +25,14 @@ class ApolloRealConnector(BaseConnector):
         self.api_key = api_key
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.api_key)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Apollo API key configured." if ok else "APOLLO_API_KEY missing.",
-            requires_env_vars=["APOLLO_API_KEY"],
+        env = ["APOLLO_API_KEY"]
+        if not self.api_key:
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="APOLLO_API_KEY missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url="https://api.apollo.io/v1/auth/health", headers={"X-Api-Key": self.api_key},
+            ok=lambda r: r.status_code < 300 and bool((r.json() or {}).get("is_logged_in", True)),
+            success_detail="Apollo key verified with a live auth check.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:
@@ -86,16 +85,13 @@ class EmailVerifierRealConnector(BaseConnector):
         self.api_key = api_key
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.api_key)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Email verification key configured." if ok else "HUNTER_API_KEY missing.",
-            requires_env_vars=["HUNTER_API_KEY"],
+        env = ["HUNTER_API_KEY"]
+        if not self.api_key:
+            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="HUNTER_API_KEY missing.", requires_env_vars=env)
+        return probe(
+            service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+            method="GET", url="https://api.hunter.io/v2/account", params={"api_key": self.api_key},
+            success_detail="Hunter key verified with a live account call.",
         )
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
@@ -188,17 +184,17 @@ class InstantlyRealConnector(BaseConnector):
         self.url = webhook_url
 
     def health(self) -> ConnectorHealth:
-        ok = bool(self.api_key or self.url)
-        return ConnectorHealth(
-            service=self.service,
-            display_name=self.display_name,
-            category=self.category,
-            mode="real",
-            healthy=ok,
-            status="healthy" if ok else "missing_key",
-            detail="Instantly v2 API configured." if self.api_key else ("Outbound webhook configured." if self.url else "INSTANTLY_API_KEY missing."),
-            requires_env_vars=["INSTANTLY_API_KEY"],
-        )
+        env = ["INSTANTLY_API_KEY"]
+        if self.api_key:
+            return probe(
+                service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
+                method="GET", url="https://api.instantly.ai/api/v2/campaigns",
+                headers={"Authorization": f"Bearer {self.api_key}"}, params={"limit": 1},
+                success_detail="Instantly v2 key verified with a live call.",
+            )
+        if self.url:
+            return unverifiable(self.service, self.display_name, self.category, env, "Outbound webhook saved; a webhook cannot be tested without sending. Add INSTANTLY_API_KEY for a live check.")
+        return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="INSTANTLY_API_KEY missing.", requires_env_vars=env)
 
     def fetch(self, *, client_id: str, params: dict[str, Any] | None = None) -> ConnectorFetchResult:  # noqa: ARG002
         return ConnectorFetchResult(service=self.service, origin="live", items=[], warnings=[])

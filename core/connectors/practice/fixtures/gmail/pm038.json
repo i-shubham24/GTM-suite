@@ -1,0 +1,17 @@
+{
+ "id": "pm038",
+ "thread_id": "pt038",
+ "from": "Fiverr <noreply@e.fiverr.com>",
+ "to": "meera@humblesolutions.test",
+ "cc": "",
+ "subject": "You've got a new Brief that matches your Gig",
+ "date": "2027-01-06T06:15:00+00:00",
+ "text_body": "",
+ "html_body": "<html><body><h2>New Brief for you</h2><h3><a href=\"https://www.fiverr.com/briefs/seller/br77aa88bb?source=brief_email\">Landing page for a yoga studio</a></h3><p>Budget: $150 - $300</p><p>Need a simple landing page with class times.</p><p><a href=\"https://www.fiverr.com/settings/notifications\">Unsubscribe</a></p></body></html>",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": null,
+ "expected_class": "job_alert"
+}

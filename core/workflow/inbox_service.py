@@ -35,6 +35,7 @@ COPY_ONLY_PLATFORMS: frozenset[str] = frozenset({
     "job_board",
     "news",
     "reddit",
+    "whatsapp",
 })
 
 
@@ -54,6 +55,8 @@ def _connector_for_platform(platform: str) -> str:
         return "postiz"
     if p == "email":
         return "instantly"
+    if p == "gmail":
+        return "gmail"
     if p in ("telegram", "discord"):
         return "telegram"
     return p
@@ -128,8 +131,15 @@ def list_inbox_items(
     platform: str | None = None,
     min_score: int | None = None,
     limit: int = 100,
+    spot_check: bool = False,
 ) -> list[InboxItemRecord]:
     stmt = select(InboxItemRecord)
+    if spot_check:
+        from core.db.models import SpotCheck
+
+        stmt = stmt.where(
+            InboxItemRecord.id.in_(select(SpotCheck.inbox_item_id).where(SpotCheck.result == "pending"))
+        )
     aliases = _ui_status_aliases(status)
     if aliases:
         stmt = stmt.where(InboxItemRecord.decision.in_(aliases))
@@ -251,6 +261,9 @@ def update_inbox_draft(
     if item is None:
         raise KeyError(f"Inbox item {inbox_id} not found")
     clean = edited_text.strip()
+    from core.workflow.accuracy import record_edit_pair
+
+    record_edit_pair(db, item, before=item.draft_text, after=clean, editor=item.reviewed_by or "operator")
     item.edited_text = clean
     if reviewer_notes is not None:
         item.reason = reviewer_notes.strip()
@@ -267,6 +280,29 @@ def update_inbox_draft(
     return item
 
 
+def send_idempotency_key(item: InboxItemRecord, step: str = "1") -> str:
+    """Unique per client + lead/item + campaign + step; enforced by a unique index on sends."""
+    lead = f"opp{item.opportunity_id}" if item.opportunity_id else f"item{item.id}"
+    campaign = item.workflow or item.pillar or "manual"
+    return f"{item.client_id}:{lead}:{campaign}:{step}"
+
+
+def _existing_send(db: Session, key: str) -> SendRecord | None:
+    return db.scalars(select(SendRecord).where(SendRecord.idempotency_key == key)).first()
+
+
+def _record_send(db: Session, item: InboxItemRecord, **fields: Any) -> SendRecord:
+    row = SendRecord(
+        client_id=item.client_id,
+        inbox_item_id=item.id,
+        opportunity_id=item.opportunity_id,
+        pillar=item.pillar,
+        **fields,
+    )
+    db.add(row)
+    return row
+
+
 def approve_inbox_item(
     db: Session,
     inbox_id: int,
@@ -277,8 +313,22 @@ def approve_inbox_item(
     mark_posted: bool = False,
     live_url: str = "",
     reviewed_by: str = "operator",
+    confirm_override: bool = False,
+    commit: bool = True,
 ) -> InboxItemRecord:
-    """Approve an inbox item and wire straight into the right Connector.send() or manual handoff."""
+    """Approve an inbox item and wire straight into the right Connector.send() or manual handoff.
+
+    Before any connector send: kill switches, idempotency key, hard validators + fact grounding,
+    and (for a new prospect) the second-opinion check. Retries never resend.
+    """
+    from core.workflow.accuracy import (
+        assert_send_allowed,
+        evaluate_item,
+        get_level,
+        is_new_prospect,
+        record_edit_pair,
+    )
+
     item = db.get(InboxItemRecord, inbox_id)
     if item is None:
         raise KeyError(f"Inbox item {inbox_id} not found")
@@ -288,12 +338,47 @@ def approve_inbox_item(
         item.edited_text = edited_text.strip()
     if reviewer_notes:
         item.reason = reviewer_notes.strip()
-    item.reviewed_by = reviewed_by
-    item.decided_at = now
     final_text = (item.edited_text or "").strip() or item.draft_text
+    if not reviewed_by.startswith(("auto_l3:", "auto_approve:")):
+        record_edit_pair(db, item, before=item.draft_text, after=final_text, editor=reviewed_by)
 
     opp = db.get(OpportunityRecord, item.opportunity_id) if item.opportunity_id else None
     plat = (item.platform or "manual").lower()
+    level, _threshold = get_level(db, item.client_id, item.task_key) if item.task_key else ("L2", 0.8)
+    wants_api_send = publish_now and plat not in COPY_ONLY_PLATFORMS and level != "L1"
+
+    if wants_api_send:
+        key = send_idempotency_key(item)
+        prior = _existing_send(db, key)
+        if prior is not None:
+            # Retry or double click: never resend; report the original send.
+            res = dict(item.publish_result_json or {})
+            res["duplicate_blocked"] = {"idempotency_key": key, "send_id": prior.id, "at": now.isoformat()}
+            item.publish_result_json = res
+            if commit:
+                db.commit()
+                db.refresh(item)
+            else:
+                db.flush()
+            return item
+        assert_send_allowed(db, item.client_id, item.workflow)
+        ev = evaluate_item(db, item, text=final_text, check_delivery=True)
+        if not ev["validators"].passed:
+            db.flush()
+            if commit:
+                db.commit()
+            codes = ", ".join(sorted({x["code"] for x in ev["validators"].violations}))
+            raise ValueError(f"Blocked by checks ({codes}). Fix the draft and approve again.")
+        if is_new_prospect(db, item) and not ev["second_opinion"]["agree"] and not confirm_override:
+            db.flush()
+            if commit:
+                db.commit()
+            raise ValueError(
+                "Second check disagrees: " + "; ".join(ev["second_opinion"]["reasons"]) + " Approve again with override to send anyway."
+            )
+
+    item.reviewed_by = reviewed_by
+    item.decided_at = now
 
     if mark_posted:
         item.decision = "sent"
@@ -302,21 +387,14 @@ def approve_inbox_item(
         if live_url.strip():
             item.source_url = live_url.strip()
         item.publish_result_json = {"mode": "manual_confirmed", "detail": "Marked as sent by operator.", "live_url": live_url}
-        db.add(
-            SendRecord(
-                client_id=item.client_id,
-                inbox_item_id=item.id,
-                opportunity_id=item.opportunity_id,
-                pillar=item.pillar,
-                channel=plat,
-                send_mode="manual",
-                live_url=live_url.strip(),
-            )
-        )
+        _record_send(db, item, channel=plat, send_mode="manual", live_url=live_url.strip())
         if opp is not None:
             opp.status = "sent"
-    elif publish_now and plat not in COPY_ONLY_PLATFORMS:
+    elif wants_api_send:
         snap = get_platform_safety_snapshot(db, plat, entity_id=item.client_id)
+        if plat == "gmail":
+            # One-to-one replies: the daily cap is enforced by validate_delivery; no posting cooldown.
+            snap = {**snap, "daily_limit": 10_000, "cooldown_remaining_minutes": 0}
         if snap["posted_today"] >= snap["daily_limit"] or snap["cooldown_remaining_minutes"] > 0:
             item.decision = "handed_off"
             item.send_mode = "manual"
@@ -332,33 +410,26 @@ def approve_inbox_item(
                 if sup is not None:
                     raise ValueError(f"Blocked by global suppression list: {sup.email}")
 
+            key = send_idempotency_key(item)
             svc = _connector_for_platform(plat)
             conn = resolve_connector(db, item.client_id, svc)
-            res = conn.send(
-                client_id=item.client_id,
-                payload={
-                    "approval_id": item.id,
-                    "title": item.title,
-                    "text": final_text,
-                    "platform": plat,
-                    "channel_label": item.channel_label,
-                },
-            )
+            send_payload: dict[str, Any] = {
+                "approval_id": item.id,
+                "title": item.title,
+                "text": final_text,
+                "platform": plat,
+                "channel_label": item.channel_label,
+                "idempotency_key": key,
+            }
+            if svc == "gmail":
+                send_payload.update(_gmail_send_fields(db, item))
+            res = conn.send(client_id=item.client_id, payload=send_payload)
             if res.error:
                 item.decision = "failed"
                 item.send_mode = "not_sent"
                 item.publish_result_json = {"mode": "error", "detail": res.error}
-                db.add(
-                    SendRecord(
-                        client_id=item.client_id,
-                        inbox_item_id=item.id,
-                        opportunity_id=item.opportunity_id,
-                        pillar=item.pillar,
-                        channel=plat,
-                        send_mode="not_sent",
-                        error=res.error,
-                    )
-                )
+                # Failed attempts hold no idempotency key, so a fixed retry can go out once.
+                _record_send(db, item, channel=plat, send_mode="not_sent", error=res.error)
                 if opp is not None:
                     opp.status = "failed"
             elif res.confirmed and res.send_mode == "api":
@@ -372,18 +443,11 @@ def approve_inbox_item(
                     "detail": res.detail,
                     "external_id": res.external_id,
                     "live_url": res.live_url,
+                    "idempotency_key": key,
                 }
-                db.add(
-                    SendRecord(
-                        client_id=item.client_id,
-                        inbox_item_id=item.id,
-                        opportunity_id=item.opportunity_id,
-                        pillar=item.pillar,
-                        channel=plat,
-                        send_mode="api",
-                        live_url=res.live_url,
-                        external_message_id=res.external_id,
-                    )
+                _record_send(
+                    db, item, channel=plat, send_mode="api", live_url=res.live_url,
+                    external_message_id=res.external_id, idempotency_key=key,
                 )
                 if opp is not None:
                     opp.status = "sent"
@@ -395,40 +459,59 @@ def approve_inbox_item(
                     "mode": res.send_mode,
                     "detail": res.detail,
                     "external_id": res.external_id,
+                    "idempotency_key": key,
                 }
-                db.add(
-                    SendRecord(
-                        client_id=item.client_id,
-                        inbox_item_id=item.id,
-                        opportunity_id=item.opportunity_id,
-                        pillar=item.pillar,
-                        channel=plat,
-                        send_mode=item.send_mode,
-                        external_message_id=res.external_id,
-                    )
+                _record_send(
+                    db, item, channel=plat, send_mode=item.send_mode,
+                    external_message_id=res.external_id, idempotency_key=key,
                 )
                 if opp is not None:
                     opp.status = "handed_off"
     else:
         item.decision = "handed_off"
         item.send_mode = "manual"
-        item.publish_result_json = {"mode": "copy_ready", "detail": "Approved for 1-click copy & manual send."}
-        db.add(
-            SendRecord(
-                client_id=item.client_id,
-                inbox_item_id=item.id,
-                opportunity_id=item.opportunity_id,
-                pillar=item.pillar,
-                channel=plat,
-                send_mode="manual",
-            )
-        )
+        detail = "Approved for 1-click copy & manual send."
+        if publish_now and level == "L1" and plat not in COPY_ONLY_PLATFORMS:
+            detail = "Task is set to L1 (assist): copy is ready, a person does the final action."
+        item.publish_result_json = {"mode": "copy_ready", "detail": detail}
+        _record_send(db, item, channel=plat, send_mode="manual")
         if opp is not None:
             opp.status = "handed_off"
 
-    db.commit()
-    db.refresh(item)
+    _after_decision(db, item)
+    if commit:
+        db.commit()
+        db.refresh(item)
+    else:
+        db.flush()
     return item
+
+
+def _gmail_send_fields(db: Session, item: InboxItemRecord) -> dict[str, Any]:
+    """Recipient, subject and thread for a Gmail send. allow_send=True is safe here: every check above passed
+    and the connector still asks the real "Stop all sending" switch right before sending."""
+    raw: dict[str, Any] = {}
+    if item.opportunity_id:
+        opp = db.get(OpportunityRecord, item.opportunity_id)
+        find = db.get(FindRecord, opp.find_id) if opp else None
+        raw = dict((find.raw_json or {}) if find else {})
+    to = str(raw.get("contact_email") or (item.channel_label if "@" in (item.channel_label or "") else "")).strip()
+    return {
+        "to": to,
+        "subject": str(raw.get("reply_subject") or f"Re: {item.title[:150]}"),
+        "thread_id": str(raw.get("thread_id") or ""),
+        "in_reply_to": str(raw.get("message_id") or ""),
+        "allow_send": True,
+    }
+
+
+def _after_decision(db: Session, item: InboxItemRecord) -> None:
+    try:
+        from core.inbound.desk import on_item_decided
+
+        on_item_decided(db, item)
+    except Exception:  # noqa: BLE001 - lead timing must never block an approval
+        pass
 
 
 def reject_inbox_item(
@@ -503,4 +586,10 @@ def to_ui_item_dict(item: InboxItemRecord) -> dict[str, Any]:
         "published_at": item.published_at.isoformat() if item.published_at else None,
         "publish_result_json": item.publish_result_json or {},
         "created_at": item.created_at.isoformat() if item.created_at else None,
+        "workflow": item.workflow or "",
+        "task_key": item.task_key or "",
+        "confidence": float(item.confidence or 0.0),
+        "automation_level": item.automation_level or "L2",
+        "violations": item.violations_json or [],
+        "second_opinion": item.second_opinion_json or {},
     }

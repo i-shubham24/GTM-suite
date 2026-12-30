@@ -1,4 +1,6 @@
-"""Build all 28 Section-6 helper folders with full operational prompts, Pydantic schemas, independent golden examples & 20% hold-out sets."""
+"""Helper catalog (28 Section-6 helpers) and a scaffold for MISSING helper files only.
+
+Hand-written prompt.md files and labelled golden sets are never overwritten by this module."""
 
 from __future__ import annotations
 
@@ -50,6 +52,8 @@ class OutputSchema(BaseModel):
     reasons: list[str] = Field(default_factory=list)
     tier_signals: list[str] = Field(default_factory=list)
     red_flags: list[str] = Field(default_factory=list)
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
     "reply": '''from __future__ import annotations
 from pydantic import BaseModel, Field
@@ -58,6 +62,9 @@ class OutputSchema(BaseModel):
     reply_text: str = Field(min_length=15)
     includes_link: bool = False
     tone: str = "helpful_diagnostic"
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
+    facts_used: list[str] = Field(default_factory=list)
 ''',
     "inbound": '''from __future__ import annotations
 from pydantic import BaseModel, Field
@@ -68,6 +75,9 @@ class OutputSchema(BaseModel):
     handoff_to_human: bool = False
     quoted_price: bool = False
     booked_confirmed: bool = False
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
+    facts_used: list[str] = Field(default_factory=list)
 ''',
     "bid": '''from __future__ import annotations
 from pydantic import BaseModel, Field
@@ -76,6 +86,9 @@ class OutputSchema(BaseModel):
     proposal_text: str = Field(min_length=20)
     word_count: int = Field(ge=1, le=200)
     includes_amc_upsell: bool = True
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
+    facts_used: list[str] = Field(default_factory=list)
 ''',
     "email": '''from __future__ import annotations
 from pydantic import BaseModel, Field
@@ -85,6 +98,9 @@ class OutputSchema(BaseModel):
     body_text: str = Field(min_length=20)
     word_count: int = Field(ge=1, le=130)
     has_opt_out: bool = True
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
+    facts_used: list[str] = Field(default_factory=list)
 ''',
     "reply_sort": '''from __future__ import annotations
 from typing import Literal
@@ -94,6 +110,7 @@ class OutputSchema(BaseModel):
     category: Literal["interested", "later", "not_interested", "unsubscribe", "out_of_office"]
     suppress_immediately: bool = False
     confidence: float = Field(ge=0.0, le=1.0, default=0.9)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
     "hook": '''from __future__ import annotations
 from typing import Any
@@ -102,6 +119,8 @@ from pydantic import BaseModel, Field
 class OutputSchema(BaseModel):
     hook_scores: list[dict[str, Any]] = Field(default_factory=list)
     best_hook: str = ""
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
     "fact": '''from __future__ import annotations
 from pydantic import BaseModel, Field
@@ -109,6 +128,8 @@ from pydantic import BaseModel, Field
 class OutputSchema(BaseModel):
     passed: bool
     unverified_claims: list[str] = Field(default_factory=list)
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
     "tender": '''from __future__ import annotations
 from typing import Any, Literal
@@ -120,6 +141,8 @@ class OutputSchema(BaseModel):
     decision: Literal["bid", "skip"]
     checks: list[dict[str, Any]] = Field(default_factory=list)
     deadline: str = ""
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
     "list": '''from __future__ import annotations
 from typing import Any
@@ -131,6 +154,8 @@ class OutputSchema(BaseModel):
     score: int = Field(ge=0, le=10, default=5)
     items: list[dict[str, Any]] = Field(default_factory=list)
     raw_input_echo: str = ""
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
     "generic": '''from __future__ import annotations
 from typing import Any
@@ -142,6 +167,8 @@ class OutputSchema(BaseModel):
     score: int = Field(ge=0, le=10, default=5)
     items: list[dict[str, Any]] = Field(default_factory=list)
     raw_input_echo: str = ""
+    confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_reasons: list[str] = Field(default_factory=list)
 ''',
 }
 
@@ -181,15 +208,15 @@ def _independent_golden_sets(name: str) -> tuple[list[dict], list[dict]]:
     """Return independent (20+ train examples, 20pct holdout examples) hand-written separately from fixtures."""
     if name == "lead_checker_jobs":
         train = [
-            {"input": {"title": "Next.js storefront speed rescue & monthly maintenance contract", "body": "Need freelance team to cut LCP below 2s and manage monthly releases in UK."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "UK", "reasons": ["Contract speed + monthly retainer"], "tier_signals": ["Tier 1 strategic retainer"], "red_flags": []}},
-            {"input": {"title": "Looking for white-label web engineering pod for US SEO agency", "body": "We have 6 retainer clients waiting on Figma-to-Next.js landing builds."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "US", "reasons": ["Agency white-label partner"], "tier_signals": ["Tier 1 agency partner"], "red_flags": []}},
+            {"input": {"title": "Next.js storefront speed rescue & monthly maintenance contract", "body": "Need freelance team to cut LCP below 2s and manage monthly releases in UK."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "UK", "reasons": ["Contract speed + monthly retainer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"title": "Looking for white-label web engineering pod for US SEO agency", "body": "We have 6 retainer clients waiting on Figma-to-Next.js landing builds."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "US", "reasons": ["Agency white-label partner"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Payroll & Chargeback Reconciliation Specialist (W2)", "body": "Full-time salaried finance role auditing bank batches."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Internal salaried finance role"], "tier_signals": ["Tier 3 not a fit"], "red_flags": ["Full-time salaried"]}},
             {"input": {"title": "Volunteer free frontend mentor for high school club", "body": "Unpaid community tutor needed weekly."}, "expected_output": {"score": 1, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Unpaid volunteer role"], "tier_signals": ["Tier 3 not a fit"], "red_flags": ["Unpaid"]}},
-            {"input": {"title": "Shopify Plus checkout slow in Australia + ongoing AMC", "body": "Need contract developer pod to audit scripts and manage monthly updates."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "AU", "reasons": ["Shopify AMC retainer buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"title": "WordPress security cleanup and monthly backup retainer UK", "body": "Agency site compromised; need fast malware clean and monthly maintenance."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "UK", "reasons": ["WordPress security + AMC"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"title": "B2B SEO & performance marketing retainer for Canadian SaaS", "body": "Looking for marketing agency with $3k/mo budget for paid search and SEO."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "CA", "reasons": ["Retainer marketing budget"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Shopify Plus checkout slow in Australia + ongoing AMC", "body": "Need contract developer pod to audit scripts and manage monthly updates."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "AU", "reasons": ["Shopify AMC retainer buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"title": "WordPress security cleanup and monthly backup retainer UK", "body": "Agency site compromised; need fast malware clean and monthly maintenance."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "UK", "reasons": ["WordPress security + AMC"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"title": "B2B SEO & performance marketing retainer for Canadian SaaS", "body": "Looking for marketing agency with $3k/mo budget for paid search and SEO."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "CA", "reasons": ["Retainer marketing budget"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Portfolio website redesign in Webflow or Next.js EU", "body": "Consulting firm in Germany needs conversion-focused rebuild with quote request."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "web_portfolio", "region": "EU", "reasons": ["Commercial website rebuild"], "tier_signals": ["Tier 2"], "red_flags": []}},
-            {"input": {"title": "Full-stack FastAPI + React agency partner for overflow client sprints", "body": "US boutique studio seeks white-label dev team at fixed monthly capacity."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "US", "reasons": ["White-label overflow partner"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Full-stack FastAPI + React agency partner for overflow client sprints", "body": "US boutique studio seeks white-label dev team at fixed monthly capacity."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "US", "reasons": ["White-label overflow partner"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Google Ads audit and landing page funnel fixes US", "body": "CPA doubled last month; need conversion audit and dedicated landing rebuild."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "US", "reasons": ["Paid ads conversion buyer"], "tier_signals": ["Tier 2"], "red_flags": []}},
             {"input": {"title": "Core Web Vitals bugfix sprint on WooCommerce store UK", "body": "Need developer to resolve CLS and plugin conflicts this week."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "tech_amc", "region": "UK", "reasons": ["Targeted bugfix buyer"], "tier_signals": ["Tier 2"], "red_flags": []}},
             {"input": {"title": "Need data entry clerk full-time W2 with benefits package", "body": "On-site office filing and spreadsheet copy paste."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Salaried clerical role"], "tier_signals": ["Tier 3"], "red_flags": ["Clerical"]}},
@@ -198,77 +225,77 @@ def _independent_golden_sets(name: str) -> tuple[list[dict], list[dict]]:
             {"input": {"title": "Unpaid college internship for marketing mentorship", "body": "Looking for summer intern credit experience."}, "expected_output": {"score": 1, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Unpaid internship"], "tier_signals": ["Tier 3"], "red_flags": ["Unpaid"]}},
             {"input": {"title": "Call center customer support agent shift work full-time", "body": "Inbound phone answering 40 hrs/week payroll role."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Salaried call center role"], "tier_signals": ["Tier 3"], "red_flags": ["Call center"]}},
             {"input": {"title": "Graduate looking to get hired as junior React dev", "body": "Attached my resume for mentorship and interview opportunities."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Job seeker posting resume"], "tier_signals": ["Tier 3"], "red_flags": ["Job seeker"]}},
-            {"input": {"title": "Legacy PHP ecommerce stabilization & API upgrade retainer", "body": "Need dependable engineering team for monthly maintenance contract in Canada."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "CA", "reasons": ["Legacy PHP AMC buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Legacy PHP ecommerce stabilization & API upgrade retainer", "body": "Need dependable engineering team for monthly maintenance contract in Canada."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "CA", "reasons": ["Legacy PHP AMC buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Technical SEO migration audit before domain relaunch US", "body": "Hiring agency to prevent organic traffic drop during Shopify redesign."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "US", "reasons": ["SEO migration buyer"], "tier_signals": ["Tier 2"], "red_flags": []}},
-            {"input": {"title": "Monthly SMM + Meta performance marketing pod for UK clinic group", "body": "Want multi-location lead generation retainer with monthly reporting."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "UK", "reasons": ["Performance marketing retainer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Monthly SMM + Meta performance marketing pod for UK clinic group", "body": "Want multi-location lead generation retainer with monthly reporting."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "UK", "reasons": ["Performance marketing retainer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
         ]
         holdout = [
             {"input": {"title": "Treasury & ACH Settlement Operations Analyst (Salaried)", "body": "Reconcile merchant payouts full-time on site in Toronto."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Salaried ops analyst"], "tier_signals": ["Tier 3"], "red_flags": ["Salaried"]}},
-            {"input": {"title": "Shopify checkout conversion optimization + retainer in Canada", "body": "Mobile cart broken after theme update, need ongoing developer AMC."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "CA", "reasons": ["Shopify AMC buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Shopify checkout conversion optimization + retainer in Canada", "body": "Mobile cart broken after theme update, need ongoing developer AMC."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "CA", "reasons": ["Shopify AMC buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
         ]
         return train, holdout
 
     if name == "lead_checker_threads":
         train = [
-            {"input": {"title": "Who can recommend a reliable Shopify developer to fix broken checkout?", "body": "US store losing orders on mobile Safari, ready to pay for urgent fix + ongoing support."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "US", "reasons": ["Urgent Shopify fix + retainer buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Who can recommend a reliable Shopify developer to fix broken checkout?", "body": "US store losing orders on mobile Safari, ready to pay for urgent fix + ongoing support."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "US", "reasons": ["Urgent Shopify fix + retainer buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "How to resolve TypeError: undefined is not a function in JavaScript loop?", "body": "Learning JS for class assignment and stuck on line 8 syntax error."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Developer syntax question"], "tier_signals": ["Tier 3"], "red_flags": ["Coding help"]}},
             {"input": {"title": "Show HN: Weekend terminal weather dashboard in Rust", "body": "Built for fun, open source repo, feedback welcome."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Self-promo side project"], "tier_signals": ["Tier 3"], "red_flags": ["Show HN"]}},
-            {"input": {"title": "Agency owner seeking white-label dev shop for overflow React sites", "body": "Based in London, need predictable sprint turnaround."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "UK", "reasons": ["Agency overflow partner"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"title": "Best ongoing WordPress maintenance partner after freelancer vanished?", "body": "Two US B2B sites had plugin crashes this month and need monthly uptime care."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "US", "reasons": ["WordPress maintenance buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"title": "Looking for SEO & CRO agency for Canadian Shopify brand", "body": "Organic traffic stalled and LCP is over 4s, budget ready."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "CA", "reasons": ["SEO + speed buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Agency owner seeking white-label dev shop for overflow React sites", "body": "Based in London, need predictable sprint turnaround."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "UK", "reasons": ["Agency overflow partner"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"title": "Best ongoing WordPress maintenance partner after freelancer vanished?", "body": "Two US B2B sites had plugin crashes this month and need monthly uptime care."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "US", "reasons": ["WordPress maintenance buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"title": "Looking for SEO & CRO agency for Canadian Shopify brand", "body": "Organic traffic stalled and LCP is over 4s, budget ready."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "CA", "reasons": ["SEO + speed buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Why is useEffect running twice in React 18 strict mode?", "body": "Just a quick dev coding help question while learning hooks."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Developer React help"], "tier_signals": ["Tier 3"], "red_flags": ["Coding help"]}},
             {"input": {"title": "CS101 university homework assignment due tonight", "body": "Need help debugging SQL join syntax for my professor's exam."}, "expected_output": {"score": 1, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Academic homework"], "tier_signals": ["Tier 3"], "red_flags": ["Homework"]}},
-            {"input": {"title": "Need Next.js landing page rebuild for UK SaaS seed launch", "body": "Hiring small engineering studio for conversion funnel and ongoing retainer."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "UK", "reasons": ["SaaS landing + retainer buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Need Next.js landing page rebuild for UK SaaS seed launch", "body": "Hiring small engineering studio for conversion funnel and ongoing retainer."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "UK", "reasons": ["SaaS landing + retainer buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Funny developer meme Friday screenshot", "body": "Laughing at CSS centering jokes today."}, "expected_output": {"score": 1, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Casual meme thread"], "tier_signals": ["Tier 3"], "red_flags": ["Meme"]}},
-            {"input": {"title": "Who handles white-label FastAPI backends for design agencies in Australia?", "body": "Need technical partner on recurring retainer for client builds."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "AU", "reasons": ["White-label FastAPI partner"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Who handles white-label FastAPI backends for design agencies in Australia?", "body": "Need technical partner on recurring retainer for client builds."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "AU", "reasons": ["White-label FastAPI partner"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "How to parse JSON safely in Python without NullPointerException?", "body": "Learning programming for semester project, getting compile error."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Student coding syntax query"], "tier_signals": ["Tier 3"], "red_flags": ["Coding help"]}},
-            {"input": {"title": "Our agency needs monthly performance marketing & Google Ads partner in EU", "body": "Looking for reliable paid search team on monthly retainer."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "EU", "reasons": ["Performance marketing partner"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"title": "Shopify theme speed audit needed before Q4 ad spend in US", "body": "Mobile page loads in 5.2s; seeking vetted agency to fix LCP."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "US", "reasons": ["Pre-ad-spend speed rescue"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Our agency needs monthly performance marketing & Google Ads partner in EU", "body": "Looking for reliable paid search team on monthly retainer."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "marketing_retainer", "region": "EU", "reasons": ["Performance marketing partner"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"title": "Shopify theme speed audit needed before Q4 ad spend in US", "body": "Mobile page loads in 5.2s; seeking vetted agency to fix LCP."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "US", "reasons": ["Pre-ad-spend speed rescue"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Hire me: junior web dev sharing my resume for mentorship", "body": "Looking to get hired full-time with benefits."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Job seeker self-promo"], "tier_signals": ["Tier 3"], "red_flags": ["Job seeker"]}},
             {"input": {"title": "Ecommerce website redesign & conversion funnel help needed UK", "body": "Founder looking for agency to rebuild slow portfolio and checkout."}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "web_portfolio", "region": "UK", "reasons": ["Redesign + conversion buyer"], "tier_signals": ["Tier 2"], "red_flags": []}},
             {"input": {"title": "Built this over the weekend: open source repo timer app", "body": "MIT licensed side project, feedback welcome!"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Weekend OSS launch"], "tier_signals": ["Tier 3"], "red_flags": ["Side project"]}},
-            {"input": {"title": "Looking for monthly website maintenance contract after agency exit in Canada", "body": "Need DevOps & Next.js support pod on retainer."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "CA", "reasons": ["AMC handover buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Looking for monthly website maintenance contract after agency exit in Canada", "body": "Need DevOps & Next.js support pod on retainer."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "CA", "reasons": ["AMC handover buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"title": "Stack overflow error on recursive Python function for exam", "body": "Why does my loop hit recursion depth?"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Coding exam question"], "tier_signals": ["Tier 3"], "red_flags": ["Homework"]}},
-            {"input": {"title": "Need reliable white-label Shopify & WordPress partner for UK marketing agency", "body": "Steady 20% rev-share / overflow pipeline ready."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "UK", "reasons": ["Marketing agency tech partner"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Need reliable white-label Shopify & WordPress partner for UK marketing agency", "body": "Steady 20% rev-share / overflow pipeline ready."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_outsourcing", "region": "UK", "reasons": ["Marketing agency tech partner"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
         ]
         holdout = [
             {"input": {"title": "Why is my Python script throwing segmentation fault in university lab?", "body": "Professor asked us to parse binary tree C extension for homework."}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Student lab homework"], "tier_signals": ["Tier 3"], "red_flags": ["Homework"]}},
-            {"input": {"title": "Need ongoing WordPress malware removal and security maintenance in Australia", "body": "Site keeps redirecting after plugin updates; looking for monthly agency retainer."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "AU", "reasons": ["WordPress security retainer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"title": "Need ongoing WordPress malware removal and security maintenance in Australia", "body": "Site keeps redirecting after plugin updates; looking for monthly agency retainer."}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "tech_amc", "region": "AU", "reasons": ["WordPress security retainer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
         ]
         return train, holdout
 
     if name == "lead_checker_companies":
         train = [
-            {"input": {"company_name": "NorthGrid Logistics", "notes": "Expanding 8 regional depots with manual spreadsheet SLA tracking"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "global", "reasons": ["Multi-depot SLA spreadsheet pain"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "NorthGrid Logistics", "notes": "Expanding 8 regional depots with manual spreadsheet SLA tracking"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "global", "reasons": ["Multi-depot SLA spreadsheet pain"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"company_name": "Local Volunteer Choir", "notes": "Unpaid community hobby club with zero budget"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Unpaid hobby group"], "tier_signals": ["Tier 3"], "red_flags": ["Unpaid"]}},
-            {"input": {"company_name": "Beacon Health Clinics UK", "notes": "Hiring 3 branch coordinators; multi-clinic task delegation over spreadsheets"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "UK", "reasons": ["Multi-clinic ops trigger"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Crestline Accounting LLP", "notes": "50+ staff CPA firm losing recurring SOP handoffs in email"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["CPA SOP handoff bottleneck"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Beacon Health Clinics UK", "notes": "Hiring 3 branch coordinators; multi-clinic task delegation over spreadsheets"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "UK", "reasons": ["Multi-clinic ops trigger"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Crestline Accounting LLP", "notes": "50+ staff CPA firm losing recurring SOP handoffs in email"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["CPA SOP handoff bottleneck"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"company_name": "Solo Handmade Candle Etsy", "notes": "One-person craft hobby shop, no staff"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Solo micro hobby seller"], "tier_signals": ["Tier 3"], "red_flags": ["Solo hobby"]}},
-            {"input": {"company_name": "Vanguard Property Management CA", "notes": "Managing 14 regional buildings with WhatsApp and Excel checklists"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "CA", "reasons": ["Multi-site SLA handoffs"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Horizon Logistics AU", "notes": "Operations director hiring workflow coordinator across 6 warehouses"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "AU", "reasons": ["Warehouse delegation trigger"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Vanguard Property Management CA", "notes": "Managing 14 regional buildings with WhatsApp and Excel checklists"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "CA", "reasons": ["Multi-site SLA handoffs"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Horizon Logistics AU", "notes": "Operations director hiring workflow coordinator across 6 warehouses"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "AU", "reasons": ["Warehouse delegation trigger"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"company_name": "Campus Robotics Student Club", "notes": "University semester coursework project group"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Student coursework club"], "tier_signals": ["Tier 3"], "red_flags": ["Academic"]}},
-            {"input": {"company_name": "Metro Dental Chain IN", "notes": "12 multi-office dental centers struggling with daily SOP compliance"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "INDIA", "reasons": ["Multi-office SOP compliance"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Nordic Field Services EU", "notes": "140 dispatch technicians with recurring SLA escalation delays"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "EU", "reasons": ["Field SLA escalation pain"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Metro Dental Chain IN", "notes": "12 multi-office dental centers struggling with daily SOP compliance"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "INDIA", "reasons": ["Multi-office SOP compliance"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Nordic Field Services EU", "notes": "140 dispatch technicians with recurring SLA escalation delays"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "EU", "reasons": ["Field SLA escalation pain"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"company_name": "Freelance Illustrator Portfolio", "notes": "Individual artist looking for gallery showcase"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Individual artist"], "tier_signals": ["Tier 3"], "red_flags": ["No ops team"]}},
-            {"input": {"company_name": "Silverline BPO Partners US", "notes": "Tracking client deliverables in spreadsheets across 4 shift managers"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["Multi-shift delegation pain"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Apex Diagnostic Labs IN", "notes": "Expanding 9 sample collection hubs; manual handoffs slowing SLA"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "INDIA", "reasons": ["Diagnostic hub SOPs"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Silverline BPO Partners US", "notes": "Tracking client deliverables in spreadsheets across 4 shift managers"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["Multi-shift delegation pain"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Apex Diagnostic Labs IN", "notes": "Expanding 9 sample collection hubs; manual handoffs slowing SLA"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "INDIA", "reasons": ["Diagnostic hub SOPs"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"company_name": "High School Debate Society", "notes": "Unpaid volunteer tournament schedule"}, "expected_output": {"score": 1, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["Unpaid school club"], "tier_signals": ["Tier 3"], "red_flags": ["Unpaid"]}},
-            {"input": {"company_name": "Oakridge Franchise Group UK", "notes": "22 franchise stores needing automated weekly audit assignment"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "UK", "reasons": ["Franchise SOP assignment"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Harbor Freight Brokers US", "notes": "Hiring branch coordinators to manage recurring compliance checks"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["Coordinator hiring trigger"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Oakridge Franchise Group UK", "notes": "22 franchise stores needing automated weekly audit assignment"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "UK", "reasons": ["Franchise SOP assignment"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Harbor Freight Brokers US", "notes": "Hiring branch coordinators to manage recurring compliance checks"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["Coordinator hiring trigger"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
             {"input": {"company_name": "Open Source Rust Hobbyists", "notes": "Weekend MIT licensed coding meetup"}, "expected_output": {"score": 2, "category": "trap_or_no_fit", "matched_service": "none", "region": "global", "reasons": ["OSS meetup"], "tier_signals": ["Tier 3"], "red_flags": ["Non-commercial"]}},
-            {"input": {"company_name": "ClearView Optometry Clinics CA", "notes": "7 retail eye clinics handling staff tasks in shared spreadsheets"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "CA", "reasons": ["Multi-clinic spreadsheet pain"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Cobalt Manufacturing Ops AU", "notes": "Plant supervisors missing recurring QA handoff signoffs"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "AU", "reasons": ["Recurring QA delegation"], "tier_signals": ["Tier 1"], "red_flags": []}},
-            {"input": {"company_name": "Atlas Retail Franchises EU", "notes": "COO seeking task accountability tool across 15 European branches"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "EU", "reasons": ["Multi-branch retail buyer"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "ClearView Optometry Clinics CA", "notes": "7 retail eye clinics handling staff tasks in shared spreadsheets"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "CA", "reasons": ["Multi-clinic spreadsheet pain"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Cobalt Manufacturing Ops AU", "notes": "Plant supervisors missing recurring QA handoff signoffs"}, "expected_output": {"score": 8, "category": "high_intent", "matched_service": "assignx_saas", "region": "AU", "reasons": ["Recurring QA delegation"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Atlas Retail Franchises EU", "notes": "COO seeking task accountability tool across 15 European branches"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "EU", "reasons": ["Multi-branch retail buyer"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
         ]
         holdout = [
-            {"input": {"company_name": "Summit Dental Clinics", "notes": "Hiring branch coordinators to chase SOP handoffs across 5 locations in US"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["Multi-branch clinic ops trigger"], "tier_signals": ["Tier 1"], "red_flags": []}},
+            {"input": {"company_name": "Summit Dental Clinics", "notes": "Hiring branch coordinators to chase SOP handoffs across 5 locations in US"}, "expected_output": {"score": 9, "category": "high_intent", "matched_service": "assignx_saas", "region": "US", "reasons": ["Multi-branch clinic ops trigger"], "tier_signals": ["Score alone does not make Tier 1"], "red_flags": []}},
         ]
         return train, holdout
 
     if name == "inbound_replier":
         train = [
-            {"input": {"contact_name": "Alex", "requested_service": "tech_amc", "body": "Our Shopify store checkout is slow. Can someone take a look?"}, "expected_output": {"reply_text": "Hi Alex, thanks for reaching out about tech amc. Our team handles this exact scope and can review your setup right away. You can grab a slot here (https://cal.com/humble-solutions/discovery), and a person will confirm.", "word_count": 37, "handoff_to_human": False, "quoted_price": False, "booked_confirmed": False}},
-            {"input": {"contact_name": "Sam", "requested_service": "pricing", "body": "Just send exact pricing quote and discounts right now."}, "expected_output": {"reply_text": "Hi Sam, thanks for reaching out. Pricing depends on exact scope, so I am routing this directly to our founder to review. Meanwhile you can pick a time here (https://cal.com/humble-solutions/discovery) and a person will confirm.", "word_count": 36, "handoff_to_human": True, "quoted_price": False, "booked_confirmed": False}},
+            {"input": {"contact_name": "Alex", "requested_service": "tech_amc", "body": "Our Shopify store checkout is slow. Can someone take a look?"}, "expected_output": {"reply_text": "Hi Alex, thanks for reaching out about tech amc. Our team handles this exact scope and can review your setup right away. You can grab a slot here (calendar link from the Business Profile), and a person will confirm.", "word_count": 37, "handoff_to_human": False, "quoted_price": False, "booked_confirmed": False}},
+            {"input": {"contact_name": "Sam", "requested_service": "pricing", "body": "Just send exact pricing quote and discounts right now."}, "expected_output": {"reply_text": "Hi Sam, thanks for reaching out. Pricing depends on exact scope, so I am routing this directly to our founder to review. Meanwhile you can pick a time here (calendar link from the Business Profile) and a person will confirm.", "word_count": 36, "handoff_to_human": True, "quoted_price": False, "booked_confirmed": False}},
         ]
         holdout = [
             {"input": {"contact_name": "Pat", "requested_service": "something else", "body": "asdf"}, "expected_output": {"reply_text": "Hi Pat, could you share a one-line summary of the website, tech, or ops project you need help with?", "word_count": 19, "handoff_to_human": True, "quoted_price": False, "booked_confirmed": False}},
@@ -310,12 +337,12 @@ def _independent_golden_sets(name: str) -> tuple[list[dict], list[dict]]:
         )
     if name == "bid_writer":
         return (
-            [{"input": {"title": "Shopify checkout LCP optimization + monthly AMC", "body": "Need LCP under 2s"}, "expected_output": {"proposal_text": "Hi, reviewed 'Shopify checkout LCP optimization + monthly AMC' for tech amc.\n\nPlan: 1) Audit Need LCP under 2s within 48h. 2) Ship fixes in staging. 3) Optional monthly Tech AMC.\n\nCase study: Cut storefront LCP from 4.6s to 1.8s with zero promo downtime. Ready for staging access?", "word_count": 46, "includes_amc_upsell": True}}],
+            [{"input": {"title": "Shopify checkout LCP optimization + monthly AMC", "body": "Need LCP under 2s"}, "expected_output": {"proposal_text": "Hi, reviewed 'Shopify checkout LCP optimization + monthly AMC' for tech amc.\n\nPlan: 1) Audit Need LCP under 2s within 48h. 2) Ship fixes in staging. 3) Optional monthly Tech AMC.\n\nReady for staging access?", "word_count": 46, "includes_amc_upsell": True}}],
             [],
         )
     if name == "email_writer":
         return (
-            [{"input": {"company_name": "Meridian Clinics", "notes": "Hiring branch coordinators; manual spreadsheet handoffs"}, "expected_output": {"subject": "Ops handoffs at Meridian Clinics", "body_text": "Hi team at Meridian Clinics,\n\nNoticed Hiring branch coordinators; manual spreadsheet handoffs. Spreadsheet handoffs usually cause silent SLA slips before managers spot them.\n\nAssignX keeps recurring tasks and branch escalations in one view. Open to a 12-min look?\n\nReply STOP to opt out.", "word_count": 43, "has_opt_out": True}}],
+            [{"input": {"company_name": "Meridian Clinics", "notes": "Hiring branch coordinators; manual spreadsheet handoffs"}, "expected_output": {"subject": "Ops handoffs at Meridian Clinics", "body_text": "Hi team at Meridian Clinics,\n\nNoticed Hiring branch coordinators; manual spreadsheet handoffs. Spreadsheet handoffs usually cause silent SLA slips before managers spot them.\n\nAssignX keeps recurring tasks and branch escalations in one view. Would a short look be useful?\n\nReply STOP to opt out.", "word_count": 43, "has_opt_out": True}}],
             [],
         )
     if name == "reply_sorter":
@@ -341,29 +368,41 @@ def _independent_golden_sets(name: str) -> tuple[list[dict], list[dict]]:
     )
 
 
+def _write_if_missing(path: Path, content: str) -> bool:
+    """Create a file only when it does not exist. Hand-written prompts, schemas and labelled
+    golden sets (examples.jsonl / holdout.jsonl, incl. human_labelled rows) are never overwritten."""
+    if path.exists():
+        return False
+    path.write_text(content, encoding="utf-8")
+    return True
+
+
 def build_all_helpers() -> int:
+    """Scaffold any MISSING helper folder files. Existing files are left untouched."""
+    created = 0
     for spec in HELPER_SPECS:
         hdir = HELPERS_ROOT / spec["name"]
         hdir.mkdir(parents=True, exist_ok=True)
-        (hdir / "__init__.py").write_text("", encoding="utf-8")
-        (hdir / "README.md").write_text(
+        created += _write_if_missing(hdir / "__init__.py", "")
+        created += _write_if_missing(
+            hdir / "README.md",
             f"# {spec['name']}\n\n- Pillar: {spec['pillar']}\n- Model Tier: {spec['tier']}\n\n{spec['desc']}\n",
-            encoding="utf-8",
         )
-        (hdir / "prompt.md").write_text(_build_full_prompt(spec), encoding="utf-8")
-        (hdir / "schema.py").write_text(SCHEMA_TEMPLATES[spec["schema_kind"]], encoding="utf-8")
+        # Generic scaffold only for brand-new helpers; real helpers have their own hand-written prompt.md.
+        created += _write_if_missing(hdir / "prompt.md", _build_full_prompt(spec))
+        created += _write_if_missing(hdir / "schema.py", SCHEMA_TEMPLATES[spec["schema_kind"]])
         train, holdout = _independent_golden_sets(spec["name"])
-        (hdir / "examples.jsonl").write_text(
+        created += _write_if_missing(
+            hdir / "examples.jsonl",
             "\n".join(json.dumps(r, ensure_ascii=False) for r in train) + "\n",
-            encoding="utf-8",
         )
         if holdout:
-            (hdir / "holdout.jsonl").write_text(
+            created += _write_if_missing(
+                hdir / "holdout.jsonl",
                 "\n".join(json.dumps(r, ensure_ascii=False) for r in holdout) + "\n",
-                encoding="utf-8",
             )
-    return len(HELPER_SPECS)
+    return created
 
 
 if __name__ == "__main__":
-    print(f"Built {build_all_helpers()} helpers with full prompts + independent holdout sets")
+    print(f"Created {build_all_helpers()} missing helper file(s); existing prompts and golden sets were not touched")

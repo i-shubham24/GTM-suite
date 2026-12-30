@@ -1,0 +1,17 @@
+{
+ "id": "pm022",
+ "thread_id": "pt022",
+ "from": "Alex Rivera <alex@northstarretail.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: Staging link",
+ "date": "2027-01-08T09:15:00+00:00",
+ "text_body": "Looks good, go ahead.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "NorthStar Retail",
+ "expected_class": "deal_email"
+}

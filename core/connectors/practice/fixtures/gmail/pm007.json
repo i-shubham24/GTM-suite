@@ -1,0 +1,17 @@
+{
+ "id": "pm007",
+ "thread_id": "pt007",
+ "from": "Tom Okafor <tom@kestrellogistics.com>",
+ "to": "asha@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: proposal",
+ "date": "2027-01-05T10:15:00+00:00",
+ "text_body": "We reviewed the proposal with our board.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Kestrel Logistics",
+ "expected_class": "deal_email"
+}

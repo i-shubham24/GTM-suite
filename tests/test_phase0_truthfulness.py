@@ -61,7 +61,9 @@ def test_phase0_truth_chips_no_fakes_and_safety_cap_isolation(
             queued = client.get("/api/approvals", params={"entity_id": "humble_solutions", "status": "pending"}).json()["items"]
             sample_items = [it for it in queued if it["origin"] == "sample"]
             assert len(sample_items) >= 1
-            assert all(it["ai_mode"] == "practice" for it in sample_items)
+            # Practice drafts are ai_mode=practice; Gate 3 human-only items carry no AI text (ai_mode=none)
+            assert all(it["ai_mode"] == "practice" or ("human_only_gate" in it["safety_flags_json"] and it["ai_mode"] == "none") for it in sample_items)
+            assert any(it["ai_mode"] == "practice" for it in sample_items)
             assert all(it["send_mode"] == "not_sent" for it in sample_items)
 
             # 3. Competitor decoder returns [] instead of fabricating 32k views when no samples given

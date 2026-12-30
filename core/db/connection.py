@@ -88,6 +88,15 @@ def _ensure_truth_columns(eng: Engine) -> None:
         ("entities", "offer_profile_json", "JSON DEFAULT '{}'::json" if is_pg else "JSON DEFAULT '{}'"),
         ("entities", "brand_voice", "TEXT DEFAULT ''"),
         ("entities", "monthly_ai_budget_usd", "FLOAT DEFAULT 65.0"),
+        ("entities", "daily_ai_budget_usd", "FLOAT DEFAULT 5.0"),
+        ("connections", "last_live_ok_at", "TIMESTAMP" if is_pg else "DATETIME"),
+        ("inbox_items", "workflow", "VARCHAR(64) DEFAULT ''"),
+        ("inbox_items", "task_key", "VARCHAR(48) DEFAULT ''"),
+        ("inbox_items", "confidence", "FLOAT DEFAULT 0.0"),
+        ("inbox_items", "automation_level", "VARCHAR(4) DEFAULT 'L2'"),
+        ("inbox_items", "violations_json", json_default),
+        ("inbox_items", "second_opinion_json", "JSON DEFAULT '{}'::json" if is_pg else "JSON DEFAULT '{}'"),
+        ("sends", "idempotency_key", "VARCHAR(256)"),
         ("client_handles", "owner", "VARCHAR(64) DEFAULT 'founder'"),
         ("crm_deals", "account_owner", "VARCHAR(64) DEFAULT 'founder'"),
         ("opportunities", "tier", "INTEGER DEFAULT 2"),
@@ -117,6 +126,16 @@ def _ensure_truth_columns(eng: Engine) -> None:
         ("qa_opportunities", "origin", "VARCHAR(24) DEFAULT 'live'"),
         ("outbound_leads", "origin", "VARCHAR(24) DEFAULT 'manual'"),
         ("crm_deals", "origin", "VARCHAR(24) DEFAULT 'live'"),
+        ("users", "team_role", "VARCHAR(32) DEFAULT ''"),
+        ("users", "telegram_chat_id", "VARCHAR(64) DEFAULT ''"),
+        ("users", "telegram_user_id", "VARCHAR(64) DEFAULT ''"),
+        ("users", "gmail_address", "VARCHAR(256) DEFAULT ''"),
+        ("users", "gmail_query", "VARCHAR(256) DEFAULT ''"),
+        ("users", "gmail_label", "VARCHAR(128) DEFAULT 'GTM/Processed'"),
+        ("users", "gmail_token_file", "VARCHAR(512) DEFAULT ''"),
+        ("users", "mailbox_client_id", "VARCHAR(64) DEFAULT ''"),
+        ("users", "timezone", "VARCHAR(64) DEFAULT 'Asia/Kolkata'"),
+        ("users", "backup_user_id", "INTEGER"),
     ]
     with eng.begin() as conn:
         for table, col, ddl in migrations:
@@ -125,6 +144,9 @@ def _ensure_truth_columns(eng: Engine) -> None:
             existing = {c["name"] for c in insp.get_columns(table)}
             if col not in existing:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
+        if insp.has_table("sends"):
+            # DB-level idempotency: one send per client + lead/item + campaign + step
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_sends_idempotency_key ON sends (idempotency_key)"))
 
 
 def init_db(target_engine: Engine | None = None, seed_defaults: bool = True) -> None:
@@ -305,94 +327,9 @@ def init_db(target_engine: Engine | None = None, seed_defaults: bool = True) -> 
             ]:
                 db.add(UserAccount(email=email, name=name, role=role, client_id=cid))
 
-        # One-time idempotent migration from legacy approval_queue into unified inbox_items
-        from core.db.models import ApprovalItem, DraftRecord, FindRecord, InboxItemRecord, OpportunityRecord
-        from core.workflow.pillars import normalize_pillar
-
-        already_migrated_ids = {
-            x for x in db.scalars(select(InboxItemRecord.approval_queue_id).where(InboxItemRecord.approval_queue_id.is_not(None))).all()
-        }
-        legacy_rows = db.scalars(select(ApprovalItem).order_by(ApprovalItem.id)).all()
-        for leg in legacy_rows:
-            if leg.id in already_migrated_ids:
-                continue
-            canon_pillar = normalize_pillar(leg.pillar)
-            ext_id = leg.source_ref or f"legacy-{leg.id}"
-            find = db.scalars(
-                select(FindRecord).where(
-                    FindRecord.client_id == leg.entity_id,
-                    FindRecord.platform == leg.platform.lower(),
-                    FindRecord.external_id == ext_id,
-                )
-            ).first()
-            if find is None:
-                find = FindRecord(
-                    client_id=leg.entity_id,
-                    pillar=canon_pillar,
-                    platform=leg.platform.lower(),
-                    external_id=ext_id,
-                    url=leg.source_url,
-                    title=leg.title[:510],
-                    body=leg.context_preview,
-                    origin=leg.origin if leg.origin in ("live", "sample", "manual", "import") else "manual",
-                )
-                db.add(find)
-                db.flush()
-
-            decision_map = {"pending": "pending", "copy_ready": "handed_off", "approved": "approved", "published": "sent", "rejected": "rejected", "failed": "failed"}
-            dec = decision_map.get(leg.status, "pending")
-            opp = OpportunityRecord(
-                client_id=leg.entity_id,
-                find_id=find.id,
-                pillar=canon_pillar,
-                score=max(1, min(10, int(leg.intent_score or 7))),
-                reasons_json=["Migrated from legacy queue"],
-                matched_service=canon_pillar,
-                status="in_inbox" if dec == "pending" else dec,
-            )
-            db.add(opp)
-            db.flush()
-
-            draft = DraftRecord(
-                client_id=leg.entity_id,
-                opportunity_id=opp.id,
-                pillar=canon_pillar,
-                kind="reply",
-                text=(leg.edited_text or "").strip() or leg.draft_text,
-                versions_json=[leg.draft_text] + ([leg.edited_text] if leg.edited_text else []),
-                ai_mode=leg.ai_mode if leg.ai_mode in ("real", "practice", "none") else "practice",
-            )
-            db.add(draft)
-            db.flush()
-
-            db.add(
-                InboxItemRecord(
-                    client_id=leg.entity_id,
-                    draft_id=draft.id,
-                    opportunity_id=opp.id,
-                    approval_queue_id=leg.id,
-                    pillar=canon_pillar,
-                    source_ref=leg.source_ref,
-                    platform=leg.platform.lower(),
-                    channel_label=leg.channel_label,
-                    source_url=leg.source_url,
-                    title=leg.title[:510],
-                    context_preview=leg.context_preview,
-                    draft_text=leg.draft_text,
-                    edited_text=leg.edited_text,
-                    matched_case_study_id=leg.matched_case_study_id,
-                    intent_score=leg.intent_score,
-                    safety_flags_json=leg.safety_flags_json or [],
-                    origin=leg.origin,
-                    ai_mode=leg.ai_mode,
-                    send_mode=leg.send_mode,
-                    decision=dec,
-                    reason=leg.reviewer_notes,
-                    reviewed_by=leg.reviewed_by,
-                    published_at=leg.published_at,
-                    publish_result_json=leg.publish_result_json or {},
-                    decided_at=leg.reviewed_at,
-                    created_at=leg.created_at,
-                )
-            )
         db.commit()
+
+    # Copy any rows left in legacy Communities tables into the core tables (idempotent, never drops).
+    from core.db.legacy_migration import migrate_legacy_tables
+
+    migrate_legacy_tables(eng)

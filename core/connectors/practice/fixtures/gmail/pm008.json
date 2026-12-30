@@ -1,0 +1,17 @@
+{
+ "id": "pm008",
+ "thread_id": "pt008",
+ "from": "Asha <asha@humblesolutions.test>",
+ "to": "tom@kestrellogistics.com",
+ "cc": "",
+ "subject": "Re: proposal",
+ "date": "2027-01-05T11:15:00+00:00",
+ "text_body": "Happy to answer any board questions.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Kestrel Logistics",
+ "expected_class": "deal_email"
+}

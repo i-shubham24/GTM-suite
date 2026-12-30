@@ -1,0 +1,17 @@
+{
+ "id": "pm016",
+ "thread_id": "pt016",
+ "from": "Jo Park <jo@atlasfit.co>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Agenda for our call",
+ "date": "2027-01-07T08:15:00+00:00",
+ "text_body": "Agenda: class schedule and payments.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Atlas Fitness",
+ "expected_class": "deal_email"
+}

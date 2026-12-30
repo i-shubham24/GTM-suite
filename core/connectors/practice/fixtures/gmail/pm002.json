@@ -1,0 +1,17 @@
+{
+ "id": "pm002",
+ "thread_id": "pt002",
+ "from": "Finance <ap@northstarretail.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Vendor form",
+ "date": "2027-01-04T11:15:00+00:00",
+ "text_body": "Please fill the attached vendor form.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "NorthStar Retail",
+ "expected_class": "deal_email"
+}

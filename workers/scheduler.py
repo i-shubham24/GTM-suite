@@ -19,6 +19,9 @@ from core.workflow.pillars import is_pillar_active_for_client
 
 logger = logging.getLogger(__name__)
 
+# Generic workflows whose work is now done by a dedicated scheduler (never run both).
+REPLACED_BY_OWN_SCHEDULER: frozenset[str] = frozenset({"communities_find_check"})
+
 
 def _should_run_due(db, client_id: str, workflow: str, cadence_minutes: int, now: datetime) -> bool:
     last_run = db.scalars(
@@ -68,6 +71,8 @@ class GTMWorker:
                     ran_parts: list[str] = []
                     for sched in DEFAULT_WORKFLOW_SCHEDULE:
                         wf = str(sched["workflow"])
+                        if wf in REPLACED_BY_OWN_SCHEDULER:
+                            continue
                         pillar = WORKFLOW_PILLARS.get(wf, "shared")
                         if pillar != "shared" and not is_pillar_active_for_client(db, ent.id, pillar):
                             continue
@@ -76,6 +81,28 @@ class GTMWorker:
                             continue
                         r = runner.run_workflow(wf, trigger="schedule", limit=5)
                         ran_parts.append(f"{wf}={r.counts_json.get('qualified', 0)}/{r.counts_json.get('found', 0)}")
+                    # Communities: the Sprint 6 finder (every 30 min) + 24h / 72h tracker checks. It commits.
+                    if is_pillar_active_for_client(db, ent.id, "communities"):
+                        try:
+                            from pillar3_qa.communities.scheduled import run_scheduled_tick
+
+                            tick = run_scheduled_tick(db, ent.id)
+                            if tick.get("finder") is not None:
+                                ran_parts.append("communities_finder=ran")
+                        except Exception as exc:  # noqa: BLE001
+                            db.rollback()
+                            logger.warning("Communities tick failed for %s: %s", ent.id, exc)
+                    # Team backbone + Inbound Desk timers: Gmail ingest (10 min), calendar (30 min),
+                    # 08:30 digests per person, reply-window checks.
+                    try:
+                        from core.team.jobs import run_team_tick
+
+                        team = run_team_tick(db, ent.id, now=now)
+                        if team.get("gmail"):
+                            ran_parts.append("gmail_ingest=ran")
+                    except Exception as exc:  # noqa: BLE001
+                        db.rollback()
+                        logger.warning("Team tick failed for %s: %s", ent.id, exc)
                     summaries.append(f"[{ent.id}] " + (", ".join(ran_parts) if ran_parts else "up to date"))
                 except Exception as exc:  # noqa: BLE001
                     db.rollback()

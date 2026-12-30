@@ -1,0 +1,17 @@
+{
+ "id": "pm015",
+ "thread_id": "pt015",
+ "from": "Front desk <frontdesk@harbordental.com>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: Booking widget",
+ "date": "2027-01-06T14:15:00+00:00",
+ "text_body": "Screenshots of the error attached.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "Harbor Dental",
+ "expected_class": "deal_email"
+}

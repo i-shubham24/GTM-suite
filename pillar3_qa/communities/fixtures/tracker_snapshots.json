@@ -1,0 +1,18 @@
+{
+  "reddit:1h8x2k": [
+    {"after_hours": 0, "comment_count": 4, "replies": []},
+    {"after_hours": 24, "comment_count": 6, "replies": [
+      {"id": "k1a", "author": "u/checkout_woes", "text": "Thanks, deferring the app embeds fixed the LCP. Could you look at the Apple Pay part too? Happy to pay for it.", "url": "https://reddit.com/r/shopify/comments/1h8x2k/need_a_dev/k1a/"}
+    ]},
+    {"after_hours": 72, "comment_count": 7, "replies": [
+      {"id": "k1a", "author": "u/checkout_woes", "text": "Thanks, deferring the app embeds fixed the LCP. Could you look at the Apple Pay part too? Happy to pay for it.", "url": "https://reddit.com/r/shopify/comments/1h8x2k/need_a_dev/k1a/"},
+      {"id": "k1b", "author": "u/checkout_woes", "text": "Sent you a DM with store access details.", "url": "https://reddit.com/r/shopify/comments/1h8x2k/need_a_dev/k1b/"}
+    ]}
+  ],
+  "linkedin:7281234567890123456": [
+    {"after_hours": 0, "comment_count": 9, "replies": []},
+    {"after_hours": 72, "comment_count": 12, "replies": [
+      {"id": "li1", "author": "Maria (agency owner)", "text": "This is helpful. Can we talk next week about taking on two client sites?"}
+    ]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+ "id": "pm004",
+ "thread_id": "pt004",
+ "from": "Maria Lopez <maria@brightpath.io>",
+ "to": "ravi@humblesolutions.test",
+ "cc": "",
+ "subject": "Re: timetable landing page",
+ "date": "2027-01-04T14:15:00+00:00",
+ "text_body": "Can we move our chat to Thursday?",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "BrightPath",
+ "expected_class": "deal_email"
+}

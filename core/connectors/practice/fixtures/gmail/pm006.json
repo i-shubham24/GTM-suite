@@ -1,0 +1,17 @@
+{
+ "id": "pm006",
+ "thread_id": "pt006",
+ "from": "Ravi <ravi@humblesolutions.test>",
+ "to": "maria@brightpath.io",
+ "cc": "",
+ "subject": "Re: timetable landing page",
+ "date": "2027-01-05T09:15:00+00:00",
+ "text_body": "Thursday works, see you then.",
+ "html_body": "",
+ "labels": [
+  "INBOX",
+  "UNREAD"
+ ],
+ "expected_deal": "BrightPath",
+ "expected_class": "deal_email"
+}

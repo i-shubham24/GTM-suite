@@ -109,8 +109,11 @@ def get_activity_log(
     runs = db.scalars(
         scoped_select(RunRecord, cid).order_by(desc(RunRecord.id)).limit(limit)
     ).all()
+    from core.workflow.accuracy import list_alerts
+
     return {
         "entity_id": cid,
+        "alerts": list_alerts(db, cid, limit=15),
         "schedule": DEFAULT_WORKFLOW_SCHEDULE,
         "runs": [
             {
@@ -220,25 +223,40 @@ def capture_inbound_lead(payload: InboundCaptureIn, db: Session = Depends(get_db
         opp.status = "qualified"
 
     if not gate.may_ai_speak:
-        reply_text = f"Hi {payload.contact_name.split()[0] if payload.contact_name else 'there'}, I am routing your request to our founder so we can give you an accurate answer."
+        reply_text = f"[HUMAN HANDOFF REQUIRED] {gate.ai_block_reason}\nOriginal message: {payload.body[:300]}"
         ai_mode = "none"
+        confidence, conf_reasons, writer_handoff = 0.0, [f"Human only: {gate.ai_block_reason}"], True
     else:
         written, ai_mode, _ = runner.run_with_meta(
             "inbound_replier",
-            payload.model_dump(),
+            {**payload.model_dump(), "score": score},
             prefer_real=True,
         )
         reply_text = str(written["reply_text"])
+        confidence = float(written.get("confidence", 0.5) or 0.0)
+        conf_reasons = list(written.get("confidence_reasons", []))
+        writer_handoff = bool(written.get("handoff_to_human"))
 
-    draft = engine.save_draft(opp, kind="reply", text=reply_text, ai_mode=ai_mode)
+    draft = engine.save_draft(
+        opp,
+        kind="reply",
+        text=reply_text,
+        ai_mode=ai_mode,
+        checks_passed={
+            "confidence": confidence,
+            "confidence_reasons": conf_reasons,
+            "source_text": f"{payload.company_name}\n{payload.requested_service}\n{payload.body}"[:4000],
+        },
+    )
     inbox = engine.push_to_inbox(
         opp,
         draft,
         assignee=gate.kept_owner,
         priority=9 if gate.tier == 1 else 6,
         channel_label=payload.contact_email or "Inbound Form",
-        safety_flags=[f"tier_{gate.tier}", "human_only" if not gate.may_ai_speak else "inbound_fast_reply"],
+        safety_flags=[f"tier_{gate.tier}", "human_only" if (not gate.may_ai_speak or writer_handoff) else "inbound_fast_reply"],
         workflow_name="inbound_desk",
+        human_only=not gate.may_ai_speak or writer_handoff,
     )
     db.commit()
     return {
@@ -246,6 +264,9 @@ def capture_inbound_lead(payload: InboundCaptureIn, db: Session = Depends(get_db
         "tier": gate.tier,
         "owner": gate.kept_owner,
         "may_ai_speak": gate.may_ai_speak,
+        "ai_block_reason": gate.ai_block_reason,
+        "automation_level": inbox.automation_level,
+        "violations": inbox.violations_json or [],
         "dedup_matched": gate.dedup_matched,
         "reply_text": reply_text,
     }
