@@ -31,6 +31,7 @@ def main() -> int:
     serve_cmd = sub.add_parser("serve", help="Start the Approval Desk FastAPI server")
     serve_cmd.add_argument("--host", default="127.0.0.1")
     serve_cmd.add_argument("--port", type=int, default=8000)
+    serve_cmd.add_argument("--reload", action="store_true", help="Auto-restart on code changes (dev)")
 
     worker_cmd = sub.add_parser("worker", help="Run 24/7 unified multi-pillar polling worker")
     worker_cmd.add_argument("--interval", type=int, default=None, help="Polling interval in minutes")
@@ -108,7 +109,7 @@ def main() -> int:
     if args.command == "serve":
         import uvicorn
 
-        uvicorn.run("dashboard.api.main:app", host=args.host, port=args.port, reload=False)
+        uvicorn.run("dashboard.api.main:app", host=args.host, port=args.port, reload=args.reload)
         return 0
 
     if args.command == "worker":
