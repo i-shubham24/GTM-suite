@@ -188,14 +188,16 @@ def classify_and_handle(
 
     alert = parse_gmail_message(msg)
     if alert.kind != "not_a_job_alert":
-        jobs = []
-        for job in alert.jobs:
-            row = dict(job)
-            row["body"] = row.get("description", "")
-            row["origin"] = origin
-            row["source_message_id"] = msg.id
-            jobs.append(row)
-        return "job_alert", {"platform": alert.platform, "kind": alert.kind, "jobs": jobs, "consumed": False, "warnings": alert.warnings}
+        from pillar1_listings.email_alerts import ingest_alert_messages
+
+        ingest_res = ingest_alert_messages(db, cid, [msg], origin=origin, trigger="gmail")
+        return "job_alert", {
+            "platform": alert.platform,
+            "kind": alert.kind,
+            "consumed": True,
+            "counts": ingest_res.get("counts", {}),
+            "warnings": ingest_res.get("warnings", []),
+        }
 
     activity = log_email(db, cid, msg, mailbox=mailbox, own_domains=own_d, own_addresses=own_a)
     if activity is not None:

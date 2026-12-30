@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from jobs_helpers import CID, OTHER, alert_messages, scanned
 from sqlalchemy.orm import Session
 
@@ -105,3 +106,114 @@ def test_paused_workflow_skips_scan(db: Session) -> None:
 
     set_workflow_pause(db, client_id=CID, workflow="jobs_find_check", paused=True)
     assert scanned(db)["status"] == "skipped"
+
+
+def test_email_alerts_module_ingest_and_gmail_buffer_drain(db: Session) -> None:
+    from pathlib import Path
+    from core.db.models import MailIngestRecord
+    from pillar1_listings import email_alerts as ea
+    from pillar1_listings.jobs_flow.sources import ingest_pending_gmail_alerts
+
+    eml_dir = Path(__file__).resolve().parents[1] / "integrations" / "fixtures" / "emails"
+    raw_upwork = (eml_dir / "upwork_alert_multi.eml").read_bytes()
+    raw_viewed = (eml_dir / "upwork_proposal_viewed.eml").read_bytes()
+    raw_opaque = (eml_dir / "upwork_alert_opaque_links.eml").read_bytes()
+    raw_fiverr = (eml_dir / "fiverr_brief.eml").read_bytes()
+
+    out = ea.ingest_alert_messages(db, CID, [raw_upwork, raw_viewed, raw_opaque, raw_fiverr], prefer_real_ai=False)
+    db.commit()
+    assert out["counts"]["emails"] == 4
+    assert out["counts"]["job_emails"] == 3
+    assert out["counts"]["ignored_emails"] == 1
+    assert out["counts"]["new_finds"] == 6
+
+    # Dedupe when re-ingesting the same .eml fixtures
+    again = ea.ingest_alert_messages(db, CID, [raw_upwork, raw_fiverr], prefer_real_ai=False)
+    assert again["counts"]["new_finds"] == 0 and again["counts"]["duplicates"] == 4
+
+    # Buffered alert drain from MailIngestRecord
+    db.add(MailIngestRecord(
+        client_id=CID,
+        mailbox="sales@example.test",
+        message_id="buf-1",
+        classification="job_alert",
+        result_json={
+            "consumed": False,
+            "jobs": [{
+                "platform": "upwork",
+                "external_id": "upwork_buffered_1",
+                "title": "Shopify Core Web Vitals optimization and monthly care",
+                "description": "Need help fixing mobile speed and monthly updates.",
+                "budget_label": "Fixed: $900",
+                "budget_min": 900,
+                "budget_max": 900,
+                "budget_type": "fixed",
+                "client_region": "United States",
+                "url": "https://www.upwork.com/jobs/~0199887766554433",
+            }],
+        },
+    ))
+    db.flush()
+    drained = ingest_pending_gmail_alerts(db, CID, prefer_real_ai=False)
+    db.commit()
+    assert drained["counts"]["parsed_jobs"] == 1 and drained["counts"]["new_finds"] == 1
+    assert ingest_pending_gmail_alerts(db, CID, prefer_real_ai=False)["counts"]["parsed_jobs"] == 0
+
+
+def test_freelancer_live_connector_path(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.connectors.real import FreelancerRealConnector
+    from pillar1_listings.jobs_flow import sources
+
+    class _FakeResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "result": {
+                    "users": {
+                        "77": {
+                            "location": {"country": {"name": "United States"}},
+                            "status": {"payment_verified": True},
+                            "employer_reputation": {"entire_history": {"complete": 9}},
+                        }
+                    },
+                    "projects": [{
+                        "id": 555001,
+                        "owner_id": 77,
+                        "title": "Shopify checkout speed fix and monthly maintenance",
+                        "description": "US Shopify store needs mobile speed fix and ongoing monthly care.",
+                        "seo_url": "shopify/checkout-speed-555001",
+                        "type": "fixed",
+                        "budget": {"minimum": 900, "maximum": 1500},
+                        "currency": {"code": "USD"},
+                        "time_submitted": 1767000000,
+                        "bid_stats": {"bid_count": 4},
+                    }],
+                }
+            }
+
+    class _FakeClient:
+        def __init__(self, *a, **k) -> None:
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a) -> None:
+            return None
+
+        def get(self, url, params=None):
+            return _FakeResp()
+
+    monkeypatch.setattr("core.connectors.factory.resolve_connector", lambda *a, **k: FreelancerRealConnector("tok-live"))
+    monkeypatch.setattr(sources, "HttpClient", _FakeClient)
+    monkeypatch.setattr(sources, "default_queries", lambda _cid: ["shopify speed"])
+
+    out = sources.run_job_scan(db, CID, include_job_boards=False, prefer_real_ai=False)
+    db.commit()
+    assert out["counts"]["freelancer_mode"] == "real"
+    assert out["counts"]["freelancer_found"] == 1
+    assert out["counts"]["new_finds"] == 1
+    find = db.query(FindRecord).filter_by(client_id=CID, external_id="fl-555001").one()
+    assert find.origin == "live" and find.raw_json["source"] == "freelancer_api"

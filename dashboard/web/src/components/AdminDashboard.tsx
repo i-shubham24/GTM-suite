@@ -73,6 +73,7 @@ import Pillar1ListingsWorkbench from "./Pillar1ListingsWorkbench";
 import Pillar2ResearchAndSpy from "./Pillar2ResearchAndSpy";
 import Pillar2StudiosAndCalendar, { type Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
 import CommunitiesWorkspace from "./communities/CommunitiesWorkspace";
+import JobsWorkspace, { type JobsTabId } from "./jobs/JobsWorkspace";
 
 const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replies" | "tracking" | "manual"> = {
   watchlists: "watchlists",
@@ -1045,34 +1046,14 @@ export default function AdminDashboard() {
 
             {/* 4. PILLAR 1: 1. PLATFORM LISTING */}
             {domain === "platform_listing" && (
-              <Pillar1ListingsWorkbench
-                mode={subOption === "rates" ? "rates" : "scorer"}
-                proposals={p1Proposals}
-                busy={busy}
-                onNotify={notify}
-                onScoreAndDraft={async (listing) => {
-                  const res = await api.scoreAndDraftListing(listing, activeClient);
-                  await loadAll();
-                  return res;
-                }}
-                onAutoWatchFeeds={(payload) =>
-                  runAction(async () => {
-                    const res = await api.autoWatchPlatformFeeds({ ...payload, entity_id: activeClient });
-                    notify("ok", `Fetched ${res.fetched_count} live jobs -> queued ${res.queued_count} qualified bids.`);
-                    await loadAll();
-                  })
-                }
-                onUpdateOutcome={(approvalId, outcome) =>
-                  runAction(async () => {
-                    const res = await api.updateProposalOutcome(approvalId, { outcome });
-                    notify(
-                      "ok",
-                      res.crm_deal_id
-                        ? `Proposal marked WON and promoted to CRM Deal #${res.crm_deal_id}!`
-                        : `Proposal outcome saved: ${outcome}.`
-                    );
-                    await loadAll();
-                  })
+              <JobsWorkspace
+                clientId={activeClient}
+                initialTab={
+                  (["jobs", "proposals", "metrics", "profiles"].includes(subOption)
+                    ? subOption
+                    : subOption === "rates"
+                    ? "profiles"
+                    : "jobs") as JobsTabId
                 }
               />
             )}

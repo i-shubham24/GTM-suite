@@ -347,7 +347,26 @@ def ingest_alert_messages(
     jobs: list[dict[str, Any]] = []
     for msg in messages:
         counts["emails"] += 1
-        data = msg.as_dict() if hasattr(msg, "as_dict") else dict(msg)
+        if isinstance(msg, (bytes, bytearray)):
+            from core.integrations.gmail_client import parse_rfc822
+
+            data = parse_rfc822(bytes(msg)).as_dict()
+        elif isinstance(msg, str):
+            from core.integrations.gmail_client import parse_rfc822
+
+            data = parse_rfc822(msg.encode("utf-8", errors="replace")).as_dict()
+        elif hasattr(msg, "as_dict"):
+            data = msg.as_dict()
+        else:
+            raw_dict = dict(msg)
+            if raw_dict.get("raw_eml") and not raw_dict.get("subject") and not raw_dict.get("text_body") and not raw_dict.get("html_body"):
+                from core.integrations.gmail_client import parse_rfc822
+
+                raw_val = raw_dict["raw_eml"]
+                raw_bytes = bytes(raw_val) if isinstance(raw_val, (bytes, bytearray)) else str(raw_val).encode("utf-8", errors="replace")
+                data = parse_rfc822(raw_bytes, message_id=str(raw_dict.get("id", ""))).as_dict()
+            else:
+                data = raw_dict
         try:
             parsed = parse_gmail_message(data)
         except Exception as exc:  # noqa: BLE001
@@ -378,6 +397,44 @@ def ingest_practice_alerts(db: Session, client_id: str, *, prefer_real_ai: bool 
     """Practice button: run the hand-written sample alert emails through the same parser (jobs labelled sample)."""
     data = json.loads(ALERTS_FIXTURE.read_text(encoding="utf-8"))
     return ingest_alert_messages(db, client_id, data.get("messages", []), origin="sample", trigger="practice", prefer_real_ai=prefer_real_ai)
+
+
+def ingest_pending_gmail_alerts(
+    db: Session,
+    client_id: str,
+    *,
+    trigger: str = "gmail",
+    prefer_real_ai: bool = True,
+    auto_draft: bool = True,
+) -> dict[str, Any]:
+    """Drain buffered job alerts from ``core.team.gmail_ingest`` into ``jobs_flow``."""
+    from core.team.gmail_ingest import take_pending_alert_jobs
+
+    cid = require_client_id(client_id)
+    cur = utcnow()
+    started = time.perf_counter()
+    counts: dict[str, Any] = {"emails": 0, "job_emails": 0, "ignored_emails": 0, "parsed_jobs": 0, "upwork": 0, "fiverr": 0}
+    warnings: list[str] = []
+    if _paused(db, cid):
+        warnings.append("Jobs is paused. Buffered alerts were not ingested.")
+        return _finish(db, cid, ALERT_RUN, trigger, counts, warnings, "skipped", "Paused; alerts not read.", started, cur)
+    pending = take_pending_alert_jobs(db, cid)
+    jobs: list[dict[str, Any]] = []
+    for job in pending:
+        plat = str(job.get("platform") or "upwork").lower()
+        counts["parsed_jobs"] += 1
+        counts[plat] = counts.get(plat, 0) + 1
+        jobs.append({
+            **job,
+            "body": job.get("body") or job.get("description", ""),
+            "origin": job.get("origin") or "live",
+            "source": job.get("source") or f"{plat}_alert_email",
+            "gmail_message_id": str(job.get("source_message_id") or job.get("gmail_message_id") or ""),
+            "job_type": "contract",
+        })
+    ingest_jobs(db, cid, jobs, prefer_real_ai=prefer_real_ai, auto_draft=auto_draft, counts=counts, warnings=warnings)
+    summary = f"{counts['parsed_jobs']} buffered alert jobs checked, {counts['new_finds']} new, {counts['qualified']} good fits."
+    return _finish(db, cid, ALERT_RUN, trigger, counts, warnings, "completed", summary, started, cur)
 
 
 def latest_runs(db: Session, client_id: str, limit: int = 10) -> list[dict[str, Any]]:

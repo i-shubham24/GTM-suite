@@ -117,6 +117,11 @@ def overview(cid: str = Depends(client_scope), db: Session = Depends(get_db), _u
     return met.overview(db, cid)
 
 
+@router.get("/metrics")
+def metrics_route(cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
+    return met.win_rate_metrics(db, cid)
+
+
 @router.get("/settings")
 def get_settings_route(cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
     return get_settings(db, cid)
@@ -137,6 +142,7 @@ class ScanIn(BaseModel):
 
 class AlertsIn(BaseModel):
     messages: list[dict[str, Any]] = Field(default_factory=list)
+    raw_emls: list[str] = Field(default_factory=list)
 
 
 @router.post("/scan")
@@ -147,8 +153,16 @@ def scan(payload: ScanIn | None = None, cid: str = Depends(client_scope), db: Se
 
 @router.post("/alerts/ingest")
 def ingest_alerts(payload: AlertsIn, cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
-    """Manual hook: paste Gmail message dicts (subject, from, text_body, html_body, date)."""
-    return _run(db, lambda: src.ingest_alert_messages(db, cid, payload.messages, trigger="api"))
+    """Manual hook: paste Gmail message dicts or raw .eml email texts."""
+    items: list[Any] = list(payload.messages)
+    items.extend(raw for raw in payload.raw_emls if raw and raw.strip())
+    return _run(db, lambda: src.ingest_alert_messages(db, cid, items, trigger="api"))
+
+
+@router.post("/alerts/pull-gmail")
+def pull_gmail_alerts(cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
+    """Drain any buffered Upwork/Fiverr job alerts already read by the Gmail ingest job."""
+    return _run(db, lambda: src.ingest_pending_gmail_alerts(db, cid, trigger="api"))
 
 
 @router.post("/alerts/practice")

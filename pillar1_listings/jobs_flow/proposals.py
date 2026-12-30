@@ -295,7 +295,7 @@ def skip_proposal(db: Session, client_id: str, inbox_id: int, reason: str = "Ski
 def copy_payload(db: Session, client_id: str, inbox_id: int, *, copied_by: str = "", record: bool = True) -> dict[str, Any]:
     item, opp, find = item_parts(db, client_id, inbox_id)
     text = _final_text(item)
-    check = validate_proposal(None, client_id, text, source_text=f"{find.title}\n{find.body}", has_case_study=bool(item.matched_case_study_id))
+    check = validate_proposal(db, client_id, text, source_text=f"{find.title}\n{find.body}", has_case_study=bool(item.matched_case_study_id))
     stopped = ""
     try:
         from core.workflow.accuracy import is_sending_stopped, is_workflow_paused
@@ -466,7 +466,12 @@ def win_rates(db: Session, client_id: str) -> dict[str, Any]:
 
     def rates(b: dict[str, Any]) -> dict[str, Any]:
         n = b["submitted"]
-        return {**b, "reply_rate": round(b["replied"] / n, 3) if n else 0.0, "win_rate": round(b["hired"] / n, 3) if n else 0.0}
+        return {
+            **b,
+            "view_rate": round(b["viewed"] / n, 3) if n else 0.0,
+            "reply_rate": round(b["replied"] / n, 3) if n else 0.0,
+            "win_rate": round(b["hired"] / n, 3) if n else 0.0,
+        }
 
     return {
         "total": rates(total),

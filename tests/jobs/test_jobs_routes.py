@@ -59,9 +59,22 @@ def test_full_flow_over_http(client: TestClient) -> None:
     assert st["workflow_status"] == "won" and st["review_task_id"]
     tr = client.get(f"/api/jobs/tracking{q()}").json()
     assert tr["win_rates"]["total"]["hired"] == 1
+    met = client.get(f"/api/jobs/metrics{q()}").json()
+    assert met["win_rates"]["total"]["hired"] == 1 and met["funnel"]["found"] >= 1
+    assert client.post(f"/api/jobs/alerts/practice{q()}").json()["status"] == "completed"
     prof = client.post(f"/api/jobs/profiles/linkedin_page/draft{q()}", json={}).json()
     assert prof["counts"]["tagline"] <= 120
     assert client.post(f"/api/jobs/profiles/linkedin_page/approve{q()}").json()["status"] == "approved"
     assert client.post(f"/api/jobs/profiles/health-tasks{q()}").json()["created"] == 8
     assert len(client.get(f"/api/jobs/tasks{q()}").json()["tasks"]) >= 9
     assert client.get(f"/api/jobs/proposals{q('assignxperts')}").json()["proposals"] == []
+
+
+def test_ingest_raw_eml_and_pull_gmail_routes(client: TestClient) -> None:
+    from pathlib import Path
+
+    eml_path = Path(__file__).resolve().parents[1] / "integrations" / "fixtures" / "emails" / "fiverr_brief.eml"
+    res = client.post(f"/api/jobs/alerts/ingest{q()}", json={"raw_emls": [eml_path.read_text(encoding="utf-8")]}).json()
+    assert res["status"] == "completed" and res["counts"]["new_finds"] == 1
+    pulled = client.post(f"/api/jobs/alerts/pull-gmail{q()}").json()
+    assert pulled["status"] == "completed" and pulled["counts"]["parsed_jobs"] == 0

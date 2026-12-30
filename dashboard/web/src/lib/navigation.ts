@@ -50,8 +50,10 @@ export const NAV_DOMAINS: DomainDef[] = [
     label: "1. Get Listed & Win Jobs",
     subtitle: "Profiles · Jobs · Proposals",
     subOptions: [
-      { id: "scorer", label: "1. Score Jobs & Write Bids" },
-      { id: "rates", label: "2. Profiles & Pricing" },
+      { id: "jobs", label: "1. Found Jobs & Scores" },
+      { id: "proposals", label: "2. Proposals & Manual Submit" },
+      { id: "metrics", label: "3. Metrics & Win Rates" },
+      { id: "profiles", label: "4. Profiles & Health" },
     ],
   },
   {

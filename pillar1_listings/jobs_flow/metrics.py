@@ -74,3 +74,49 @@ def overview(db: Session, client_id: str) -> dict[str, Any]:
         "controls": {"stop_all_sending": stop, "paused": paused, "level": level, "threshold": threshold, "scan_level": scan_level, "submitting": "manual"},
         "last_run": runs[0] if runs else None,
     }
+
+
+def win_rate_metrics(db: Session, client_id: str) -> dict[str, Any]:
+    """Win rates by service line, budget band, and platform plus funnel and filter counts."""
+    from pillar1_listings.jobs_flow.proposals import win_rates
+
+    cid = require_client_id(client_id)
+    wr = win_rates(db, cid)
+    statuses = {
+        str(s): int(n)
+        for s, n in db.execute(
+            select(OpportunityRecord.status, func.count(OpportunityRecord.id)).where(
+                OpportunityRecord.client_id == cid, OpportunityRecord.pillar == PILLAR
+            ).group_by(OpportunityRecord.status)
+        ).all()
+    }
+    total_found = int(db.scalar(select(func.count(FindRecord.id)).where(FindRecord.client_id == cid, FindRecord.pillar == PILLAR)) or 0)
+    traps = 0
+    for raw in db.scalars(select(FindRecord.raw_json).where(FindRecord.client_id == cid, FindRecord.pillar == PILLAR)).all():
+        if ((raw or {}).get("score") or {}).get("trap"):
+            traps += 1
+    total_items = int(db.scalar(select(func.count(InboxItemRecord.id)).where(InboxItemRecord.client_id == cid, InboxItemRecord.pillar == PILLAR)) or 0)
+    edited_items = int(
+        db.scalar(
+            select(func.count(InboxItemRecord.id)).where(
+                InboxItemRecord.client_id == cid, InboxItemRecord.pillar == PILLAR, InboxItemRecord.edited_text != ""
+            )
+        )
+        or 0
+    )
+    skipped = statuses.get("skipped", 0)
+    return {
+        "client_id": cid,
+        "win_rates": wr,
+        "funnel": {
+            "found": total_found,
+            "skipped": skipped,
+            "traps": traps,
+            "bad_fit_rejected_rate": round(skipped / total_found, 3) if total_found else 0.0,
+            "qualified": total_found - skipped,
+            "drafted": total_items,
+            "edited_by_person": edited_items,
+            "light_or_no_edit_rate": round((total_items - edited_items) / total_items, 3) if total_items else 0.0,
+            **wr["total"],
+        },
+    }

@@ -758,13 +758,17 @@ def detect_platform(from_addr: str, subject: str, text_body: str, html_body: str
         return "upwork"
     if domain == "fiverr.com" or domain.endswith(".fiverr.com"):
         return "fiverr"
-    # Forwarded alerts: decide by which platform's job links appear.
+    # Forwarded alerts: decide by which platform's job links or forwarded sender headers appear.
     blob = f"{text_body}\n{html_body}"
     upwork_hits = len(re.findall(r"upwork\.com/(?:jobs|freelance-jobs)", blob, re.I))
-    fiverr_hits = len(re.findall(r"fiverr\.com/[^\s\"'<>]*(?:brief|request)", blob, re.I))
+    fiverr_hits = len(re.findall(r"fiverr\.com/[^\s\"'<>]*(?:brief|request|inbox|conversations)", blob, re.I))
     if upwork_hits and upwork_hits >= fiverr_hits:
         return "upwork"
     if fiverr_hits:
+        return "fiverr"
+    if re.search(r"From:\s*[^\n]*@(?:[a-z0-9.-]*\.)?upwork\.com", blob, re.I):
+        return "upwork"
+    if re.search(r"From:\s*[^\n]*@(?:[a-z0-9.-]*\.)?fiverr\.com", blob, re.I):
         return "fiverr"
     return None
 
@@ -946,14 +950,18 @@ def parse_alert_email(
 
 
 def parse_gmail_message(message: Any) -> ParsedAlert:
-    """Convenience: accepts a ``GmailMessage`` or a dict with the same keys."""
+    """Convenience: accepts a ``GmailMessage``, raw RFC822 ``bytes``, or a dict with message keys."""
+    if isinstance(message, (bytes, bytearray)):
+        from core.integrations.gmail_client import parse_rfc822
+
+        message = parse_rfc822(bytes(message))
     data = message.as_dict() if hasattr(message, "as_dict") else dict(message)
     return parse_alert_email(
         subject=str(data.get("subject", "")),
         from_addr=str(data.get("from", "") or data.get("from_", "")),
         text_body=str(data.get("text_body", "")),
         html_body=str(data.get("html_body", "")),
-        received_at=data.get("date") or None,
+        received_at=data.get("date") or data.get("received_at") or None,
     )
 
 
@@ -976,3 +984,27 @@ def jobs_from_emails(messages: list[Any]) -> list[dict[str, Any]]:
             seen.add(job["external_id"])
             out.append(job)
     return out
+
+
+def ingest_alert_messages(
+    db: Any,
+    client_id: str,
+    messages: list[Any],
+    *,
+    origin: str = "live",
+    trigger: str = "gmail",
+    prefer_real_ai: bool = True,
+    auto_draft: bool = True,
+) -> dict[str, Any]:
+    """Parse alert emails, deduplicate via ``WorkflowEngine`` / ``FindRecord``, and route into ``jobs_flow``."""
+    from pillar1_listings.jobs_flow.sources import ingest_alert_messages as _ingest
+
+    return _ingest(
+        db,
+        client_id,
+        messages,
+        origin=origin,
+        trigger=trigger,
+        prefer_real_ai=prefer_real_ai,
+        auto_draft=auto_draft,
+    )
