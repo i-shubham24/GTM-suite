@@ -28,6 +28,7 @@ from dashboard.api.routes.pillar3 import router as pillar3_router
 from dashboard.api.routes.pillar4 import router as pillar4_router
 from dashboard.api.routes.webhooks import router as webhooks_router
 from dashboard.api.routes.communities import router as communities_router
+from dashboard.api.routes.content_v2 import router as content_v2_router
 from dashboard.api.routes.inbound import public_router as public_inbound_router
 from dashboard.api.routes.inbound import router as inbound_router
 from dashboard.api.routes.jobs_v2 import router as jobs_v2_router
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(accuracy_router)
     app.include_router(communities_router)
+    app.include_router(content_v2_router)
     app.include_router(jobs_v2_router)
     app.include_router(outbound_v2_router)
     app.include_router(team_router)

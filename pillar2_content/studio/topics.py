@@ -251,3 +251,33 @@ def note_on_topic(t: ContentTrend, key: str, value: Any, *, append: bool = True)
     else:
         md[key] = value
     t.metadata_json = md
+
+
+def add_topic(db: Session, client_id: str, title: str, *, channel: str = "youtube", note: str = "", score: float = 7.0) -> dict[str, Any]:
+    """Create a manual topic entry for this week and mark it picked."""
+    cid = require_client_id(client_id)
+    cleaned = _topic_title(title)
+    if not cleaned:
+        raise ValueError("Write a topic title first.")
+    week = week_label()
+    evidence: list[dict[str, Any]] = [{"kind": "operator_note", "text": clean_copy(note) or cleaned, "origin": "manual"}]
+    row = ContentTrend(
+        entity_id=cid,
+        channel=(channel or "youtube").lower().strip()[:32],
+        topic=cleaned[:256],
+        outlier_score=round(max(0.0, min(10.0, float(score))), 2),
+        source_url="",
+        metadata_json={
+            "status": "picked",
+            "week": week,
+            "evidence": evidence,
+            "origin": "manual",
+            "ai_mode": "none",
+            "keyword_mode": "manual",
+            "learned_bonus": 0.0,
+            "performance": [],
+        },
+    )
+    db.add(row)
+    db.flush()
+    return topic_dict(row)

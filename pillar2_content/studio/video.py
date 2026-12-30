@@ -78,6 +78,9 @@ def make_video(
     *,
     mode: str = "ai_voice",
     camera_clip_path: str | None = None,
+    composition: str | None = None,
+    broll_query: str | None = None,
+    music_path: str | None = None,
     adapters: MediaAdapters | None = None,
     force_practice: bool = False,
     work_dir: str | Path | None = None,
@@ -94,7 +97,20 @@ def make_video(
         entity_id=cid, channel=channel, format_type=s["format_type"], hooks=s["hooks"], script_body=s["script_text"],
         fact_check_passed=bool(s["fact_check"].get("passed", False)),
     )
-    result: MediaBuildResult = build_video(spec, mode=mode, camera_clip_path=camera_clip_path, adapters=adapters, force_practice=force_practice, work_dir=work_dir)  # type: ignore[arg-type]
+    kwargs: dict[str, Any] = {
+        "mode": mode,
+        "camera_clip_path": camera_clip_path,
+        "adapters": adapters,
+        "force_practice": force_practice,
+        "work_dir": work_dir,
+    }
+    if composition:
+        kwargs["composition"] = composition
+    if broll_query:
+        kwargs["broll_query"] = broll_query
+    if music_path:
+        kwargs["music_path"] = music_path
+    result: MediaBuildResult = build_video(spec, **kwargs)  # type: ignore[arg-type]
     job = ContentRenderJob(
         entity_id=cid, channel=s["channel"], title=(s["hooks"][0] if s["hooks"] else s["topic"])[:256], render_mode=mode,
         manifest_path=(result.props_path or "")[:512], status=result.status,
@@ -125,7 +141,9 @@ def render_dict(j: ContentRenderJob) -> dict[str, Any]:
         "steps": [{"name": s.get("name"), "mode": s.get("mode"), "provider": s.get("provider", ""), "executed": bool(s.get("executed")), "detail": s.get("detail", ""), "error": s.get("error", ""), "fallback_from": s.get("fallback_from", "")} for s in r.get("steps") or []],
         "video_path": r.get("video_path"),
         "props_path": r.get("props_path"),
+        "props": r.get("props") or {},
         "composition": r.get("composition", ""),
+        "duration_sec": (r.get("render") or {}).get("duration_sec"),
         "thumbnail_path": ((r.get("thumbnail") or {}).get("png_path")),
         "created_at": iso(j.created_at),
     }

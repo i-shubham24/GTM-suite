@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from core.connectors.factory import resolve_connector
 from core.connectors.real.delivery_media import YouTubeRealConnector
 from core.db.models import (
+    AlertRecord,
     ContentScheduleItem,
     ContentTrend,
     DraftRecord,
@@ -38,15 +39,18 @@ from core.workflow.accuracy import raise_alert
 from pillar2_content.studio import youtube_client as yt
 from pillar2_content.studio.common import (
     COMMENT_WORKFLOW,
+    NEGATIVE_COMMENT_PAUSE_THRESHOLD,
     PILLAR,
     RESULTS_RUN,
     TASK_KEY,
     VIRAL_MULTIPLIER,
+    VIRAL_REVIEW_WORKFLOW,
     as_utc,
     clean_copy,
     finish_run,
     iso,
     parse_iso,
+    pause_content_posting,
     platform_label,
     start_run,
     utcnow,
@@ -154,6 +158,7 @@ def read_one(db: Session, cid: str, row: ContentScheduleItem, checkpoint: str, p
     measured = 0
     skipped: list[str] = []
     seen_comments = set(p.get("comments_seen") or [])
+    seen_viral = set(p.get("viral_reviews_created") or [])
     src = (p.get("compose") or {}).get("source_draft_id")
     total_views = total_clicks = total_leads = 0
     for aid, res in accounts.items():
@@ -182,9 +187,38 @@ def read_one(db: Session, cid: str, row: ContentScheduleItem, checkpoint: str, p
             entry["channel_median"] = {"value": median, "basis": basis}
             if median > 0 and entry[checkpoint]["views"] > VIRAL_MULTIPLIER * median:
                 ratio = round(entry[checkpoint]["views"] / median, 1)
+                viral_key = f"{aid}:{checkpoint}"
+                viral_inbox_id: int | None = None
+                if viral_key not in seen_viral:
+                    seen_viral.add(viral_key)
+                    review_item = InboxItemRecord(
+                        client_id=cid,
+                        pillar=PILLAR,
+                        workflow=VIRAL_REVIEW_WORKFLOW,
+                        task_key=TASK_KEY,
+                        platform=str(res.get("platform", ""))[:32],
+                        channel_label=str(res.get("label") or platform_label(res.get("platform", "")))[:160],
+                        source_url=str(res.get("live_url") or ""),
+                        title=f"Viral post review: {row.title[:120]}",
+                        context_preview=(
+                            f"{platform_label(res.get('platform', ''))} post reached {entry[checkpoint]['views']} views at 48 h "
+                            f"({ratio}x the channel median). Reply to comments, plan a follow-up, and consider boosting."
+                        )[:2000],
+                        draft_text="Plan a follow-up post and reply to top comments while momentum is high.",
+                        origin=stats.get("origin", "sample"),
+                        ai_mode="none",
+                        send_mode="not_sent",
+                        decision="pending",
+                        automation_level="L2",
+                        source_ref=f"content_schedule:{row.id}:viral:{aid}",
+                    )
+                    db.add(review_item)
+                    db.flush()
+                    viral_inbox_id = review_item.id
+                    p["viral_review_pending"] = True
                 _alert(db, cid, row, p, "content_viral",
                        f"{platform_label(res.get('platform', ''))} post '{row.title[:80]}' has {entry[checkpoint]['views']} views at 48 h, {ratio}x the channel median ({basis}). Reply to comments, plan a follow-up, consider boosting.",
-                       severity="info", extra={"account_id": aid, "ratio": ratio})
+                       severity="info", extra={"account_id": aid, "ratio": ratio, "inbox_id": viral_inbox_id})
             record_hook_result(db, cid, int(src) if src else None, entry[checkpoint]["views"], median)
             _learn_topic(db, cid, src, entry[checkpoint]["views"], median)
             for cm in stats.get("comments") or []:
@@ -205,6 +239,11 @@ def read_one(db: Session, cid: str, row: ContentScheduleItem, checkpoint: str, p
                     db.flush()
                     _alert(db, cid, row, p, "content_negative", f"Negative comment on '{row.title[:80]}' ({platform_label(res.get('platform', ''))}): \"{str(cm.get('text', ''))[:160]}\". A suggested reply is in the Inbox.",
                            extra={"account_id": aid, "inbox_id": item.id, "comment": str(cm.get("text", ""))[:300], "suggested_reply": reply})
+                    neg_count = db.query(AlertRecord).filter_by(client_id=cid, kind="content_negative").count()
+                    if neg_count >= NEGATIVE_COMMENT_PAUSE_THRESHOLD:
+                        pause_reason = f"Content paused: {neg_count} negative comment alerts reached the threshold ({NEGATIVE_COMMENT_PAUSE_THRESHOLD}). Review replies in Inbox."
+                        if pause_content_posting(db, cid, pause_reason, set_by="pause_rule"):
+                            _alert(db, cid, row, p, "content_negative_pause", pause_reason, extra={"negative_alerts": neg_count})
     if measured:
         if checkpoint == "48h":
             row.views_48h, row.clicks_48h = total_views, total_clicks
@@ -214,6 +253,7 @@ def read_one(db: Session, cid: str, row: ContentScheduleItem, checkpoint: str, p
         db.add(OutcomeRecord(client_id=cid, send_id=send.id if send else None, views=total_views, clicks=total_clicks, metadata_json={"checkpoint": checkpoint, "schedule_id": row.id, "leads": total_leads}))
     p["results"] = results
     p["comments_seen"] = sorted(seen_comments)
+    p["viral_reviews_created"] = sorted(seen_viral)
     p["checkpoints_done"] = sorted(set(p.get("checkpoints_done") or []) | {checkpoint})
     row.postiz_payload_json = p
     db.flush()

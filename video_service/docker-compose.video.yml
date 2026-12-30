@@ -1,0 +1,18 @@
+services:
+  video_service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gtm-video-service
+    ports:
+      - "3123:3123"
+    environment:
+      VIDEO_SERVICE_HOST: "0.0.0.0"
+      VIDEO_SERVICE_PORT: "3123"
+      MEDIA_ROOT: "/data/media"
+      RENDER_OUT_DIR: "/data/renders/video"
+      VIDEO_SERVICE_TOKEN: "${VIDEO_SERVICE_TOKEN:-}"
+    volumes:
+      - ../data/media:/data/media
+      - ../data/renders/video:/data/renders/video
+    restart: unless-stopped

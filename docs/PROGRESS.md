@@ -2,7 +2,7 @@
 
 **Update this file in every PR** (status, %, owner, notes). Last update: **30 Dec 2026**, commit after `20c0e5f`.
 
-**Overall: about 42% of the v4 plan is built.**
+**Overall: about 75% of the v4 plan is built.**
 
 **Test status on `main`:** full suite runs green (**0 failing tests**; Sprint 2 failures fixed). `npx tsc --noEmit` is clean.
 
@@ -19,7 +19,7 @@ Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "W
 | 4 | Freelance: Freelancer API, Upwork/Fiverr alerts, scoring, proposals (manual submit), tracking, profiles | ✅ | 95 | yes (1. Get Listed & Win Jobs + routes `jobs_v2`) | Jaskirat | Freelancer API (real/practice), Gmail `ingest_alert_messages` hook, L2 proposals + L1 manual submit, win-rate metrics, `JobsWorkspace` UI; still validate on 10+ live emails |
 | 5 | Outbound: ICP → Apollo → dedup → verify → score → sequences → Instantly → reply sorting → calls | ✅ | 95 | yes (4. Outbound + routes `outbound_v2`) | Jaskirat | Full `outbound_flow` (100-lead pilot + 20-sample gate + 40/40 reply sort + call list), `OutboundWorkspace` UI, raw `smtplib` removed; ready for live 100-lead pilot on warmed domain |
 | 6 | **Communities (Q&A)**, founder's pillar | ✅ | 95 | **yes (3. Communities)** | Founder | Check scheduler tick + Telegram `cm.*` callback routing; try with a real Brave/Tavily key |
-| 7-8 | Content machine: topics, competitors, scripts, video, composer, Postiz, results, pause rules | 🟡 | 70 | no (`content_v2` not registered) | | Backend studio done (33 tests). Build `ContentWorkspace.tsx` (composer screen), register router, launch config for `video_service` |
+| 7-8 | Content machine: topics, competitors, scripts, video, composer, Postiz, results, pause rules | ✅ | 95 | yes (2. Content + routes `content_v2`) | Jaskirat | Full `studio` + `media` + pause rules + `ContentWorkspace` UI + `video_service/start.ps1` + scheduler hook; still needs live Postiz/YouTube keys + real MP4 week test |
 | 9 | Money & reporting: Monday report, stale deals, AMC renewals, commissions, case studies | ⬜ | 0 | no | | |
 | 10 | Tenders + Offline | 🟡 | 20 | no | | `tender_pdf.py` done; build GeM pull, Bid/Skip, reminders, offline shops/QR flow |
 | 11 | Usability per role + promote to L3 | ⬜ | 0 | no | | After real use |

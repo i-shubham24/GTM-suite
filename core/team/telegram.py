@@ -208,6 +208,17 @@ def handle_update(db: Session, update: dict[str, Any], *, now: float | None = No
     message = update.get("message") if isinstance(update.get("message"), dict) else None
     if message is not None:
         reply_to = str(((message.get("reply_to_message") or {}).get("text")) or "")
+        if re.search(r"#ctf\d+", reply_to):
+            user = teammate_by_chat(db, (message.get("chat") or {}).get("id"))
+            if user is None:
+                return {"ok": False, "reason": "This chat is not a teammate's chat."}
+            from pillar2_content.studio import telegram as content_tg
+
+            res = content_tg.handle_text_reply(
+                db, str(message.get("text") or ""), reply_to, client_id=user.client_id or None, actor=f"telegram:{user.name}"
+            )
+            db.commit()
+            return res
         m = re.search(rf"{FIX_TAG}(\d+)", reply_to)
         if not m:
             return {"ok": True, "ignored": True}
@@ -237,6 +248,17 @@ def handle_update(db: Session, update: dict[str, Any], *, now: float | None = No
         return {"ok": False, "rejected": True, "reason": "This Telegram user is not allowed to approve items."}
     if not decision.valid:
         return {"ok": False, "rejected": True, "reason": decision.reason}
+    if decision.item_id.startswith("ct."):
+        from pillar2_content.studio import telegram as content_tg
+
+        who = f"telegram:{(user.name or user.email)[:40]}"
+        raw_cb = str(((update.get("callback_query") or {}).get("data")) or "")
+        res = content_tg.handle_callback(db, raw_cb, chat_id=decision.chat_id, client_id=user.client_id or None, actor=who)
+        cid = user.client_id or user.mailbox_client_id or "humble_solutions"
+        if res.get("payload"):
+            send_payload(db, client_id=cid, user=user, kind="approval", payload=res["payload"], item_ref=decision.item_id)
+        db.commit()
+        return {"ok": bool(res.get("ok")), "content": True, "answer": res.get("answer", "")}
     m = re.match(r"^ib\.(\d+)$", decision.item_id)
     if not m:
         return {"ok": False, "rejected": True, "reason": "Unknown button."}

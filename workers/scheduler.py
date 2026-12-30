@@ -92,6 +92,19 @@ class GTMWorker:
                         except Exception as exc:  # noqa: BLE001
                             db.rollback()
                             logger.warning("Communities tick failed for %s: %s", ent.id, exc)
+                    # Content studio (Sprints 7-8): daily competitor watch, 48h/7d results, Monday topics.
+                    if is_pillar_active_for_client(db, ent.id, "content"):
+                        try:
+                            from pillar2_content.studio.scheduled import run_content_tick
+
+                            ctick = run_content_tick(db, ent.id, now=now)
+                            if ctick.get("competitor_watch") is not None:
+                                ran_parts.append("content_watch=ran")
+                            if ctick.get("topics") is not None:
+                                ran_parts.append("content_topics=ran")
+                        except Exception as exc:  # noqa: BLE001
+                            db.rollback()
+                            logger.warning("Content tick failed for %s: %s", ent.id, exc)
                     # Team backbone + Inbound Desk timers: Gmail ingest (10 min), calendar (30 min),
                     # 08:30 digests per person, reply-window checks.
                     try:

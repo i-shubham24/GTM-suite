@@ -7,9 +7,11 @@ live URL. Not registered in main.py by this module; see the wiring notes in the 
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -82,9 +84,21 @@ class PickIn(BaseModel):
     auto_top: int = Field(default=0, ge=0, le=10)
 
 
+class TopicIn(BaseModel):
+    title: str
+    channel: str = "youtube"
+    note: str = ""
+    score: float = Field(default=7.0, ge=0.0, le=10.0)
+
+
 @router.get("/topics")
 def get_topics(week: str | None = None, status: str | None = None, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     return {"week": top.week_label(), "topics": top.list_topics(db, cid, week=week, status=status)}
+
+
+@router.post("/topics")
+def post_topic(body: TopicIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: top.add_topic(db, cid, body.title, channel=body.channel, note=body.note, score=body.score))
 
 
 @router.post("/topics/rank")
@@ -193,11 +207,52 @@ class VideoIn(BaseModel):
     draft_id: int
     mode: str = "ai_voice"
     camera_clip_path: str | None = None
+    composition: str | None = None
+    broll_query: str | None = None
+    music_path: str | None = None
 
 
 @router.get("/videos")
 def get_videos(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     return {"videos": vid.list_renders(db, cid), "media_modes": ov.media_modes()}
+
+
+@router.get("/video-service/health")
+def get_video_service_health(_u: str = Auth) -> dict[str, Any]:
+    from pillar2_content.media.render_client import RenderClient
+
+    h = RenderClient().health()
+    return {"healthy": h.healthy, "mode": h.mode, "status": h.status, "detail": h.detail}
+
+
+@router.get("/videos/{job_id}/props")
+def get_video_props(job_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    job = _run(db, lambda: vid.get_render(db, cid, job_id), commit=False)
+    return vid.render_dict(job)
+
+
+@router.get("/videos/{job_id}/file")
+def get_video_file(job_id: int, kind: str = Query(default="video"), cid: str = Scope, db: Session = DB, _u: str = Auth) -> FileResponse:
+    import os
+    from pillar2_content.media._util import media_root
+
+    job = _run(db, lambda: vid.get_render(db, cid, job_id), commit=False)
+    info = vid.render_dict(job)
+    raw_path = info.get("thumbnail_path") if kind == "thumbnail" else info.get("video_path")
+    if not raw_path:
+        raise HTTPException(status_code=404, detail="No rendered file is available for this build yet.")
+    target = Path(str(raw_path)).resolve()
+    allowed_roots = [media_root().resolve()]
+    render_out = os.environ.get("RENDER_OUT_DIR", "").strip()
+    if render_out:
+        allowed_roots.append(Path(render_out).resolve())
+    allowed_roots.append((Path.cwd() / "data" / "renders" / "video").resolve())
+    if not any(target == root or root in target.parents for root in allowed_roots):
+        raise HTTPException(status_code=403, detail="File path is outside allowed media directories.")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Rendered file not found on disk.")
+    media_type = "image/png" if kind == "thumbnail" else "video/mp4"
+    return FileResponse(str(target), media_type=media_type, filename=target.name)
 
 
 @router.post("/videos/upload")
@@ -220,7 +275,21 @@ async def post_upload(request: Request, filename: str = Query(...), cid: str = S
 
 @router.post("/videos")
 def post_video(body: VideoIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
-    return _run(db, lambda: vid.render_dict(vid.make_video(db, cid, body.draft_id, mode=body.mode, camera_clip_path=body.camera_clip_path)))
+    return _run(
+        db,
+        lambda: vid.render_dict(
+            vid.make_video(
+                db,
+                cid,
+                body.draft_id,
+                mode=body.mode,
+                camera_clip_path=body.camera_clip_path,
+                composition=body.composition,
+                broll_query=body.broll_query,
+                music_path=body.music_path,
+            )
+        ),
+    )
 
 
 # ---------------------------------------------------------------- written posts
@@ -349,14 +418,20 @@ def get_schedule_item(schedule_id: int, cid: str = Scope, db: Session = DB, _u: 
 @router.get("/schedule/{schedule_id}/telegram-preview")
 def get_telegram_preview(schedule_id: int, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     item = _run(db, lambda: cmp.get_schedule(db, cid, schedule_id), commit=False)
-    from core.db.models import ContentScheduleItem
+    from core.db.models import ContentScheduleItem, InboxItemRecord
 
     row = db.get(ContentScheduleItem, schedule_id)
     payload = ((row.postiz_payload_json or {}).get("telegram") or {}).get("payload") if row else None
-    return {"schedule_id": item["id"], "payload": payload, "sent": False, "note": "Preview of the approval card. Press Schedule to create it."}
+    if payload is None and row is not None:
+        compose = (row.postiz_payload_json or {}).get("compose") or {}
+        check = cmp.validate(db, cid, compose, require_date=False)
+        inbox = db.get(InboxItemRecord, row.approval_id) if row.approval_id else InboxItemRecord(client_id=cid, pillar="content", confidence=0.8)
+        payload = tg.approval_message(db, cid, row, inbox, check)["payload"]
+        return {"schedule_id": item["id"], "payload": payload, "sent": False, "note": "Live preview of the approval card. Press Schedule to send it."}
+    return {"schedule_id": item["id"], "payload": payload, "sent": False, "note": "Preview of the approval card."}
 
 
-# ---------------------------------------------------------------- results
+# ---------------------------------------------------------------- results & pause rules
 
 
 @router.post("/results/run")
@@ -367,6 +442,21 @@ def post_results(cid: str = Scope, db: Session = DB, _u: str = Auth, force: bool
 @router.get("/results")
 def get_results(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     return res.results_overview(db, cid)
+
+
+@router.get("/pause-rules")
+def get_pause_rules(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return ov.pause_rules_status(db, cid)
+
+
+@router.post("/pause-rules/resume")
+def post_resume_pause_rules(body: ReasonIn, cid: str = Scope, db: Session = DB, user: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: ov.resume_pause_rules(db, cid, reason=body.reason, by=user or "operator"))
+
+
+@router.post("/pause-rules/reviews/{inbox_id}/acknowledge")
+def post_acknowledge_review(inbox_id: int, cid: str = Scope, db: Session = DB, user: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: ov.acknowledge_review(db, cid, inbox_id, by=user or "operator"))
 
 
 # ---------------------------------------------------------------- telegram callback (for the bot webhook)

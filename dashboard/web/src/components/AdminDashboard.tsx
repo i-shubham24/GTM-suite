@@ -73,7 +73,16 @@ import Pillar1ListingsWorkbench from "./Pillar1ListingsWorkbench";
 import Pillar2ResearchAndSpy from "./Pillar2ResearchAndSpy";
 import Pillar2StudiosAndCalendar, { type Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
 import CommunitiesWorkspace from "./communities/CommunitiesWorkspace";
+import ContentWorkspace, { type ContentTabId } from "./content/ContentWorkspace";
 import JobsWorkspace, { type JobsTabId } from "./jobs/JobsWorkspace";
+
+const CONTENT_TAB_FOR_SUB: Record<string, ContentTabId> = {
+  miner: "topics",
+  competitors: "competitors",
+  camera: "studio",
+  non_camera: "composer",
+  calendar: "results",
+};
 import OutboundWorkspace from "./outbound/OutboundWorkspace";
 
 const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replies" | "tracking" | "manual"> = {
@@ -906,144 +915,12 @@ export default function AdminDashboard() {
             )}
 
             {/* 3. PILLAR 2: 2. CONTENT (FULL 5-SUBOPTION CAMERA & NON CAMERA WORKBENCH) */}
-            {domain === "content" && (subOption === "miner" || subOption === "competitors") && (
-              <Pillar2ResearchAndSpy
-                mode={subOption}
-                trends={p2Trends}
-                questions={p2Questions}
-                competitors={p2Competitors}
-                outliers={p2Outliers}
-                busy={busy}
-                onImportQuestions={() =>
-                  runAction(async () => {
-                    const res = await api.importPillar2Questions(activeClient);
-                    notify("ok", `Synced ${res.imported} buyer question(s) from Pillar 3 Q/A.`);
-                    await loadAll();
-                  })
-                }
-                onRunResearch={(targetChannel, seedSignals) =>
-                  runAction(async () => {
-                    const res = await api.runPillar2Research(targetChannel, seedSignals, activeClient);
-                    notify("ok", `AI Researcher ranked ${res.discovered} topic(s) into Content Topics.`);
-                    await loadAll();
-                  })
-                }
-                onDeleteTrend={(trendId) =>
-                  runAction(async () => {
-                    await api.deletePillar2Trend(trendId);
-                    notify("ok", "Topic removed from Content Topics.");
-                    await loadAll();
-                  })
-                }
-                onCreateCompetitor={(payload) =>
-                  runAction(async () => {
-                    await api.createCompetitor({ ...payload, entity_id: activeClient });
-                    notify("ok", `Added competitor ${payload.profile_handle}.`);
-                    await loadAll();
-                  })
-                }
-                onDeleteCompetitor={(compId) =>
-                  runAction(async () => {
-                    await api.deleteCompetitor(compId);
-                    await loadAll();
-                  })
-                }
-                onCrawlCompetitor={(compId) => api.crawlCompetitor(compId)}
-                onPullCompetitorRss={(compId) =>
-                  runAction(async () => {
-                    const res = await api.pullCompetitorRss(compId);
-                    notify("ok", `Pulled ${res.videos_pulled} YouTube videos -> ${res.outliers_saved} outlier(s) saved.`);
-                    await loadAll();
-                  })
-                }
-                onDecodeCompetitors={(handles) =>
-                  runAction(async () => {
-                    const out = await api.decodeCompetitors(handles, activeClient);
-                    notify("ok", `Decoded ${out.length} >= 2.5x viral outlier(s).`);
-                    await loadAll();
-                  })
-                }
-                onHandoffToStudio={(targetSub, seed) => {
-                  setP2HandoffSeed(seed);
-                  setSubOption(targetSub);
-                }}
+            {domain === "content" && (
+              <ContentWorkspace
+                clientId={activeClient}
+                initialTab={CONTENT_TAB_FOR_SUB[subOption] ?? "topics"}
               />
             )}
-
-            {domain === "content" &&
-              (subOption === "camera" || subOption === "non_camera" || subOption === "calendar") && (
-                <Pillar2StudiosAndCalendar
-                  mode={subOption}
-                  styleSamples={p2StyleSamples}
-                  renderJobs={p2RenderJobs}
-                  scheduleItems={p2Schedule}
-                  handoffSeed={p2HandoffSeed}
-                  busy={busy}
-                  onNotify={notify}
-                  onCreateStyleSample={(payload) =>
-                    runAction(async () => {
-                      await api.createStyleSample({ ...payload, entity_id: activeClient });
-                      notify("ok", `Saved Brand Style sample: ${payload.title}`);
-                      await loadAll();
-                    })
-                  }
-                  onDeleteStyleSample={(id) =>
-                    runAction(async () => {
-                      await api.deleteStyleSample(id);
-                      await loadAll();
-                    })
-                  }
-                  onGenerateScript={async (topic, options) => {
-                    const res = await api.generatePillar2Script(topic, { ...options, entity_id: activeClient });
-                    await loadAll();
-                    return res;
-                  }}
-                  onBuildVideoPlan={async (payload) => {
-                    const res = await api.createVideoPlan({
-                      ...payload,
-                      draft: { ...payload.draft, entity_id: activeClient },
-                    });
-                    await loadAll();
-                    return res;
-                  }}
-                  onRenderRealAssets={async (payload) => {
-                    const res = await api.renderRealVideoAssets({
-                      ...payload,
-                      draft: { ...payload.draft, entity_id: activeClient },
-                    });
-                    await loadAll();
-                    return res;
-                  }}
-                  onCreateScheduleItem={(payload) =>
-                    runAction(async () => {
-                      await api.createScheduleItem({ ...payload, entity_id: activeClient });
-                      notify("ok", `Scheduled "${payload.title}" in Content Calendar.`);
-                      await loadAll();
-                    })
-                  }
-                  onUpdateScheduleMetrics={(id, payload) =>
-                    runAction(async () => {
-                      await api.updateScheduleMetrics(id, payload);
-                      notify("ok", "Updated Content Calendar analytics & status.");
-                      await loadAll();
-                    })
-                  }
-                  onDispatchScheduleItem={(id) =>
-                    runAction(async () => {
-                      const res = await api.dispatchScheduleItem(id);
-                      notify("ok", res.detail);
-                      await loadAll();
-                    })
-                  }
-                  onDeleteScheduleItem={(id) =>
-                    runAction(async () => {
-                      await api.deleteScheduleItem(id);
-                      await loadAll();
-                    })
-                  }
-                  onNavigateSub={(sub) => setSubOption(sub)}
-                />
-              )}
 
             {/* 4. PILLAR 1: 1. PLATFORM LISTING */}
             {domain === "platform_listing" && (

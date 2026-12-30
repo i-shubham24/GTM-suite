@@ -7,15 +7,17 @@ import statistics
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import RunRecord
+from core.db.models import ControlFlag, RunRecord
 
 PILLAR = "content"
 # Existing workflow keys (core/jobs/runner.py WORKFLOW_PILLARS, core/workflow/tasks.py).
 WORKFLOW = "content_competitor_watch"
 POST_WORKFLOW = "content_post"  # campaign part of the send idempotency key + Inbox workflow label
 COMMENT_WORKFLOW = "content_comment_reply"
+VIRAL_REVIEW_WORKFLOW = "content_viral_review"
 TASK_KEY = "content_scripts"
 WATCH_RUN = "content_competitor_watch"
 RESULTS_RUN = "content_results_reader"
@@ -24,6 +26,8 @@ TOPICS_RUN = "content_topic_finder"
 OUTLIER_MULTIPLIER = 2.5
 VIRAL_MULTIPLIER = 3.0
 MEDIAN_WINDOW = 20
+REJECTION_PAUSE_THRESHOLD = 2
+NEGATIVE_COMMENT_PAUSE_THRESHOLD = 2
 
 CHANNELS = ("youtube", "tiktok", "instagram", "linkedin", "x", "facebook")
 VIDEO_CHANNELS = ("youtube", "tiktok", "instagram", "facebook", "linkedin", "x")
@@ -117,3 +121,35 @@ def finish_run(run: RunRecord, *, counts: dict[str, Any], warnings: list[str], s
     started = as_utc(run.started_at) or run.finished_at
     run.duration_ms = int((run.finished_at - started).total_seconds() * 1000)
     return run
+
+
+def pause_content_posting(db: Session, client_id: str, reason: str, *, set_by: str = "pause_rule") -> bool:
+    """Activate the ``pause:content_post`` control flag without committing. Returns True if newly paused."""
+    row = db.scalars(
+        select(ControlFlag).where(ControlFlag.client_id == client_id, ControlFlag.flag == f"pause:{POST_WORKFLOW}")
+    ).first()
+    already = bool(row and row.active)
+    if row is None:
+        row = ControlFlag(client_id=client_id, flag=f"pause:{POST_WORKFLOW}")
+        db.add(row)
+    row.active = True
+    row.reason = (reason or "").strip()[:1000]
+    row.set_by = set_by[:64]
+    row.updated_at = utcnow()
+    db.flush()
+    return not already
+
+
+def resume_content_posting(db: Session, client_id: str, *, reason: str = "", set_by: str = "operator") -> bool:
+    """Clear the ``pause:content_post`` control flag without committing. Returns True if it was paused."""
+    row = db.scalars(
+        select(ControlFlag).where(ControlFlag.client_id == client_id, ControlFlag.flag == f"pause:{POST_WORKFLOW}")
+    ).first()
+    was_paused = bool(row and row.active)
+    if row is not None:
+        row.active = False
+        row.reason = (reason or "Resumed after operator review").strip()[:1000]
+        row.set_by = set_by[:64]
+        row.updated_at = utcnow()
+        db.flush()
+    return was_paused

@@ -35,17 +35,20 @@ from core.workflow.accuracy import (
     SendingStopped,
     assert_send_allowed,
     is_sending_stopped,
+    raise_alert,
 )
 from pillar2_content.studio.common import (
     CHANNELS,
     PILLAR,
     PLATFORM_LIMITS,
     POST_WORKFLOW,
+    REJECTION_PAUSE_THRESHOLD,
     TASK_KEY,
     clean_copy,
     count_chars,
     iso,
     parse_iso,
+    pause_content_posting,
     platform_label,
     utcnow,
 )
@@ -187,6 +190,8 @@ def schedule_dict(row: ContentScheduleItem, db: Session | None = None) -> dict[s
         "issues": p.get("issues", []),
         "accounts_result": p.get("accounts_result", {}),
         "reason": p.get("reason", ""),
+        "rejection_count": int(p.get("rejection_count") or 0),
+        "pause_triggered": p.get("pause_triggered", ""),
         "fix_note": p.get("fix_note", ""),
         "telegram": {k: v for k, v in (p.get("telegram") or {}).items() if k != "payload"},
         "approval_id": row.approval_id,
@@ -262,10 +267,25 @@ def schedule_post(db: Session, client_id: str, schedule_id: int, *, now=None, de
     if row.status not in ("draft", "held"):
         raise ValueError(f"This post is {row.status.replace('_', ' ')}; only drafts can be scheduled.")
     p = dict(row.postiz_payload_json or {})
+    if int(p.get("rejection_count") or 0) >= REJECTION_PAUSE_THRESHOLD:
+        msg = "This post was rejected twice and is paused until an operator reviews and clones or edits a fresh draft."
+        p["issues"] = [msg]
+        row.postiz_payload_json = p
+        db.flush()
+        return {"ok": False, "issues": [msg], "schedule": schedule_dict(row, db)}
     c = p.get("compose") or {}
     check = validate(db, cid, c, now=now)
     p["issues"] = check["issues"]
     if not check["ok"]:
+        if not (check.get("fact_check") or {}).get("passed", True) and not p.get("claim_alerted"):
+            p["claim_alerted"] = True
+            raise_alert(
+                db,
+                client_id=cid,
+                kind="content_unverified_claim",
+                severity="warning",
+                message=f"Blocked scheduling '{row.title[:80]}': unverified claim flagged by fact checker.",
+            )
         row.postiz_payload_json = p
         db.flush()
         return {"ok": False, "issues": check["issues"], "schedule": schedule_dict(row, db)}
@@ -320,6 +340,9 @@ def approve_and_publish(db: Session, client_id: str, schedule_id: int, *, by: st
     p = dict(row.postiz_payload_json or {})
     c = p.get("compose") or {}
 
+    if int(p.get("rejection_count") or 0) >= REJECTION_PAUSE_THRESHOLD:
+        raise ValueError("Not posted: this post was rejected twice and is paused for operator review.")
+
     try:
         assert_send_allowed(db, cid, POST_WORKFLOW)
     except SendingStopped as exc:
@@ -333,6 +356,15 @@ def approve_and_publish(db: Session, client_id: str, schedule_id: int, *, by: st
     check = validate(db, cid, c, now=cur, require_date=False)
     if not check["ok"]:
         p["issues"] = check["issues"]
+        if not (check.get("fact_check") or {}).get("passed", True) and not p.get("claim_alerted"):
+            p["claim_alerted"] = True
+            raise_alert(
+                db,
+                client_id=cid,
+                kind="content_unverified_claim",
+                severity="warning",
+                message=f"Blocked publishing '{row.title[:80]}': unverified claim flagged by fact checker.",
+            )
         row.postiz_payload_json = p
         db.flush()
         raise ValueError("Blocked by checks: " + " ".join(check["issues"]))
@@ -450,9 +482,9 @@ def reject(db: Session, client_id: str, schedule_id: int, reason: str, *, by: st
     why = (reason or "").strip() or "Rejected without a reason"
     p = dict(row.postiz_payload_json or {})
     p["reason"] = why
+    p["rejection_count"] = int(p.get("rejection_count") or 0) + 1
     p.setdefault("history", []).append({"at": iso(utcnow()), "event": "rejected", "by": by, "reason": why})
     row.status = "rejected"
-    row.postiz_payload_json = p
     item = db.get(InboxItemRecord, row.approval_id) if row.approval_id else None
     if item is not None:
         item.decision, item.reason, item.reviewed_by, item.decided_at = "rejected", why, by, utcnow()
@@ -460,8 +492,17 @@ def reject(db: Session, client_id: str, schedule_id: int, reason: str, *, by: st
     d = db.get(DraftRecord, int(src)) if src else None
     tid = (d.checks_passed_json or {}).get("topic_id") if d is not None and d.client_id == cid else None
     topic = db.get(ContentTrend, tid) if tid else None
+    topic_rejections = 0
     if topic is not None and topic.entity_id == cid:
         note_on_topic(topic, "rejections", {"reason": why, "schedule_id": row.id})
+        topic_rejections = len((topic.metadata_json or {}).get("rejections") or [])
+    if p["rejection_count"] >= REJECTION_PAUSE_THRESHOLD or topic_rejections >= REJECTION_PAUSE_THRESHOLD:
+        p["pause_triggered"] = "rejected_twice"
+        pause_reason = f"Content paused after repeated rejection on '{row.title[:80]}': {why}"
+        newly_paused = pause_content_posting(db, cid, pause_reason, set_by=by or "pause_rule")
+        if newly_paused or p["rejection_count"] == REJECTION_PAUSE_THRESHOLD:
+            raise_alert(db, client_id=cid, kind="content_rejected_twice", severity="warning", message=pause_reason)
+    row.postiz_payload_json = p
     db.flush()
     return schedule_dict(row, db)
 
