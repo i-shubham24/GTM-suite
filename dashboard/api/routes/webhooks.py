@@ -88,56 +88,18 @@ async def calcom_booking_webhook(
 @router.post("/outbound-reply")
 def outbound_reply_webhook(payload: OutboundReplyWebhookIn, db: Session = Depends(get_db)) -> dict[str, Any]:
     """Classify an outbound email reply and enforce instant unsubscribe suppression or CRM deal promotion."""
-    runner = HelperRunner(db, payload.client_id)
-    sorted_res, ai_mode = runner.run(
-        "reply_sorter",
-        {"reply_text": payload.reply_text, "company_name": payload.company_name},
-        prefer_real=True,
+    from pillar4_outbound.outbound_flow.replies import handle_outbound_reply
+
+    res = handle_outbound_reply(
+        db,
+        payload.client_id,
+        sender_email=payload.sender_email,
+        reply_text=payload.reply_text,
+        company_name=payload.company_name,
+        source_detail=payload.source_detail,
     )
-    category = str(sorted_res.get("category", "later"))
-    suppressed = False
-    deal_id: int | None = None
-
-    clean_email = payload.sender_email.strip().lower()
-    if category == "unsubscribe" or sorted_res.get("suppress_immediately"):
-        exists = db.scalars(
-            scoped_select(SuppressionEntry, payload.client_id, SuppressionEntry.email == clean_email)
-        ).first()
-        if exists is None:
-            db.add(
-                SuppressionEntry(
-                    client_id=payload.client_id,
-                    email=clean_email,
-                    reason="unsubscribe",
-                    source_detail=payload.source_detail,
-                )
-            )
-            suppressed = True
-        db.commit()
-    elif category == "interested":
-        deal = CRMDeal(
-            entity_id=payload.client_id,
-            company_entity="AssignXperts (AssignX)" if "assign" in payload.client_id else "Humble Solutions",
-            source_pillar="Pillar 4",
-            source_detail=payload.source_detail,
-            company_name=payload.company_name or clean_email.split("@")[-1],
-            contact_email=clean_email,
-            stage="Replied",
-            notes=f"Positive reply sorted by AI: {payload.reply_text[:300]}",
-        )
-        db.add(deal)
-        db.commit()
-        db.refresh(deal)
-        deal_id = deal.id
-
-    return {
-        "received": True,
-        "client_id": payload.client_id,
-        "category": category,
-        "ai_mode": ai_mode,
-        "suppressed": suppressed,
-        "deal_id": deal_id,
-    }
+    db.commit()
+    return {"received": True, **res}
 
 
 @router.post("/telegram")

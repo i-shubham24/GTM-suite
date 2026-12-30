@@ -87,7 +87,8 @@ export const NAV_DOMAINS: DomainDef[] = [
     subOptions: [
       { id: "scraping", label: "1. Find Leads (AssignX)" },
       { id: "email", label: "2. Email Sequences" },
-      { id: "calls", label: "3. Call Prep" },
+      { id: "replies", label: "3. Reply Sorter" },
+      { id: "calls", label: "4. Call List" },
     ],
   },
   {

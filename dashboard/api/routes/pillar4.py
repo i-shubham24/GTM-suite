@@ -6,9 +6,7 @@ import csv
 import hashlib
 import io
 import re
-import smtplib
 import xml.etree.ElementTree as ET
-from email.message import EmailMessage
 from urllib.parse import quote_plus, urlparse
 
 import httpx
@@ -351,19 +349,7 @@ def send_outbound_sequence_email(
             mailto_url = f"mailto:{quote_plus(payload.recipient_email)}?subject={quote_plus(payload.subject)}&body={quote_plus(payload.body_text[:1200])}"
             return {"sent_live": updated.send_mode == "api", "channel": channel_used, "detail": detail, "mailto_url": mailto_url}
 
-    if settings.smtp_host and settings.smtp_user and settings.smtp_password:
-        msg = EmailMessage()
-        msg["Subject"] = payload.subject
-        msg["From"] = settings.smtp_from_email or settings.smtp_user
-        msg["To"] = payload.recipient_email
-        msg.set_content(payload.body_text)
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
-            server.starttls()
-            server.login(settings.smtp_user, settings.smtp_password)
-            server.send_message(msg)
-        channel_used = "smtp"
-        detail = f"Sent email to {payload.recipient_email} via {settings.smtp_host}."
-    elif settings.outbound_webhook_url:
+    if settings.outbound_webhook_url:
         resp = httpx.post(
             settings.outbound_webhook_url,
             json={
@@ -381,7 +367,7 @@ def send_outbound_sequence_email(
     if payload.approval_id is not None:
         item = db.get(InboxItemRecord, payload.approval_id)
         if item is not None:
-            if channel_used in ("smtp", "webhook"):
+            if channel_used == "webhook":
                 item.decision = "sent"
                 item.send_mode = "api"
             else:
@@ -390,7 +376,7 @@ def send_outbound_sequence_email(
             db.commit()
 
     mailto_url = f"mailto:{quote_plus(payload.recipient_email)}?subject={quote_plus(payload.subject)}&body={quote_plus(payload.body_text[:1200])}"
-    return {"sent_live": channel_used in ("smtp", "webhook"), "channel": channel_used, "detail": detail, "mailto_url": mailto_url}
+    return {"sent_live": channel_used == "webhook", "channel": channel_used, "detail": detail, "mailto_url": mailto_url}
 
 
 @router.post("/gem/discover")

@@ -74,6 +74,7 @@ import Pillar2ResearchAndSpy from "./Pillar2ResearchAndSpy";
 import Pillar2StudiosAndCalendar, { type Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
 import CommunitiesWorkspace from "./communities/CommunitiesWorkspace";
 import JobsWorkspace, { type JobsTabId } from "./jobs/JobsWorkspace";
+import OutboundWorkspace from "./outbound/OutboundWorkspace";
 
 const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replies" | "tracking" | "manual"> = {
   watchlists: "watchlists",
@@ -1059,7 +1060,21 @@ export default function AdminDashboard() {
             )}
 
             {/* 5 & 6. PILLARS 4 & 5: OUTBOUND (ASSIGNXPERTS) & GEM PORTAL */}
-            {(domain === "outbound" || domain === "gem_portal") && (
+            {domain === "outbound" && (
+              <OutboundWorkspace
+                clientId={activeClient}
+                initialTab={
+                  subOption === "email"
+                    ? "campaigns"
+                    : subOption === "replies"
+                    ? "replies"
+                    : subOption === "calls"
+                    ? "calls"
+                    : "icp"
+                }
+              />
+            )}
+            {domain === "gem_portal" && (
               <Pillar4And5OutboundWorkbench
                 domain={domain}
                 subOption={subOption}
