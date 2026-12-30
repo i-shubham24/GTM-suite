@@ -56,7 +56,7 @@ Built on top of your Phase 0 → 1.5 work (nothing of yours was discarded).
   - `tests/test_sprint2_team_backbone.py::test_owner_gets_signed_buttons_and_telegram_approve_uses_dashboard_path`. The approval is blocked by the rule-based second opinion ("draft does not mention anything from the original message"). Fix the practice draft or fixture so it references the source message; do not weaken the second-opinion rule.
   - `tests/e2e/test_phase2_to_phase4.py::test_phase2_to_phase4_webhooks_suppression_money_and_autonomy`
 
-  Also check whether the wiring of Communities into the app was finished. If not, do the 4 steps below.
+  Communities is wired into the dashboard (AdminDashboard renders CommunitiesWorkspace; nav sub-options updated) and its API router is registered. Still verify the scheduler tick and the Telegram `cm.*` callback routing (steps in point 3 below).
 - **Sprints 4-5** (freelance + outbound): `pillar1_listings/jobs_flow/`, `pillar4_outbound/outbound_flow/`, `dashboard/api/routes/jobs_v2.py`, `tests/jobs/`. Outbound had only just started. No frontend yet, `outboundApi.ts`/`outbound_v2.py` may be missing, and nothing is registered.
 - **Sprints 7-8** (content): `pillar2_content/studio/`, `dashboard/api/routes/content_v2.py`, `tests/content/` (33 tests were passing). Frontend `components/content/` and `lib/contentApi.ts` may be missing or incomplete, and nothing is registered.
 

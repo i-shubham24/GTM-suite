@@ -65,12 +65,11 @@ export const NAV_DOMAINS: DomainDef[] = [
     label: "3. Communities",
     subtitle: "Search Watchlists · Replies",
     subOptions: [
-      { id: "radar", label: "1. Watchlists & Schedule" },
-      { id: "capture", label: "2. Find & Capture Posts" },
-      { id: "streams", label: "3. Connected Sources" },
-      { id: "triage", label: "4. Score Buyers" },
-      { id: "scripting", label: "5. Write Replies" },
-      { id: "dispatch", label: "6. Send & Track" },
+      { id: "watchlists", label: "1. Watchlists & Sources" },
+      { id: "threads", label: "2. Found Threads" },
+      { id: "replies", label: "3. Replies" },
+      { id: "tracking", label: "4. Tracking" },
+      { id: "manual", label: "5. Manual Round" },
     ],
   },
   {

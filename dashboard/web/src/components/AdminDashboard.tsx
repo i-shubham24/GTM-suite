@@ -72,9 +72,21 @@ import OfflineAndPortfolioWorkbench from "./OfflineAndPortfolioWorkbench";
 import Pillar1ListingsWorkbench from "./Pillar1ListingsWorkbench";
 import Pillar2ResearchAndSpy from "./Pillar2ResearchAndSpy";
 import Pillar2StudiosAndCalendar, { type Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
-import Pillar3CaptureAndTriage from "./Pillar3CaptureAndTriage";
-import Pillar3RadarAndStreams from "./Pillar3RadarAndStreams";
-import Pillar3ScriptingAndDispatch from "./Pillar3ScriptingAndDispatch";
+import CommunitiesWorkspace from "./communities/CommunitiesWorkspace";
+
+const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replies" | "tracking" | "manual"> = {
+  watchlists: "watchlists",
+  threads: "threads",
+  replies: "replies",
+  tracking: "tracking",
+  manual: "manual",
+  radar: "watchlists",
+  streams: "watchlists",
+  triage: "threads",
+  capture: "manual",
+  scripting: "replies",
+  dispatch: "replies",
+};
 import Pillar4And5OutboundWorkbench from "./Pillar4And5OutboundWorkbench";
 import TodayAndActivityView from "./TodayAndActivityView";
 
@@ -858,181 +870,10 @@ export default function AdminDashboard() {
             )}
 
             {/* 2. PILLAR 3: 3. Q/A WEBSITES (FULL 6-SUBOPTION OPERATIONAL WORKBENCH) */}
-            {domain === "qa_websites" && (subOption === "radar" || subOption === "streams") && (
-              <Pillar3RadarAndStreams
-                mode={subOption}
-                radar={radar}
-                strategyPlan={strategyPlan}
-                sources={sources}
-                busy={busy}
-                onRefresh={loadAll}
-                onNotify={notify}
-                onRunScan={handleRunScan}
-                onNavigateSub={(sub) => setSubOption(sub)}
-                onSaveSettings={(payload) =>
-                  runAction(async () => {
-                    await api.updatePillar3Settings(payload, activeClient);
-                    notify("ok", "Updated Pillar 3 listener guardrails.");
-                    await loadAll();
-                  })
-                }
-                onCreateWatchlist={(payload) =>
-                  runAction(async () => {
-                    await api.createWatchlist({ ...payload, entity_id: activeClient });
-                    notify("ok", `Added watchlist rule: ${payload.keyword}`);
-                    await loadAll();
-                  })
-                }
-                onDeleteWatchlist={(id) =>
-                  runAction(async () => {
-                    await api.deleteWatchlist(id);
-                    await loadAll();
-                  })
-                }
-                onCreateSource={(payload) =>
-                  runAction(async () => {
-                    await api.createSource({ ...payload, entity_id: activeClient });
-                    notify("ok", `Added stream: ${payload.display_name}`);
-                    await loadAll();
-                  })
-                }
-                onToggleSource={(id, enabled) =>
-                  runAction(async () => {
-                    await api.toggleSource(id, enabled);
-                    await loadAll();
-                  })
-                }
-                onDeleteSource={(id) =>
-                  runAction(async () => {
-                    await api.deleteSource(id);
-                    notify("ok", "Stream deleted.");
-                    await loadAll();
-                  })
-                }
-                onPreviewSource={(id) => api.previewSource(id)}
-                onCapturePreviewItem={(item) =>
-                  runAction(async () => {
-                    const res = await api.captureThread({
-                      entity_id: activeClient,
-                      platform: item.platform,
-                      title: item.title,
-                      body: item.body,
-                      url: item.url,
-                      channel_label: item.channel_label || item.platform,
-                    });
-                    notify(
-                      "ok",
-                      res.drafted
-                        ? `Triaged ${res.opportunity?.intent_score}/10 and drafted into AI Scripting.`
-                        : `Triaged (${res.opportunity?.intent_score ?? 0}/10): ${res.opportunity?.triage_rationale}`
-                    );
-                    await loadAll();
-                  })
-                }
-              />
-            )}
-
-            {domain === "qa_websites" && (subOption === "capture" || subOption === "triage") && (
-              <Pillar3CaptureAndTriage
-                mode={subOption}
-                directories={directories}
-                opportunities={opportunities}
-                busy={busy}
-                onNotify={notify}
-                onNavigateSub={(sub) => setSubOption(sub)}
-                onAutoFind={async (payload) => {
-                  const res = await api.autoFindPillar3({ ...payload, entity_id: activeClient });
-                  await loadAll();
-                  return res;
-                }}
-                onCaptureSubmit={(payload) =>
-                  runAction(async () => {
-                    const res = await api.captureThread({ ...payload, entity_id: activeClient });
-                    notify(
-                      "ok",
-                      res.drafted
-                        ? `Qualified (${res.opportunity?.intent_score}/10). Claude reply drafted!`
-                        : `Triaged (${res.opportunity?.intent_score ?? 0}/10): ${res.opportunity?.triage_rationale}`
-                    );
-                    await loadAll();
-                  })
-                }
-                onFetchUrl={(url) => api.fetchCaptureUrl(url)}
-                onCreateDirectory={(payload) =>
-                  runAction(async () => {
-                    await api.createDirectory({ ...payload, entity_id: activeClient });
-                    notify("ok", `Saved watchlink: ${payload.name}`);
-                    await loadAll();
-                  })
-                }
-                onMarkDirectoryChecked={(id) =>
-                  runAction(async () => {
-                    await api.markDirectoryChecked(id);
-                    await loadAll();
-                  })
-                }
-                onDeleteDirectory={(id) =>
-                  runAction(async () => {
-                    await api.deleteDirectory(id);
-                    await loadAll();
-                  })
-                }
-                onDryRunTriage={(payload) => api.dryRunTriage({ ...payload, entity_id: activeClient })}
-                onPromoteOpportunity={(oppId) =>
-                  runAction(async () => {
-                    await api.promoteOpportunity(oppId);
-                    notify("ok", "Promoted to AI Agents Scripting Studio!");
-                    await loadAll();
-                    setSubOption("scripting");
-                  })
-                }
-              />
-            )}
-
-            {domain === "qa_websites" && (subOption === "scripting" || subOption === "dispatch") && (
-              <Pillar3ScriptingAndDispatch
-                mode={subOption}
-                approvals={allApprovals}
-                opportunities={opportunities}
-                entities={entities}
-                digests={digests}
-                outcomes={outcomes}
-                busy={busy}
-                onRegenerateDraft={(approvalId, payload) =>
-                  runAction(async () => {
-                    await api.regenerateDraft(approvalId, payload);
-                    notify("ok", "Rewrote reply using Claude Brand-Voice Studio.");
-                    await loadAll();
-                  })
-                }
-                onSaveDraft={(id, txt) =>
-                  runAction(async () => {
-                    await api.updateDraft(id, txt);
-                    notify("ok", "Saved scripted edit.");
-                    await loadAll();
-                  })
-                }
-                onGenerateVariations={(oppId) => api.generateVariations(oppId).then((r) => r.variations)}
-                onGenerateFollowup={(approvalId, opReply, bookingUrl) =>
-                  api.generateFollowup(approvalId, { op_reply_text: opReply, booking_url: bookingUrl })
-                }
-                onApproveItem={handleApprove}
-                onLogOutcome={(payload) =>
-                  runAction(async () => {
-                    await api.createOutcome(payload);
-                    notify("ok", `Logged outcome stage: ${payload.outcome_stage}`);
-                    await loadAll();
-                  })
-                }
-                onGenerateDigest={(ids) =>
-                  runAction(async () => {
-                    await api.generateDigest(ids, activeClient);
-                    notify("ok", "Compiled Substack digest issue.");
-                    await loadAll();
-                  })
-                }
-                onCheckOpportunityReplies={(oppId) => api.checkOpportunityReplies(oppId)}
-                onNotify={notify}
+            {domain === "qa_websites" && (
+              <CommunitiesWorkspace
+                clientId={selectedEntity}
+                initialTab={COMMUNITIES_TAB_FOR_SUB[subOption] ?? "replies"}
               />
             )}
 
