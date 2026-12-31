@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { ApprovalItem } from "@/lib/types";
+import { Button, DataTable, PillTabs, StatusPill } from "@/components/ui";
 import BrandLogo from "./BrandLogo";
 import GlassSelect from "./GlassSelect";
 
@@ -121,46 +122,41 @@ export default function ApprovalInboxSplit({
       ["quora", "linkedin", "facebook", "substack", "upwork", "gem_portal"].includes(activeItem.platform)
     : false;
 
+  const selectItem = (item: ApprovalItem) => {
+    setSelectedId(item.id);
+    if (detailTab === "history") setDetailTab("draft");
+  };
+
   return (
-    <section className="glass-shell rounded-[28px] p-5 space-y-4">
-      {/* Top Filter & Sort Row (Pattern from Image 1) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/60 dark:border-slate-800/70">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: "pending", label: "Pending Review" },
-            { id: "copy_ready", label: "Copy Ready" },
-            { id: "published", label: "Published" },
-            { id: "rejected", label: "Rejected" },
-            { id: "all", label: "All Items" },
-          ].map((st) => {
-            const count =
-              st.id === "all"
-                ? Object.values(counts).reduce((a, b) => a + b, 0)
-                : counts[st.id] ?? 0;
-            const active = statusFilter === st.id;
-            return (
-              <button
-                key={st.id}
-                onClick={() => onStatusFilter(st.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
-                  active
-                    ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 shadow-sm"
-                    : "glass-card text-slate-600 dark:text-slate-300 hover:text-slate-950"
-                }`}
-              >
-                {st.label} ({count})
-              </button>
-            );
-          })}
+    <section className="glass-shell space-y-4 rounded-[28px] p-4 sm:p-5">
+      <div className="flex flex-col gap-3 border-b border-[var(--gtm-hairline)] pb-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="w-full overflow-x-auto pb-1 lg:w-auto">
+          <PillTabs
+            label="Inbox status filters"
+            active={statusFilter}
+            onChange={onStatusFilter}
+            className="min-w-max"
+            tabs={[
+              { id: "pending", label: "Pending review", count: counts.pending ?? 0 },
+              { id: "copy_ready", label: "Copy ready", count: counts.copy_ready ?? 0 },
+              { id: "published", label: "Published", count: counts.published ?? 0 },
+              { id: "rejected", label: "Rejected", count: counts.rejected ?? 0 },
+              {
+                id: "all",
+                label: "All items",
+                count: Object.values(counts).reduce((a, b) => a + b, 0),
+              },
+            ]}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex">
           <GlassSelect
             value={sortBy}
             onChange={(v) => setSortBy(v as "intent" | "recent")}
             rounded="full"
             menuAlign="right"
-            className="w-44"
+            className="w-full sm:w-44"
             ariaLabel="Sort approvals"
             options={[
               { value: "intent", label: "Sort: Highest Intent" },
@@ -172,7 +168,7 @@ export default function ApprovalInboxSplit({
             onChange={onPlatformFilter}
             rounded="full"
             menuAlign="right"
-            className="w-44"
+            className="w-full sm:w-44"
             ariaLabel="Filter channel"
             options={[
               { value: "all", label: "All Channels" },
@@ -197,99 +193,200 @@ export default function ApprovalInboxSplit({
 
       {/* Master-Detail Split Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Scrollable Card Queue */}
-        <div className="lg:col-span-5 space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
-          <div className="flex items-center justify-between px-1 text-xs text-slate-500">
+        <div className="min-w-0 space-y-2.5 lg:col-span-5 lg:max-h-[680px] lg:overflow-y-auto lg:pr-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[var(--gtm-muted)]">
             <span>Total {sortedItems.length} in view</span>
             <span className="hidden sm:inline text-[11px] text-slate-400">Hotkeys: A Approve · E Edit · R Reject · J/K Next/Prev</span>
           </div>
 
           {sortedItems.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center space-y-2">
-              <p className="text-sm font-semibold">Inbox is clear</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm font-semibold text-[var(--gtm-ink)]">Inbox is clear</p>
+              <p className="text-xs text-[var(--gtm-muted)]">
                 Open <strong>Today</strong> and click Find Jobs, Find Community Buyers, or Find Leads to fill the queue.
               </p>
             </div>
           ) : (
-            sortedItems.map((item) => {
-              const selected = activeItem?.id === item.id;
-              const isHigh = item.intent_score >= 9;
+            <DataTable
+              caption="Inbox approvals with truth labels and review actions"
+              columns={[
+                {
+                  key: "approval",
+                  header: "Approval",
+                  className: "px-0 py-2",
+                  render: (item) => {
+                    const selected = activeItem?.id === item.id;
+                    const statusTone =
+                      item.status === "pending"
+                        ? "waiting"
+                        : item.status === "published" || item.status === "copy_ready"
+                          ? "done"
+                          : item.status === "failed"
+                            ? "danger"
+                            : "neutral";
 
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => {
-                    setSelectedId(item.id);
-                    if (detailTab === "history") setDetailTab("draft");
-                  }}
-                  className={`cursor-pointer rounded-[20px] p-4 space-y-2.5 transition-all glass-card ${
-                    selected
-                      ? "ring-2 ring-[#0d0e12] dark:ring-white shadow-md"
-                      : "hover:scale-[1.01]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span
-                      className={`font-bold uppercase tracking-wide ${
-                        isHigh ? "text-[#e17066]" : "text-indigo-600 dark:text-indigo-300"
-                      }`}
-                    >
-                      {isHigh ? "▲ High Intent" : "● Qualified"} · {item.channel_label || item.platform}
-                    </span>
-                    <span className="text-slate-400">#{item.id}</span>
-                  </div>
+                    return (
+                      <article
+                        className={`space-y-3 whitespace-normal rounded-[20px] border bg-[var(--gtm-glass-strong)] p-4 transition ${
+                          selected
+                            ? "border-[var(--gtm-obsidian)] ring-2 ring-[var(--gtm-obsidian)]"
+                            : "border-[var(--gtm-hairline)]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <StatusPill tone={statusTone} size="sm">
+                            {item.status.replace(/_/g, " ")}
+                          </StatusPill>
+                          <span className="text-xs text-[var(--gtm-muted)]">#{item.id}</span>
+                        </div>
 
-                  <div className="flex items-start gap-3">
-                    <BrandLogo
-                      brand={item.platform}
-                      size={36}
-                      label={item.channel_label || item.platform}
-                    />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h4 className="font-semibold text-sm leading-snug line-clamp-1">{item.title}</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
-                        {item.context_preview}
-                      </p>
-                    </div>
-                  </div>
+                        <div className="flex min-w-0 items-start gap-3">
+                          <BrandLogo
+                            brand={item.platform}
+                            size={36}
+                            label={item.channel_label || item.platform}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => selectItem(item)}
+                              className="block w-full rounded-lg text-left text-sm font-semibold leading-snug text-[var(--gtm-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gtm-obsidian)]"
+                            >
+                              {item.title}
+                            </button>
+                            <p className="mt-1 line-clamp-2 text-xs text-[var(--gtm-muted)]">
+                              {item.context_preview}
+                            </p>
+                            <p className="mt-1 text-xs text-[var(--gtm-muted)]">
+                              {item.channel_label || item.platform}
+                            </p>
+                          </div>
+                        </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-semibold">
-                    <span className="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      origin: {item.origin || "manual"}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full ${
-                        item.ai_mode === "real"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                      }`}
-                    >
-                      ai: {item.ai_mode || "practice"}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                      send: {item.send_mode || "not_sent"}
-                    </span>
-                  </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <StatusPill tone="neutral" size="sm">Origin: {item.origin || "manual"}</StatusPill>
+                          <StatusPill tone="neutral" size="sm">AI mode: {item.ai_mode || "practice"}</StatusPill>
+                          <StatusPill tone="neutral" size="sm">Send mode: {item.send_mode || "not_sent"}</StatusPill>
+                        </div>
 
-                  <div className="flex items-center justify-between pt-1 text-xs">
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">
-                        Intent: {item.intent_score}/10
-                      </span>
-                      {item.matched_case_study_id && (
-                        <span className="truncate max-w-[130px] text-indigo-600 dark:text-indigo-300">
-                          · {item.matched_case_study_id}
-                        </span>
-                      )}
-                    </div>
-                    <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 text-[11px] font-semibold">
-                      Review →
-                    </span>
-                  </div>
-                </div>
-              );
-            })
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--gtm-muted)]">
+                          <StatusPill tone="neutral" size="sm">
+                            Intent: {item.intent_score}/10
+                          </StatusPill>
+                          <StatusPill tone="neutral" size="sm">
+                            Confidence: {typeof item.confidence === "number" ? `${Math.round(item.confidence * 100)}%` : "Not reported"}
+                          </StatusPill>
+                          <StatusPill tone="neutral" size="sm">
+                            Level: {item.automation_level || "Not set"}
+                          </StatusPill>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="min-w-0 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs">
+                            <p className="font-semibold text-[var(--gtm-ink)]">Failed checks</p>
+                            {item.violations && item.violations.length > 0 ? (
+                              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--gtm-muted)]">
+                                {item.violations.map((violation, index) => (
+                                  <li key={`${violation.code}-${index}`}>{violation.message || violation.code}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="mt-1 text-[var(--gtm-muted)]">
+                                {item.violations ? "None" : "Not reported"}
+                              </p>
+                            )}
+                          </div>
+                          <div className="min-w-0 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs">
+                            <p className="font-semibold text-[var(--gtm-ink)]">Second check</p>
+                            <p className="mt-1 whitespace-normal text-[var(--gtm-muted)]">
+                              {!item.second_opinion
+                                ? "Not reported"
+                                : item.second_opinion.agree
+                                  ? "Agrees"
+                                  : (item.second_opinion.reasons ?? []).join("; ") || "No reason given"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {item.matched_case_study_id && (
+                          <p className="truncate text-xs text-[var(--gtm-muted)]">
+                            Matched case study: {item.matched_case_study_id}
+                          </p>
+                        )}
+
+                        {secondCheckBlock?.id === item.id && (
+                          <p className="rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs text-[var(--gtm-ink)]">
+                            {secondCheckBlock.message}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap gap-2 border-t border-[var(--gtm-hairline)] pt-3">
+                          <Button
+                            disabled={busy}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onApprove(item, { publishNow: false });
+                            }}
+                          >
+                            <ClipboardCopy aria-hidden="true" className="h-4 w-4" />
+                            Approve &amp; Copy
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              selectItem(item);
+                              setDetailTab("draft");
+                              setTimeout(() => draftTextareaRef.current?.focus(), 30);
+                            }}
+                          >
+                            <Edit3 aria-hidden="true" className="h-4 w-4" />
+                            Edit
+                          </Button>
+                          {item.status !== "rejected" && (
+                            <Button
+                              variant="ghost"
+                              disabled={busy}
+                              className="text-[var(--gtm-coral)]"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onReject(item.id);
+                              }}
+                            >
+                              <X aria-hidden="true" className="h-4 w-4" />
+                              Reject
+                            </Button>
+                          )}
+                          {secondCheckBlock?.id === item.id && (
+                            <Button
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onApprove(item, {
+                                  publishNow: secondCheckBlock.publishNow,
+                                  markPosted: secondCheckBlock.markPosted,
+                                  confirmOverride: true,
+                                });
+                              }}
+                            >
+                              <Send aria-hidden="true" className="h-4 w-4" />
+                              Send anyway
+                            </Button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  },
+                },
+              ]}
+              rows={sortedItems}
+              getRowId={(item) => String(item.id)}
+              getRowLabel={(item) => item.title}
+              onRowClick={selectItem}
+              className="min-w-0"
+            />
           )}
         </div>
 
