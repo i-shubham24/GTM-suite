@@ -4,7 +4,7 @@
 
 **Overall: about 75% of the v4 plan is built.**
 
-**Test status on `main`:** full suite runs green (**0 failing tests**; Sprint 2 failures fixed). `npx tsc --noEmit` is clean.
+**Test status on `main` (2026-12-31):** `npx tsc --noEmit` is clean; Sprint 9-12 tests (assistant, money, offline, tenders, dashboard API) pass. Full suite not re-run yet: the C: drive was full.
 
 Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "Wired" = reachable in the running app.
 
@@ -20,10 +20,10 @@ Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "W
 | 5 | Outbound: ICP → Apollo → dedup → verify → score → sequences → Instantly → reply sorting → calls | ✅ | 95 | yes (4. Outbound + routes `outbound_v2`) | Jaskirat | Full `outbound_flow` (100-lead pilot + 20-sample gate + 40/40 reply sort + call list), `OutboundWorkspace` UI, raw `smtplib` removed; ready for live 100-lead pilot on warmed domain |
 | 6 | **Communities (Q&A)**, founder's pillar | ✅ | 95 | **yes (3. Communities)** | Founder | Check scheduler tick + Telegram `cm.*` callback routing; try with a real Brave/Tavily key |
 | 7-8 | Content machine: topics, competitors, scripts, video, composer, Postiz, results, pause rules | ✅ | 95 | yes (2. Content + routes `content_v2`) | Jaskirat | Full `studio` + `media` + pause rules + `ContentWorkspace` UI + `video_service/start.ps1` + scheduler hook; still needs live Postiz/YouTube keys + real MP4 week test |
-| 9 | Money & reporting: Monday report, stale deals, AMC renewals, commissions, case studies | ⬜ | 0 | no | | |
-| 10 | Tenders + Offline | 🟡 | 20 | no | | `tender_pdf.py` done; build GeM pull, Bid/Skip, reminders, offline shops/QR flow |
-| 11 | Usability per role + promote to L3 | ⬜ | 0 | no | | After real use |
-| 12 | Design applied to every screen (SugarCRM theme, keep LeftRail, dark frozen) | 🟡 | 30 | `/ui-kit` only | | UI kit done; apply to Today, Inbox, Deals, Settings, all pillars |
+| 9 | Money & reporting: Monday report, stale deals, AMC renewals, commissions, case studies | ✅ | 95 | yes (Website & Portfolio → 1. Cash Flow & Services; Deals → Follow-ups & Renewals; routes `money`) | | `core/money/*` + `MoneyWorkspace` UI (Overview, Follow-ups, Commissions, Reports, Case studies) + scheduler hook (Mon 09:00 report per recipient TZ, daily stale/renewal/proposal check, monthly commission rows + 1st-of-month payout reminder; pause flags + Stop-all-sending respected). Real: all numbers from DB queries, ledger, drafts in Inbox (L2, sends only via inbox_service). Practice: Telegram delivery logged when no bot token; case-study publish is a manual hand-off (send_mode `not_sent`). Left: enter tool costs + AMC renewal dates on real deals; check the first live Monday report on Telegram |
+| 10 | Tenders + Offline | ✅ | 90 | yes (Tenders: Found Bids, Bid Packs & Deadlines, Results; Offline: QR Campaigns, Local Shops & Route, Visit Log, Referrals, Agency Partners; routes `tenders_v2`, `offline_v2`) | | `pillar4_outbound/tenders_flow/` (GeM/CPPP pull, PDF reader, Bid/Skip, deadline reminders) + `pillar6_offline/` (QR, shops, visits, referrals, partners) + `TendersWorkspace`/`OfflineWorkspace` UI. GeM submission stays L1 (a human clicks). Left: Apify + Google Places keys, GeM seller registration, first real bid |
+| 11 | Usability per role + promote to L3 | 🟡 | 60 | yes (Assistant drawer, Today, Activity Log) | | `core/assistant/` tools with confirm-before-acting tokens (approve/reject/pause/send need a yes; kill switch respected), role-aware Today, workflow Activity Log (`/api/activity`). Replaces old orchestrator tests with `tests/assistant`. Left: promote helpers to L3 after real use |
+| 12 | Design applied to every screen (SugarCRM theme, keep LeftRail, dark frozen) | 🟡 | 70 | yes | | Theme applied to Today, CRM/Deals, Analytics, Journey, Offline & Portfolio, Money, Tenders, Offline, Assistant, Inbox, Partner portal, Settings panels. Left: check the remaining older screens in the browser |
 | Final | End-to-end test of everything | ⬜ | 0 | | | |
 
 ## Groundwork already built (ready to wire)

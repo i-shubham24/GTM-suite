@@ -196,6 +196,7 @@ class CRMDealOut(BaseModel):
     cal_booking_uid: str
     created_at: datetime
     updated_at: datetime
+    stage_changed_at: datetime | None = None
 
 
 class CRMDealCreateRequest(BaseModel):

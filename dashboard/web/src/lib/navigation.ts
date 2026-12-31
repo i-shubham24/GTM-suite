@@ -96,8 +96,10 @@ export const NAV_DOMAINS: DomainDef[] = [
     label: "5. Govt Tenders",
     subtitle: "GeM & CPPP Bids",
     subOptions: [
-      { id: "tenders", label: "1. Find Tenders" },
+      { id: "tenders", label: "1. Found Bids" },
       { id: "checklist", label: "2. Eligibility & Checklist" },
+      { id: "packs", label: "3. Bid Packs & Deadlines" },
+      { id: "results", label: "4. Results" },
     ],
   },
   {
@@ -105,15 +107,21 @@ export const NAV_DOMAINS: DomainDef[] = [
     label: "6. Offline & Partners",
     subtitle: "Cards · Local Stores · 20% Agencies",
     subOptions: [
-      { id: "agencies", label: "1. Agency Partners (20%)" },
-      { id: "local", label: "2. Visiting Cards & Shops" },
+      { id: "qr", label: "1. QR Campaigns" },
+      { id: "local", label: "2. Local Shops & Route" },
+      { id: "visits", label: "3. Visit Log" },
+      { id: "referrals", label: "4. Referrals" },
+      { id: "agencies", label: "5. Agency Partners (20%)" },
     ],
   },
   {
     id: "deals",
     label: "Deals",
     subtitle: "Pipeline · MRR · Commissions",
-    subOptions: [{ id: "crm", label: "Deals & 20% Ledger" }],
+    subOptions: [
+      { id: "crm", label: "Deals & 20% Ledger" },
+      { id: "followups", label: "Follow-ups & Renewals" },
+    ],
   },
   {
     id: "foundation",

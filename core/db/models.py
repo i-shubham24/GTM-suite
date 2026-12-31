@@ -193,6 +193,10 @@ class CRMDeal(Base):
     cal_booking_uid: Mapped[str] = mapped_column(String(128), default="")
     external_crm_id: Mapped[str] = mapped_column(String(128), default="")
     origin: Mapped[str] = mapped_column(String(24), default="live")
+    # Sprint 9 (money): when the stage last changed, when the deal was won, and the AMC renewal date.
+    stage_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    won_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    amc_renewal_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -210,6 +214,8 @@ class PartnerCommission(Base):
     commission_rate: Mapped[float] = mapped_column(Float, default=0.20)
     commission_amount: Mapped[float] = mapped_column(Float, default=0.0)
     status: Mapped[str] = mapped_column(String(32), default="Pending", index=True)  # Pending | Ready for Payout | Paid
+    # Sprint 9: "one-time" or the month "YYYY-MM" of a monthly component; "" for rows entered by hand.
+    period: Mapped[str] = mapped_column(String(16), default="", index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -940,3 +946,50 @@ class InboundLead(Base):
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+# --- Sprint 9: Money, reporting, follow-ups ---
+
+
+class WeeklyReport(Base):
+    """Monday report history: one row per client and ISO week, numbers computed from the database only."""
+
+    __tablename__ = "weekly_reports"
+    __table_args__ = (UniqueConstraint("client_id", "week_label", name="uq_weekly_report_client_week"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    week_label: Mapped[str] = mapped_column(String(16), index=True)  # e.g. 2026-W52
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    text_body: Mapped[str] = mapped_column(Text, default="")
+    html_body: Mapped[str] = mapped_column(Text, default="")
+    sample_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    sent_to_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)  # [{user_id, name, delivered_via}]
+    trigger: Mapped[str] = mapped_column(String(24), default="schedule")  # schedule | button
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DealFollowUp(Base):
+    """A stale deal, proposal without reply, or AMC renewal due: one row per deal + reason + anchor (idempotent)."""
+
+    __tablename__ = "deal_followups"
+    __table_args__ = (UniqueConstraint("client_id", "dedupe_key", name="uq_deal_followup_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("entities.id"), default="humble_solutions", index=True)
+    deal_id: Mapped[int] = mapped_column(ForeignKey("crm_deals.id", ondelete="CASCADE"), index=True)
+    reason: Mapped[str] = mapped_column(String(32), index=True)  # stale_deal | proposal_no_reply | amc_renewal
+    dedupe_key: Mapped[str] = mapped_column(String(160))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    days_idle: Mapped[int] = mapped_column(Integer, default=0)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    owner_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    owner_name: Mapped[str] = mapped_column(String(128), default="")
+    inbox_item_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | done | dismissed
+    origin: Mapped[str] = mapped_column(String(24), default="live")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

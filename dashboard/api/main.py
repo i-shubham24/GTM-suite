@@ -32,7 +32,10 @@ from dashboard.api.routes.content_v2 import router as content_v2_router
 from dashboard.api.routes.inbound import public_router as public_inbound_router
 from dashboard.api.routes.inbound import router as inbound_router
 from dashboard.api.routes.jobs_v2 import router as jobs_v2_router
+from dashboard.api.routes.money import router as money_router
+from dashboard.api.routes.offline_v2 import router as offline_v2_router
 from dashboard.api.routes.outbound_v2 import router as outbound_v2_router
+from dashboard.api.routes.tenders_v2 import router as tenders_v2_router
 from dashboard.api.routes.team import router as team_router
 
 
@@ -81,12 +84,15 @@ def create_app() -> FastAPI:
     app.include_router(webhooks_router)
     app.include_router(entities_router)
     app.include_router(governance_router)
+    app.include_router(money_router)
     app.include_router(analytics_router)
     app.include_router(accuracy_router)
     app.include_router(communities_router)
     app.include_router(content_v2_router)
     app.include_router(jobs_v2_router)
     app.include_router(outbound_v2_router)
+    app.include_router(tenders_v2_router)
+    app.include_router(offline_v2_router)
     app.include_router(team_router)
     app.include_router(inbound_router)
     app.include_router(public_inbound_router)

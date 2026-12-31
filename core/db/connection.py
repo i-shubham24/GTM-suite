@@ -136,6 +136,11 @@ def _ensure_truth_columns(eng: Engine) -> None:
         ("users", "mailbox_client_id", "VARCHAR(64) DEFAULT ''"),
         ("users", "timezone", "VARCHAR(64) DEFAULT 'Asia/Kolkata'"),
         ("users", "backup_user_id", "INTEGER"),
+        # Sprint 9 (money): deal timing + AMC renewal, commission period for idempotent ledger rows.
+        ("crm_deals", "stage_changed_at", "TIMESTAMP" if is_pg else "DATETIME"),
+        ("crm_deals", "won_at", "TIMESTAMP" if is_pg else "DATETIME"),
+        ("crm_deals", "amc_renewal_date", "TIMESTAMP" if is_pg else "DATETIME"),
+        ("partner_commissions", "period", "VARCHAR(16) DEFAULT ''"),
     ]
     with eng.begin() as conn:
         for table, col, ddl in migrations:

@@ -165,6 +165,7 @@ def move_stage_by_rule(db: Session, *, client_id: str, deal: CRMDeal, to_stage: 
         return None
     before = deal.stage
     deal.stage = to_stage
+    deal.stage_changed_at = _utcnow()
     row, _ = log_activity(
         db, client_id=client_id, deal=deal, kind="stage_move", source="rule", external_id=f"stage:{ref}:{to_stage}",
         subject=f"Stage moved: {before} -> {to_stage}", summary=f"Rule: {rule}", actor="auto_l3:crm_logging",

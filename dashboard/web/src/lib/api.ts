@@ -657,11 +657,6 @@ export const api = {
       "/api/pillar4/sequences/send",
       { method: "POST", body: JSON.stringify(payload) }
     ),
-  discoverGemTenders: (query: string, entityId = "assignxperts") =>
-    request<{ pulled: number; qualified: number; warnings: string[] }>("/api/pillar4/gem/discover", {
-      method: "POST",
-      body: JSON.stringify({ entity_id: entityId, query, limit: 3 }),
-    }),
 
   // Pillar 1 - Platform Listings
   listPillar1Proposals: (entityId?: string) =>

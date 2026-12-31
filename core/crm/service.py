@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -156,9 +158,15 @@ def update_deal_stage(
     deal = db.get(CRMDeal, deal_id)
     if deal is None:
         raise KeyError(f"CRM deal {deal_id} not found")
+    became_won = False
     if stage is not None:
         if stage not in VALID_STAGES:
             raise ValueError(f"Invalid CRM stage '{stage}'. Must be one of {VALID_STAGES}.")
+        if stage != deal.stage:
+            deal.stage_changed_at = datetime.now(timezone.utc)
+            became_won = stage == "Won"
+            if became_won and deal.won_at is None:
+                deal.won_at = deal.stage_changed_at
         deal.stage = stage
     if deal_value is not None:
         deal.deal_value = deal_value
@@ -168,6 +176,15 @@ def update_deal_stage(
         deal.notes = notes
     db.commit()
     db.refresh(deal)
+    if became_won:
+        # Sprint 9: partner commission rows + case-study draft (both idempotent; never block the stage move).
+        try:
+            from core.money.hooks import on_deal_won
+
+            on_deal_won(db, deal)
+        except Exception:  # noqa: BLE001
+            db.rollback()
+        db.refresh(deal)
     return deal
 
 

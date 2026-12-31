@@ -31,3 +31,4 @@ Thumbs.db
 # Local test temp & caches
 .pytest-tmp*/
 .npm-cache/
+.pip-cache/

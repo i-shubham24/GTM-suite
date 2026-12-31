@@ -188,6 +188,7 @@ export interface CRMDeal {
   cal_booking_uid: string;
   created_at: string;
   updated_at: string;
+  stage_changed_at?: string | null;
 }
 
 export interface PartnerSummary {

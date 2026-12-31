@@ -48,6 +48,10 @@ WORKFLOW_TASK: dict[str, str] = {
     "content_results_reader": "weekly_reporting",
     "offline_shop_scan": "lead_list_building",
     "daily_planner": "crm_logging",
+    "money_weekly_report": "weekly_reporting",
+    "money_followups": "stale_deal_chasing",
+    "money_commissions": "partner_commissions",
+    "money_case_studies": "case_studies",
 }
 
 HELPER_TASK: dict[str, str] = {

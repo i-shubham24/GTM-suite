@@ -78,12 +78,6 @@ class OutboundSendRequest(BaseModel):
     body_text: str = Field(min_length=5)
 
 
-class GeMDiscoverRequest(BaseModel):
-    entity_id: str = "assignxperts"
-    query: str = "software web portal amc digital transformation"
-    limit: int = Field(default=3, ge=1, le=6)
-
-
 @router.get("/leads")
 def list_outbound_leads(
     entity_id: str | None = Query(default=None),
@@ -377,26 +371,3 @@ def send_outbound_sequence_email(
 
     mailto_url = f"mailto:{quote_plus(payload.recipient_email)}?subject={quote_plus(payload.subject)}&body={quote_plus(payload.body_text[:1200])}"
     return {"sent_live": channel_used == "webhook", "channel": channel_used, "detail": detail, "mailto_url": mailto_url}
-
-
-@router.post("/gem/discover")
-def discover_live_gem_tenders(
-    payload: GeMDiscoverRequest,
-    db: Session = Depends(get_db),
-    _user: str = Depends(require_auth),
-) -> dict:
-    """Run unified tenders_find_read workflow (official GeM / Apify connector or practice fixtures)."""
-    run = UnifiedJobRunner(db, payload.entity_id).run_workflow(
-        "tenders_find_read",
-        trigger="button",
-        limit=payload.limit,
-        query=payload.query,
-    )
-    return {
-        "run_id": run.id,
-        "status": run.status,
-        "pulled": int((run.counts_json or {}).get("found", 0)),
-        "qualified": int((run.counts_json or {}).get("qualified", 0)),
-        "warnings": list(run.warnings_json or []),
-        "summary": run.summary,
-    }

@@ -1,17 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  Briefcase,
-  Building2,
-  Calendar,
-  DollarSign,
-  Globe,
-  Handshake,
-  Plus,
-  Save,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Briefcase, Calendar, DollarSign, Globe, Handshake, Plus, Save } from "lucide-react";
 import type { CRMDeal, PartnerSummary } from "@/lib/types";
+import {
+  Avatar,
+  Button,
+  EmptyState,
+  FIELD_SURFACE,
+  FOCUS_RING,
+  IconCircleButton,
+  KanbanColumn,
+  MOTION,
+  Panel,
+  PillTabs,
+  RowCard,
+  StatusPill,
+  cx,
+  type MenuItem,
+  type StatusTone,
+} from "@/components/ui";
 import BrandLogo from "./BrandLogo";
 import GlassSelect from "./GlassSelect";
 
@@ -49,14 +57,26 @@ interface CrmDeskProps {
 
 const STAGES = ["Lead", "Replied", "Call Booked", "Proposal", "Won", "Lost"];
 
-const STAGE_PILLS: Record<string, string> = {
-  Lead: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  Replied: "bg-sky-500/20 text-sky-800 dark:text-sky-200",
-  "Call Booked": "bg-[#8ea9f8]/30 text-indigo-800 dark:text-indigo-200",
-  Proposal: "bg-amber-400/25 text-amber-800 dark:text-amber-200",
-  Won: "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200",
-  Lost: "bg-[#e17066]/20 text-rose-800 dark:text-rose-200",
+const STAGE_TONE: Record<string, StatusTone> = {
+  Lead: "neutral",
+  Replied: "neutral",
+  "Call Booked": "waiting",
+  Proposal: "waiting",
+  Won: "done",
+  Lost: "danger",
 };
+
+/** Pill input surface shared by the deal and partner forms. */
+const INPUT = cx(FIELD_SURFACE, "h-11 rounded-full px-4 text-sm", MOTION, FOCUS_RING);
+
+/** Plain "in stage 3 days" line from the stage-change time (falls back to last update for older deals). */
+function inStageLine(deal: CRMDeal): string {
+  const stamp = Date.parse(deal.stage_changed_at || deal.updated_at || deal.created_at || "");
+  if (Number.isNaN(stamp)) return `In ${deal.stage}`;
+  const days = Math.max(0, Math.floor((Date.now() - stamp) / 86_400_000));
+  if (days === 0) return "In stage since today";
+  return `In stage ${days} ${days === 1 ? "day" : "days"}`;
+}
 
 export default function CrmDesk({
   deals,
@@ -121,202 +141,157 @@ export default function CrmDesk({
   const totalMrr = filteredDeals.reduce((s, d) => s + (d.mrr || 0), 0);
   const bookedCount = filteredDeals.filter((d) => d.stage === "Call Booked").length;
 
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const openDeal = (id: number) => {
+    setSelectedDealId(id);
+    setRightMode("inspector");
+    inspectorRef.current?.scrollIntoView({ block: "nearest" });
+  };
+  const visibleStages = stageFilter === "all" ? STAGES : STAGES.filter((st) => st === stageFilter);
+
   return (
-    <section className="glass-shell rounded-[28px] overflow-hidden">
-      <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
-        {/* Left Rail: Entities, Source Pillars & Active Partners (Channels-style sidebar) */}
-        <div className="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200/70 dark:border-slate-800 p-4 space-y-5 bg-white/65 dark:bg-slate-900/65">
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setRightMode("new_deal")}
-              className="h-9 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-4 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-            >
-              <Plus className="h-3.5 w-3.5" /> New Deal
-            </button>
-            <button
-              onClick={() => setRightMode("partners")}
-              className="h-9 rounded-full glass-card px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <Handshake className="h-3.5 w-3.5 text-emerald-600" /> 20%
-            </button>
-          </div>
+    <div className="space-y-6">
+      <Panel
+        title="Deals pipeline"
+        subtitle={`${filteredDeals.length} deals shown. Open a card to update its stage, value and notes.`}
+        actions={
+          <>
+            <IconCircleButton icon={Handshake} label="Open 20% partners" onClick={() => setRightMode("partners")} />
+            <IconCircleButton icon={Plus} label="Add a new deal" variant="solid" onClick={() => setRightMode("new_deal")} />
+          </>
+        }
+      >
+        {/* KPI strip */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            { label: "Pipeline value", value: `$${totalPipelineValue.toLocaleString()}` },
+            { label: "Monthly MRR", value: `$${totalMrr.toLocaleString()}/mo` },
+            { label: "Calls booked", value: String(bookedCount) },
+          ].map((kpi) => (
+            <div key={kpi.label} className="glass-card rounded-[22px] px-4 py-3">
+              <p className="text-xs font-medium text-[var(--gtm-muted)]">{kpi.label}</p>
+              <p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--gtm-ink)]">{kpi.value}</p>
+            </div>
+          ))}
+        </div>
 
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">Entities</p>
-            {[
-              { id: "all", label: "All Entities", count: deals.length },
-              {
-                id: "humble_solutions",
-                label: "Humble Solutions",
-                count: deals.filter((d) => d.entity_id === "humble_solutions").length,
-              },
-              {
-                id: "assignxperts",
-                label: "AssignXperts (AssignX)",
-                count: deals.filter((d) => d.entity_id === "assignxperts").length,
-              },
-            ].map((e) => (
-              <button
-                key={e.id}
-                onClick={() => setEntityFilter(e.id)}
-                className={`w-full flex items-center justify-between rounded-2xl px-3 py-2 text-xs font-medium transition ${
-                  entityFilter === e.id
-                    ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 shadow-sm"
-                    : "text-slate-700 dark:text-slate-200 hover:bg-white hover:text-slate-950 dark:hover:bg-slate-800"
-                }`}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Building2 className="h-3.5 w-3.5" /> {e.label}
-                </span>
-                <span className="text-[11px] opacity-80">{e.count}</span>
-              </button>
-            ))}
+        {/* Filters */}
+        <div className="mt-5 flex flex-col gap-3">
+          <div className="overflow-x-auto pb-1">
+            <PillTabs
+              label="Filter deals by company"
+              active={entityFilter}
+              onChange={setEntityFilter}
+              tabs={[
+                { id: "all", label: "All companies", count: deals.length },
+                {
+                  id: "humble_solutions",
+                  label: "Humble Solutions",
+                  count: deals.filter((d) => d.entity_id === "humble_solutions").length,
+                },
+                {
+                  id: "assignxperts",
+                  label: "AssignXperts",
+                  count: deals.filter((d) => d.entity_id === "assignxperts").length,
+                },
+              ]}
+            />
           </div>
-
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">Source Pillar</p>
-            {["all", "Pillar 3", "Pillar 2", "Pillar 4", "Pillar 1", "Offline"].map((p) => (
-              <button
-                key={p}
-                onClick={() => setPillarFilter(p)}
-                className={`w-full flex items-center justify-between rounded-xl px-3 py-1.5 text-xs transition ${
-                  pillarFilter === p
-                    ? "bg-[#8ea9f8]/35 text-indigo-950 dark:text-indigo-100 font-semibold"
-                    : "text-slate-700 dark:text-slate-300 hover:bg-white hover:text-slate-950 dark:hover:bg-slate-800"
-                }`}
-              >
-                <span>{p === "all" ? "All Sources" : p}</span>
-                <span className="text-[11px] opacity-70">
-                  {p === "all" ? deals.length : deals.filter((d) => d.source_pillar === p).length}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-1.5 pt-2 border-t border-slate-200/60 dark:border-slate-800">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-              Agency Partners ({partners.length})
-            </p>
-            {partners.slice(0, 4).map((p) => (
-              <div
-                key={p.id}
-                onClick={() => setRightMode("partners")}
-                className="cursor-pointer glass-card rounded-xl px-3 py-2 text-xs flex items-center justify-between"
-              >
-                <span className="font-medium truncate">{p.agency_name}</span>
-                <span className="text-emerald-600 font-semibold">${p.total_commission_usd.toFixed(0)}</span>
-              </div>
-            ))}
+          <div className="flex flex-wrap gap-3">
+            <div className="overflow-x-auto pb-1">
+              <PillTabs
+                size="sm"
+                label="Filter deals by source"
+                active={pillarFilter}
+                onChange={setPillarFilter}
+                tabs={["all", "Pillar 3", "Pillar 2", "Pillar 4", "Pillar 1", "Offline"].map((p) => ({
+                  id: p,
+                  label: p === "all" ? "All sources" : p,
+                  count: p === "all" ? deals.length : deals.filter((d) => d.source_pillar === p).length,
+                }))}
+              />
+            </div>
+            <div className="overflow-x-auto pb-1">
+              <PillTabs
+                size="sm"
+                label="Filter deals by stage"
+                active={stageFilter}
+                onChange={setStageFilter}
+                tabs={["all", ...STAGES].map((st) => ({ id: st, label: st === "all" ? "All stages" : st }))}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Center Column: Pipeline & Deal Cards */}
-        <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-slate-200/70 dark:border-slate-800 p-5 space-y-4">
-          {/* KPI Mini Strip */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="glass-card rounded-2xl p-3">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Pipeline Value</p>
-              <p className="text-base font-bold mt-0.5 tabular-nums">${totalPipelineValue.toLocaleString()}</p>
-            </div>
-            <div className="glass-card rounded-2xl p-3">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Monthly MRR</p>
-              <p className="text-base font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 tabular-nums">${totalMrr.toLocaleString()}/mo</p>
-            </div>
-            <div className="glass-card rounded-2xl p-3">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Calls Booked</p>
-              <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{bookedCount}</p>
-            </div>
-          </div>
-
-          {/* Stage Filter Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {["all", ...STAGES].map((st) => (
-              <button
-                key={st}
-                onClick={() => setStageFilter(st)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition whitespace-nowrap ${
-                  stageFilter === st
-                    ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950"
-                    : "glass-card text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                {st === "all" ? "All Stages" : st}
-              </button>
-            ))}
-          </div>
-
-          {/* Deal Cards */}
-          <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
-            {filteredDeals.length === 0 ? (
-              <div className="glass-card rounded-2xl p-8 text-center text-xs text-slate-500">
-                No deals match this filter. Click <strong>+ New Deal</strong> or convert a Pillar 3 lead.
-              </div>
-            ) : (
-              filteredDeals.map((d) => {
-                const selected = activeDeal?.id === d.id && rightMode === "inspector";
+        {/* Kanban board */}
+        {filteredDeals.length === 0 ? (
+          <EmptyState
+            className="mt-5"
+            icon={Briefcase}
+            title="No deals match this filter"
+            description="Add a new deal, or move a good lead from the inbox into deals."
+            action={{ label: "Add a new deal", onClick: () => setRightMode("new_deal") }}
+          />
+        ) : (
+          <div
+            role="region"
+            aria-label="Deal stages, scroll sideways for more"
+            tabIndex={0}
+            className={cx("-mx-2 mt-5 overflow-x-auto rounded-[24px] px-2 pb-2", FOCUS_RING)}
+          >
+            <div className="flex w-max gap-4">
+              {visibleStages.map((st) => {
+                const inStage = filteredDeals.filter((d) => d.stage === st);
                 return (
-                  <div
-                    key={d.id}
-                    onClick={() => {
-                      setSelectedDealId(d.id);
-                      setRightMode("inspector");
-                    }}
-                    className={`cursor-pointer glass-card rounded-2xl p-3.5 space-y-2 transition ${
-                      selected ? "ring-2 ring-[#0d0e12] dark:ring-white shadow-md" : "hover:scale-[1.01]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-sm truncate">
-                        {d.company_name || d.contact_name}
-                      </span>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${STAGE_PILLS[d.stage] ?? "bg-slate-200"}`}>
-                        {d.stage}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{d.company_entity}</span>
-                      <span>· {d.source_pillar}</span>
-                      <span>· {d.region}</span>
-                      <span>· {d.revenue_model}</span>
-                      {d.partner_id && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
-                          20% Partner
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-0.5">
-                      <span className="text-slate-400 truncate max-w-[200px]">{d.source_detail}</span>
-                      <span className="font-semibold">${d.deal_value} · ${d.mrr}/mo</span>
-                    </div>
-                  </div>
+                  <KanbanColumn key={st} title={st} count={inStage.length} emptyText="No deals here" className="w-[280px] flex-none">
+                    {inStage.map((d) => {
+                      const selected = activeDeal?.id === d.id && rightMode === "inspector";
+                      const items: MenuItem[] = [{ id: "open", label: "Open details", onSelect: () => openDeal(d.id) }];
+                      if (onDraftCaseStudy) {
+                        items.push({ id: "case", label: "Draft case study", onSelect: () => void onDraftCaseStudy(d.id) });
+                      }
+                      return (
+                        <RowCard
+                          key={d.id}
+                          id={String(d.id)}
+                          title={d.company_name || d.contact_name || `Deal ${d.id}`}
+                          subLine={`${inStageLine(d)} - $${d.deal_value.toLocaleString()}${d.partner_id ? " - 20% partner" : ""}`}
+                          avatar={{ name: d.company_name || d.contact_name || d.company_entity }}
+                          menuItems={items}
+                          onOpen={() => openDeal(d.id)}
+                          className={selected ? "ring-2 ring-[var(--gtm-obsidian)]" : undefined}
+                        />
+                      );
+                    })}
+                  </KanbanColumn>
                 );
-              })
-            )}
+              })}
+            </div>
           </div>
-        </div>
+        )}
+      </Panel>
 
-        {/* Right Column: Live Deal Inspector + Pre-Call Brief / Partners / New Deal */}
-        <div className="lg:col-span-4 p-5 space-y-4 bg-white/55 dark:bg-slate-900/55">
-          <div className="flex items-center gap-1.5 border-b border-slate-200/70 dark:border-slate-800 pb-3">
-            {[
-              { id: "inspector" as const, label: "Deal Inspector" },
-              { id: "partners" as const, label: "20% Partners" },
-              { id: "new_deal" as const, label: "+ New Deal" },
-            ].map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setRightMode(t.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                  rightMode === t.id
-                    ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-white hover:text-slate-950 dark:hover:bg-slate-800"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div ref={inspectorRef} className="lg:col-span-8">
+        <Panel
+          title={rightMode === "inspector" ? "Deal details" : rightMode === "partners" ? "20% partners" : "New deal"}
+          as="h3"
+          actions={
+            <div className="overflow-x-auto">
+              <PillTabs
+                size="sm"
+                label="Deal panel"
+                active={rightMode}
+                onChange={(id) => setRightMode(id as typeof rightMode)}
+                tabs={[
+                  { id: "inspector", label: "Details" },
+                  { id: "partners", label: "Partners" },
+                  { id: "new_deal", label: "New deal" },
+                ]}
+              />
+            </div>
+          }
+        >
           {rightMode === "new_deal" ? (
             <form
               onSubmit={async (e) => {
@@ -325,9 +300,9 @@ export default function CrmDesk({
                 setDealForm({ ...dealForm, company_name: "", contact_name: "", contact_email: "" });
                 setRightMode("inspector");
               }}
-              className="space-y-3 text-xs"
+              className="space-y-3 text-sm"
             >
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <GlassSelect
                   value={dealForm.entity_id}
                   onChange={(v) => setDealForm({ ...dealForm, entity_id: v })}
@@ -354,24 +329,27 @@ export default function CrmDesk({
                 required
                 value={dealForm.company_name}
                 onChange={(e) => setDealForm({ ...dealForm, company_name: e.target.value })}
-                placeholder="Company / Client name"
-                className="w-full rounded-xl glass-card px-3 py-2"
+                placeholder="Company or client name"
+                aria-label="Company or client name"
+                className={INPUT}
               />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
                   value={dealForm.contact_name}
                   onChange={(e) => setDealForm({ ...dealForm, contact_name: e.target.value })}
                   placeholder="Contact name"
-                  className="rounded-xl glass-card px-3 py-2"
+                  aria-label="Contact name"
+                  className={INPUT}
                 />
                 <input
                   value={dealForm.contact_email}
                   onChange={(e) => setDealForm({ ...dealForm, contact_email: e.target.value })}
                   placeholder="Contact email"
-                  className="rounded-xl glass-card px-3 py-2"
+                  aria-label="Contact email"
+                  className={INPUT}
                 />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <GlassSelect
                   value={dealForm.region}
                   onChange={(v) => setDealForm({ ...dealForm, region: v })}
@@ -390,30 +368,29 @@ export default function CrmDesk({
                   value={dealForm.deal_value}
                   onChange={(e) => setDealForm({ ...dealForm, deal_value: Number(e.target.value) })}
                   placeholder="Value $"
-                  className="rounded-xl glass-card px-2.5 py-2"
+                  aria-label="Deal value in dollars"
+                  className={INPUT}
                 />
                 <input
                   type="number"
                   value={dealForm.mrr}
                   onChange={(e) => setDealForm({ ...dealForm, mrr: Number(e.target.value) })}
                   placeholder="MRR $"
-                  className="rounded-xl glass-card px-2.5 py-2"
+                  aria-label="Monthly MRR in dollars"
+                  className={INPUT}
                 />
               </div>
               <input
                 value={dealForm.partner_code}
                 onChange={(e) => setDealForm({ ...dealForm, partner_code: e.target.value })}
-                placeholder="Partner code (optional, e.g. AGENCYX)"
-                className="w-full rounded-xl glass-card px-3 py-2"
+                placeholder="Partner code (optional, for example AGENCYX)"
+                aria-label="Partner code, optional"
+                className={INPUT}
               />
               <div className="pt-1 flex justify-end">
-                <button
-                  disabled={busy}
-                  type="submit"
-                  className="h-10 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-6 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap"
-                >
-                  Create Deal
-                </button>
+                <Button disabled={busy} type="submit">
+                  Create deal
+                </Button>
               </div>
             </form>
           ) : rightMode === "partners" ? (
@@ -424,30 +401,33 @@ export default function CrmDesk({
                   await onCreatePartner(partnerForm);
                   setPartnerForm({ agency_name: "", contact_name: "", contact_email: "", password: "", partner_code: "" });
                 }}
-                className="glass-card rounded-2xl p-4 space-y-2.5 text-xs"
+                className="glass-card space-y-3 rounded-[24px] p-4 text-sm"
               >
-                <h3 className="font-semibold flex items-center gap-1.5">
-                  <Handshake className="h-3.5 w-3.5 text-emerald-600" /> Onboard Partner (20%)
-                </h3>
+                <h4 className="flex items-center gap-2 font-semibold text-[var(--gtm-ink)]">
+                  <Handshake aria-hidden="true" className="h-4 w-4" /> Add a partner (20% share)
+                </h4>
                 <input
                   required
                   value={partnerForm.agency_name}
                   onChange={(e) => setPartnerForm({ ...partnerForm, agency_name: e.target.value })}
                   placeholder="Marketing agency name"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 px-3 py-1.5"
+                  aria-label="Marketing agency name"
+                  className={INPUT}
                 />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <input
                     value={partnerForm.contact_name}
                     onChange={(e) => setPartnerForm({ ...partnerForm, contact_name: e.target.value })}
                     placeholder="Contact"
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 px-2.5 py-1.5"
+                  aria-label="Partner contact name"
+                    className={INPUT}
                   />
                   <input
                     value={partnerForm.partner_code}
                     onChange={(e) => setPartnerForm({ ...partnerForm, partner_code: e.target.value })}
                     placeholder="Code"
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 px-2.5 py-1.5"
+                  aria-label="Partner code"
+                    className={INPUT}
                   />
                 </div>
                 <input
@@ -456,7 +436,8 @@ export default function CrmDesk({
                   value={partnerForm.contact_email}
                   onChange={(e) => setPartnerForm({ ...partnerForm, contact_email: e.target.value })}
                   placeholder="Login email"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 px-3 py-1.5"
+                  aria-label="Partner login email"
+                  className={INPUT}
                 />
                 <input
                   required
@@ -464,27 +445,26 @@ export default function CrmDesk({
                   value={partnerForm.password}
                   onChange={(e) => setPartnerForm({ ...partnerForm, password: e.target.value })}
                   placeholder="Portal password"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 px-3 py-1.5"
+                  aria-label="Partner portal password"
+                  className={INPUT}
                 />
                 <div className="pt-1 flex justify-end">
-                  <button
-                    disabled={busy}
-                    type="submit"
-                    className="h-10 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-5 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap"
-                  >
-                    Create Partner & Link
-                  </button>
+                  <Button disabled={busy} type="submit">
+                    Create partner and link
+                  </Button>
                 </div>
               </form>
 
-              <div className="space-y-2 max-h-[260px] overflow-y-auto">
+              <ul className="max-h-[300px] space-y-2.5 overflow-y-auto">
                 {partners.map((p) => (
-                  <div key={p.id} className="glass-card rounded-2xl p-3 text-xs space-y-1">
-                    <div className="flex justify-between font-semibold">
-                      <span>{p.agency_name} ({p.partner_code})</span>
-                      <span className="text-emerald-600">${p.total_commission_usd.toFixed(2)}</span>
+                  <li key={p.id} className="glass-card flex items-center gap-3 rounded-[22px] p-3">
+                    <Avatar name={p.agency_name} size="md" decorative />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--gtm-ink)]">
+                      <span className="truncate">{p.agency_name} ({p.partner_code})</span>
+                      <StatusPill tone="done" size="sm">${p.total_commission_usd.toFixed(2)}</StatusPill>
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate">{p.tracking_link}</p>
+                    <p className="truncate text-xs text-[var(--gtm-muted)]">{p.tracking_link}</p>
                     <button
                       disabled={busy}
                       onClick={() =>
@@ -495,40 +475,52 @@ export default function CrmDesk({
                           notes: "Cleared monthly AMC invoice",
                         })
                       }
-                      className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                      className={cx("rounded-full text-xs font-semibold text-[var(--gtm-ink)] underline-offset-2 hover:underline", FOCUS_RING)}
                     >
-                      + Log $1,000 AMC ($200 Ready Payout)
+                      + Log $1,000 AMC ($200 ready to pay out)
                     </button>
-                  </div>
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           ) : !activeDeal ? (
-            <p className="text-xs text-slate-500 py-8 text-center">Select a deal to inspect or update.</p>
+            <p className="py-8 text-center text-sm text-[var(--gtm-muted)]">Pick a deal card above to see and update it.</p>
           ) : (
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <p className="text-[11px] font-semibold text-indigo-600 uppercase tracking-wider">
-                  {activeDeal.company_entity} · {activeDeal.source_pillar}
+            <div className="space-y-4 text-sm">
+              <div className="flex items-center gap-3">
+                <Avatar name={activeDeal.company_name || activeDeal.contact_name || activeDeal.company_entity} size="lg" decorative />
+                <div className="min-w-0">
+                <p className="text-xs font-medium text-[var(--gtm-muted)]">
+                  {activeDeal.company_entity} - {activeDeal.source_pillar} - {activeDeal.region} - {activeDeal.revenue_model}
                 </p>
-                <h3 className="text-base font-bold">{activeDeal.company_name || activeDeal.contact_name}</h3>
-                <p className="text-slate-500 inline-flex items-center gap-2 mt-0.5">
-                  <Globe className="h-3.5 w-3.5" /> {activeDeal.domain || activeDeal.contact_email || "No domain"}
+                <h4 className="truncate text-lg font-bold text-[var(--gtm-ink)]">{activeDeal.company_name || activeDeal.contact_name}</h4>
+                <p className="mt-0.5 inline-flex items-center gap-2 text-xs text-[var(--gtm-muted)]">
+                  <Globe aria-hidden="true" className="h-3.5 w-3.5" /> {activeDeal.domain || activeDeal.contact_email || "No domain"}
                 </p>
+                </div>
+                <StatusPill tone={STAGE_TONE[activeDeal.stage] ?? "neutral"} size="sm" className="ml-auto shrink-0">
+                  {activeDeal.stage}
+                </StatusPill>
               </div>
 
               {/* Stage Selector Pills */}
-              <div className="flex flex-wrap gap-1">
+              <div role="group" aria-label="Move deal to stage" className="flex flex-wrap gap-1.5">
                 {STAGES.map((st) => (
                   <button
                     key={st}
+                    type="button"
                     disabled={busy}
+                    aria-pressed={activeDeal.stage === st}
                     onClick={() => onUpdateDeal(activeDeal.id, { stage: st })}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+                    className={cx(
+                      "h-9 rounded-full px-4 text-xs font-semibold disabled:opacity-50",
                       activeDeal.stage === st
-                        ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950"
-                        : "glass-card text-slate-600 dark:text-slate-300"
-                    }`}
+                        ? "bg-[var(--gtm-obsidian)] text-white shadow-sm dark:text-slate-950"
+                        : "border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] text-[var(--gtm-ink)]",
+                      MOTION,
+                      FOCUS_RING,
+                    )}
                   >
                     {st}
                   </button>
@@ -536,38 +528,38 @@ export default function CrmDesk({
               </div>
 
               {/* Value & MRR Editor */}
-              <div className="grid grid-cols-2 gap-2">
-                <label className="glass-card rounded-xl p-2.5 space-y-1">
-                  <span className="text-[10px] text-slate-400 inline-flex items-center gap-1">
-                    <DollarSign className="h-3 w-3" /> Deal Value
+              <div className="grid grid-cols-2 gap-3">
+                <label className="glass-card space-y-1 rounded-[22px] px-4 py-3">
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--gtm-muted)]">
+                    <DollarSign aria-hidden="true" className="h-3.5 w-3.5" /> Deal value
                   </span>
                   <input
                     type="number"
                     value={editValue}
                     onChange={(e) => setEditValue(Number(e.target.value))}
-                    className="w-full bg-transparent font-bold text-sm focus:outline-none"
+                    className="w-full bg-transparent text-base font-bold text-[var(--gtm-ink)] focus:outline-none"
                   />
                 </label>
-                <label className="glass-card rounded-xl p-2.5 space-y-1">
-                  <span className="text-[10px] text-slate-400 inline-flex items-center gap-1">
-                    <Calendar className="h-3 w-3" /> Monthly MRR
+                <label className="glass-card space-y-1 rounded-[22px] px-4 py-3">
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--gtm-muted)]">
+                    <Calendar aria-hidden="true" className="h-3.5 w-3.5" /> Monthly MRR
                   </span>
                   <input
                     type="number"
                     value={editMrr}
                     onChange={(e) => setEditMrr(Number(e.target.value))}
-                    className="w-full bg-transparent font-bold text-sm focus:outline-none"
+                    className="w-full bg-transparent text-base font-bold text-[var(--gtm-ink)] focus:outline-none"
                   />
                 </label>
               </div>
 
               {/* Pre-Call Brief from Cal.com + Gemini */}
               {activeDeal.pre_call_brief && (
-                <div className="rounded-2xl bg-indigo-50 text-slate-800 dark:bg-indigo-950/50 dark:text-indigo-100 border border-indigo-200/80 dark:border-indigo-800/60 p-3.5 space-y-1.5">
-                  <p className="font-semibold text-indigo-800 dark:text-indigo-200 inline-flex items-center gap-1.5">
-                    <BrandLogo brand="gemini" size={14} bare /> 5-Bullet Gemini Pre-Call Brief
+                <div className="glass-card space-y-1.5 rounded-[22px] border border-[var(--gtm-periwinkle)] p-4">
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--gtm-ink)]">
+                    <BrandLogo brand="gemini" size={14} bare /> Pre-call brief (5 points)
                   </p>
-                  <pre className="text-[11px] text-slate-700 dark:text-indigo-100 whitespace-pre-wrap leading-relaxed font-sans">
+                  <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--gtm-ink)]">
                     {activeDeal.pre_call_brief}
                   </pre>
                 </div>
@@ -577,31 +569,30 @@ export default function CrmDesk({
                 rows={3}
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
-                placeholder="Deal notes..."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 p-2.5 text-xs focus:outline-none"
+                placeholder="Deal notes"
+                aria-label="Deal notes"
+                className={cx(FIELD_SURFACE, "rounded-[24px] px-5 py-4 leading-relaxed", MOTION, FOCUS_RING)}
               />
 
               <div className="flex flex-wrap gap-2">
-                <button
+                <Button
+                  icon={Save}
                   disabled={busy}
                   onClick={() =>
                     onUpdateDeal(activeDeal.id, { deal_value: editValue, mrr: editMrr, notes: editNotes })
                   }
-                  className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-5 text-xs font-semibold whitespace-nowrap"
                 >
-                  <Save className="h-3.5 w-3.5" /> Save Deal
-                </button>
+                  Save deal
+                </Button>
                 {onDraftCaseStudy && (
-                  <button
-                    disabled={busy}
-                    onClick={() => void onDraftCaseStudy(activeDeal.id)}
-                    className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full glass-card px-4 text-xs font-semibold whitespace-nowrap"
-                  >
-                    Draft Case Study
-                  </button>
+                  <Button variant="secondary" disabled={busy} onClick={() => void onDraftCaseStudy(activeDeal.id)}>
+                    Draft case study
+                  </Button>
                 )}
                 {activeDeal.partner_id && (
-                  <button
+                  <Button
+                    variant="secondary"
+                    icon={Briefcase}
                     disabled={busy}
                     onClick={() =>
                       onCreateCommission(activeDeal.partner_id!, {
@@ -611,16 +602,44 @@ export default function CrmDesk({
                         notes: `Deal #${activeDeal.id} (${activeDeal.company_name})`,
                       })
                     }
-                    className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 px-4 text-xs font-semibold whitespace-nowrap"
                   >
-                    <Briefcase className="h-3.5 w-3.5" /> Log 20% Invoice
-                  </button>
+                    Log 20% invoice
+                  </Button>
                 )}
               </div>
             </div>
           )}
+        </Panel>
         </div>
+
+        <Panel
+          title="Agency partners"
+          subtitle={`${partners.length} partners share 20%`}
+          as="h3"
+          className="lg:col-span-4"
+          actions={<IconCircleButton icon={Plus} label="Add a partner" onClick={() => setRightMode("partners")} />}
+        >
+          {partners.length === 0 ? (
+            <p className="text-sm text-[var(--gtm-muted)]">No partners yet.</p>
+          ) : (
+            <ul className="space-y-2.5">
+              {partners.slice(0, 4).map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => setRightMode("partners")}
+                    className={cx("glass-card flex w-full items-center gap-3 rounded-full py-2 pl-2 pr-4 text-left", MOTION, FOCUS_RING)}
+                  >
+                    <Avatar name={p.agency_name} size="md" decorative />
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--gtm-ink)]">{p.agency_name}</span>
+                    <StatusPill tone="done" size="sm">${p.total_commission_usd.toFixed(0)}</StatusPill>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
       </div>
-    </section>
+    </div>
   );
 }

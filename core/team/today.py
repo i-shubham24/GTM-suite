@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
-from core.db.models import InboundLead, InboxItemRecord, UserAccount
+from core.db.models import DealFollowUp, InboundLead, InboxItemRecord, UserAccount
 from core.models.scope import require_client_id, scoped_select
 from core.team.service import ROLE_LABELS, TEAM_ROLES, get_teammate, list_teammates, owner_for_item, role_for_item
 
@@ -95,6 +95,35 @@ def personal_today(
             "overdue": bool(lead.breached),
             "action_label": "Open Inbound",
             "target_tab": "inbound",
+        })
+
+    # Sprint 9: open deal follow-ups (stale deal, proposal without reply, AMC renewal) with no pending draft
+    # in the Inbox (a pending draft already shows above as an approval).
+    followups = db.scalars(
+        scoped_select(DealFollowUp, cid, DealFollowUp.status == "open").order_by(desc(DealFollowUp.id)).limit(100)
+    ).all()
+    for fu in followups:
+        if fu.inbox_item_id:
+            item = db.get(InboxItemRecord, fu.inbox_item_id)
+            if item is not None and item.decision != "failed":
+                continue  # pending: shown above as an approval; decided: the follow-up is done
+        owner = get_teammate(db, cid, fu.owner_user_id) if fu.owner_user_id else None
+        if not mine(owner, owner.team_role if owner else "sales"):
+            continue
+        renewal = fu.reason == "amc_renewal"
+        tasks.append({
+            "id": f"followup-{fu.id}",
+            "title": f"{'Renewal due' if renewal else 'Follow up'}: {fu.detail[:110]}",
+            "pillar": "deals",
+            "origin": fu.origin,
+            "score": 8,
+            "priority": 9 if renewal else 7,
+            "due_at": _iso(fu.due_at),
+            "owner_id": owner.id if owner else None,
+            "owner_name": owner.name if owner else fu.owner_name,
+            "overdue": False,
+            "action_label": "Open Follow-ups",
+            "target_tab": "money",
         })
 
     tasks.sort(key=_sort_key)

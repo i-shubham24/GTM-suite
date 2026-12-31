@@ -41,8 +41,15 @@ WORKFLOW_PILLARS: dict[str, str] = {
     "communities_finder": "communities",
     "gmail_ingest": "shared",
     "calendar_sync": "shared",
+    # Sprint 9 money jobs (core/money/scheduled.py); pausable from the kill-switch panel.
+    "money_weekly_report": "shared",
+    "money_followups": "shared",
+    "money_commissions": "shared",
+    "money_case_studies": "shared",
 }
-SCHEDULED_ELSEWHERE: frozenset[str] = frozenset({"communities_finder", "gmail_ingest", "calendar_sync"})
+SCHEDULED_ELSEWHERE: frozenset[str] = frozenset({
+    "communities_finder", "gmail_ingest", "calendar_sync", "money_weekly_report", "money_followups", "money_commissions",
+})
 
 DEFAULT_WORKFLOW_SCHEDULE: list[dict[str, Any]] = [
     {"workflow": "jobs_find_check", "pillar": "jobs", "schedule": "every 30 min", "cadence_minutes": 30, "label": "Jobs: Find + Check"},

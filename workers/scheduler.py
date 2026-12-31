@@ -20,7 +20,7 @@ from core.workflow.pillars import is_pillar_active_for_client
 logger = logging.getLogger(__name__)
 
 # Generic workflows whose work is now done by a dedicated scheduler (never run both).
-REPLACED_BY_OWN_SCHEDULER: frozenset[str] = frozenset({"communities_find_check"})
+REPLACED_BY_OWN_SCHEDULER: frozenset[str] = frozenset({"communities_find_check", "tenders_find_read"})
 
 
 def _should_run_due(db, client_id: str, workflow: str, cadence_minutes: int, now: datetime) -> bool:
@@ -116,6 +116,32 @@ class GTMWorker:
                     except Exception as exc:  # noqa: BLE001
                         db.rollback()
                         logger.warning("Team tick failed for %s: %s", ent.id, exc)
+                    # Money (Sprint 9): Monday report 09:00 per person, daily stale/renewal check,
+                    # monthly commission rows + payout reminder on the 1st. Respects pause flags and
+                    # "Stop all sending" (messages held, drafts never sent).
+                    try:
+                        from core.money.scheduled import run_money_tick
+
+                        mtick = run_money_tick(db, ent.id, now=now)
+                        if mtick.get("weekly_report"):
+                            ran_parts.append("monday_report=sent")
+                        if mtick.get("followups"):
+                            ran_parts.append("followups=checked")
+                    except Exception as exc:  # noqa: BLE001
+                        db.rollback()
+                        logger.warning("Money tick failed for %s: %s", ent.id, exc)
+                    # Tenders (Sprint 10): GeM/CPPP pull at 08:00 and 18:00 IST, deadline reminders every tick.
+                    if is_pillar_active_for_client(db, ent.id, "tenders"):
+                        try:
+                            from pillar4_outbound.tenders_flow.reminders import run_tenders_tick
+
+                            ttick = run_tenders_tick(db, ent.id, now=now)
+                            db.commit()
+                            if ttick.get("pull"):
+                                ran_parts.append("tenders_pull=ran")
+                        except Exception as exc:  # noqa: BLE001
+                            db.rollback()
+                            logger.warning("Tenders tick failed for %s: %s", ent.id, exc)
                     summaries.append(f"[{ent.id}] " + (", ".join(ran_parts) if ran_parts else "up to date"))
                 except Exception as exc:  # noqa: BLE001
                     db.rollback()

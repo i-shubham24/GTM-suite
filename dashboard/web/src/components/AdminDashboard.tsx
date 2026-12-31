@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
+  Bell,
   Handshake,
   Lock,
+  PenLine,
   Play,
   Plus,
   RefreshCw,
@@ -46,10 +47,10 @@ import type {
   WorkflowScheduleItem,
 } from "@/lib/types";
 import AnalyticsDesk from "./AnalyticsDesk";
+import { Avatar, Button, FOCUS_RING, IconCircleButton, MOTION, OBSIDIAN_FILL, PillNav } from "./ui";
 import ApprovalInboxSplit from "./ApprovalInboxSplit";
 import {
   AutonomyLearningPanel,
-  MoneyCashflowPanel,
   type AutoApproveRuleItem,
   type LearningSuggestionItem,
   type MoneyOverviewData,
@@ -69,6 +70,8 @@ import JourneyBoard from "./JourneyBoard";
 import LeftRail from "./LeftRail";
 import MultiChannelStudioModal from "./MultiChannelStudioModal";
 import OfflineAndPortfolioWorkbench from "./OfflineAndPortfolioWorkbench";
+import OfflineWorkspace, { type OfflineTabId } from "./offline/OfflineWorkspace";
+import TendersWorkspace, { type TendersTabId } from "./tenders/TendersWorkspace";
 import Pillar1ListingsWorkbench from "./Pillar1ListingsWorkbench";
 import Pillar2ResearchAndSpy from "./Pillar2ResearchAndSpy";
 import Pillar2StudiosAndCalendar, { type Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
@@ -83,6 +86,7 @@ const CONTENT_TAB_FOR_SUB: Record<string, ContentTabId> = {
   non_camera: "composer",
   calendar: "results",
 };
+import MoneyWorkspace from "./money/MoneyWorkspace";
 import OutboundWorkspace from "./outbound/OutboundWorkspace";
 
 const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replies" | "tracking" | "manual"> = {
@@ -174,7 +178,8 @@ export default function AdminDashboard() {
   const [todayTasks, setTodayTasks] = useState<TodayTaskItem[]>([]);
   const [activityRuns, setActivityRuns] = useState<ActivityRunItem[]>([]);
   const [workflowSchedule, setWorkflowSchedule] = useState<WorkflowScheduleItem[]>([]);
-  const [moneyOverview, setMoneyOverview] = useState<MoneyOverviewData | null>(null);
+  // Kept for older panels; the Money view (components/money) loads its own richer overview.
+  const [, setMoneyOverview] = useState<MoneyOverviewData | null>(null);
   const [autonomyRules, setAutonomyRules] = useState<AutoApproveRuleItem[]>([]);
   const [learningSuggestions, setLearningSuggestions] = useState<LearningSuggestionItem[]>([]);
 
@@ -492,142 +497,127 @@ export default function AdminDashboard() {
       />
 
       <div className="min-h-screen pl-[72px] sm:pl-[82px] pr-2.5 sm:pr-6 py-3 sm:py-4 pb-32">
-        <div className="max-w-[1360px] mx-auto flex flex-col gap-4">
-          {/* Top Pill Bar ("Above Options") = Contextual Sub-Options ONLY for Pillars with Sub-Pages */}
-          <header className="flex flex-wrap items-center justify-between gap-2.5 px-1 sm:px-2">
+        <div className="max-w-[1360px] mx-auto flex flex-col gap-5">
+          {/* App header: logo left, black-pill section nav, round icon buttons and avatar right */}
+          <header className="flex flex-wrap items-center gap-x-5 gap-y-3 px-1 sm:px-2">
+            <div className="flex shrink-0 items-center gap-2.5">
+              <BrandLogo brand="gtm_suite" size={30} bare />
+              <span className="text-base font-bold tracking-tight text-[var(--gtm-ink)]">GTM Suite</span>
+            </div>
+
             {activeDomainDef.subOptions.length > 1 ? (
-              <nav
-                aria-label={`${activeDomainDef.label} sub-navigation`}
-                className="flex items-center gap-1 overflow-x-auto py-0.5 [&::-webkit-scrollbar]:hidden max-w-full"
-              >
-                {activeDomainDef.subOptions.map((sub) => {
-                  const active = subOption === sub.id;
-                  return (
-                    <button
-                      key={sub.id}
-                      onClick={() => setSubOption(sub.id)}
-                      className={`h-9 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                        active
-                          ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 shadow-sm"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-white/80 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white"
-                      }`}
-                    >
-                      {sub.label}
-                    </button>
-                  );
-                })}
-              </nav>
+              <PillNav
+                label={`${activeDomainDef.label} sections`}
+                items={activeDomainDef.subOptions.map((sub) => ({ id: sub.id, label: sub.label }))}
+                active={subOption}
+                onChange={(id) => setSubOption(id)}
+                className="order-last w-full lg:order-none lg:w-auto lg:flex-1 lg:flex lg:justify-center"
+              />
             ) : (
-              <div className="h-9 inline-flex items-center gap-2 rounded-full icon-orb px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                <BrandLogo brand="gtm_suite" size={18} bare />
-                <span>{activeDomainDef.label} · {activeEntityProfile?.name ?? activeClient}</span>
+              <div className="order-last w-full lg:order-none lg:w-auto lg:flex-1 lg:flex lg:justify-center">
+                <span className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold shadow-md ${OBSIDIAN_FILL}`}>
+                  {activeDomainDef.label}
+                </span>
               </div>
             )}
 
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <GlassSelect
-                  value={activeClient}
-                  onChange={switchActiveClient}
-                  options={clientSwitcherOptions}
-                  rounded="full"
-                  menuAlign="right"
-                  className="min-w-[190px] sm:min-w-[220px]"
-                  ariaLabel="Active Client Project Switcher"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSetupWizard(true)}
-                  title="Launch Guided 5-Step Client Setup Wizard"
-                  className="h-9 px-3 rounded-full icon-orb text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap inline-flex items-center gap-1"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">New Client</span>
-                </button>
-              </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+              <GlassSelect
+                value={activeClient}
+                onChange={switchActiveClient}
+                options={clientSwitcherOptions}
+                rounded="full"
+                menuAlign="right"
+                className="min-w-[170px] sm:min-w-[210px]"
+                ariaLabel="Active Client Project Switcher"
+              />
+              <IconCircleButton
+                icon={Plus}
+                label="Add a new client"
+                onClick={() => setShowSetupWizard(true)}
+              />
               {domain === "command" && (
                 <Link
                   href="/partner"
-                  className="h-9 px-3.5 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+                  aria-label="Open partner portal"
+                  title="Open partner portal"
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-300/80 text-[var(--gtm-ink)] hover:bg-[var(--gtm-glass-strong)] dark:border-slate-700 ${MOTION} ${FOCUS_RING}`}
                 >
-                  <Handshake className="h-3.5 w-3.5" />
-                  /partner
+                  <Handshake aria-hidden="true" className="h-[18px] w-[18px]" />
                 </Link>
               )}
+              <IconCircleButton
+                icon={Bell}
+                label={activePending > 0 ? `Activity log, ${activePending} waiting for review` : "Activity log"}
+                badgeDot={activePending > 0}
+                onClick={() => selectDomain("command", "activity")}
+              />
+              <Avatar
+                name={activeEntityProfile?.name ?? "Operator"}
+                size="lg"
+                className="hidden sm:inline-flex"
+              />
             </div>
           </header>
 
-          {/* Row 2: Active Pillar Heading & Action Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1 sm:px-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
-                {activeDomainDef.label} · {activeDomainDef.subtitle}
+          {/* Page title row: big bold title left, search and actions right */}
+          <div className="flex flex-wrap items-end justify-between gap-4 px-1 pt-2 sm:px-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-[var(--gtm-muted)]">
+                {activeDomainDef.label} - {activeDomainDef.subtitle}
               </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--gtm-ink)] sm:text-[42px] sm:leading-[1.1]">
                 {activeDomainDef.subOptions.find((s) => s.id === subOption)?.label ?? activeDomainDef.label}
               </h1>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 icon-orb rounded-full h-9 px-3.5">
-                <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <label className="flex h-11 items-center gap-2 rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4">
+                <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--gtm-muted)]" />
+                <span className="sr-only">Search the queue</span>
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search queue..."
-                  className="bg-transparent text-xs w-28 sm:w-36 focus:outline-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  placeholder="Search queue"
+                  className="w-28 bg-transparent text-sm text-[var(--gtm-ink)] placeholder:text-[var(--gtm-muted)] focus:outline-none sm:w-40"
                 />
-              </div>
-              <button
-                onClick={() => selectDomain("command", "activity")}
-                className="h-9 px-3.5 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300 whitespace-nowrap"
-              >
-                <Activity className="h-3.5 w-3.5" />
-                Activity Log
-              </button>
-              <button
+              </label>
+              <IconCircleButton
+                icon={PenLine}
+                label="Write a new post"
                 onClick={() => setShowStudioModal(true)}
-                className="h-9 px-4 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300 whitespace-nowrap"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Write New Post
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => handleRunScan(true)}
-                className="h-9 px-4 rounded-full icon-orb text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Play className="h-3.5 w-3.5 text-emerald-600" />
-                Load Sample Data
-              </button>
-              <button
+              />
+              <Button variant="secondary" icon={Play} disabled={busy} onClick={() => handleRunScan(true)}>
+                Load sample data
+              </Button>
+              <Button
+                variant="primary"
+                icon={RefreshCw}
                 disabled={busy}
                 onClick={() => handleRunScan(false)}
-                className="h-9 px-4 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className={busy ? "[&>svg]:animate-spin" : undefined}
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-                Find Buyers Live
-              </button>
+                Find buyers live
+              </Button>
             </div>
           </div>
 
           {((analytics && analytics.provider_status.mode.mock_fallback_active) || connectionsBanner?.in_practice) && (
             <div className="px-1 sm:px-2">
-              <div className="rounded-2xl px-4 py-2.5 text-xs glass-card border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-amber-800 dark:text-amber-200">
-                <span>
-                  <strong>Practice Mode Active:</strong>{" "}
+              <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--gtm-coral)] px-5 py-3 text-sm text-[var(--gtm-ink)]">
+                <span className="flex items-start gap-2.5">
+                  <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--gtm-coral)]" />
+                  <span>
+                  <strong>Practice mode is on:</strong>{" "}
                   {connectionsBanner
                     ? `${connectionsBanner.practice_services.length} service(s) running on recorded fixtures/stand-ins.`
                     : "AI providers running on deterministic practice rules."}{" "}
                   Sample items and practice sends are labeled on every card.
+                  </span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => selectDomain("clients", "connections")}
-                  className="h-7 px-3 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-100 font-semibold whitespace-nowrap"
-                >
-                  Open Connections
-                </button>
+                <Button variant="secondary" size="sm" onClick={() => selectDomain("clients", "connections")}>
+                  Open connections
+                </Button>
               </div>
             </div>
           )}
@@ -635,19 +625,24 @@ export default function AdminDashboard() {
           {banner && (
             <div className="px-1 sm:px-2">
               <div
-                className={`rounded-2xl px-4 py-2.5 text-xs font-medium glass-card ${
-                  banner.kind === "ok"
-                    ? "border-emerald-500/40 text-emerald-800 dark:text-emerald-200"
-                    : "border-rose-500/40 text-rose-700 dark:text-rose-200"
+                role="status"
+                className={`glass-card flex items-center gap-2.5 rounded-[24px] border px-5 py-3 text-sm font-medium text-[var(--gtm-ink)] ${
+                  banner.kind === "ok" ? "border-[var(--gtm-periwinkle)]" : "border-[var(--gtm-coral)]"
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    banner.kind === "ok" ? "bg-[var(--gtm-periwinkle)]" : "bg-[var(--gtm-coral)]"
+                  }`}
+                />
                 {banner.text}
               </div>
             </div>
           )}
 
           {/* Active Sub-View Canvas with Smooth iOS Entrance */}
-          <div key={`${domain}:${subOption}`} className="space-y-5 ios-panel-enter">
+          <div key={`${domain}:${subOption}`} className="space-y-6 ios-panel-enter">
             {/* 1. TODAY (ACTION LIST + WORKFLOW LAUNCHER + ACTIVITY LOG) */}
             {domain === "command" && subOption === "team" && (
               <TeamTodayPanel
@@ -655,6 +650,7 @@ export default function AdminDashboard() {
                 onNavigate={(tab) => {
                   if (tab === "inbox") selectDomain("inbox", "queue");
                   else if (tab === "deals") selectDomain("deals", "crm");
+                  else if (tab === "money") selectDomain("deals", "followups");
                   else selectDomain("command", "overview");
                 }}
               />
@@ -952,75 +948,23 @@ export default function AdminDashboard() {
               />
             )}
             {domain === "gem_portal" && (
-              <Pillar4And5OutboundWorkbench
-                domain={domain}
-                subOption={subOption}
-                leads={p4Leads}
-                gemTenders={p5GemTenders}
-                busy={busy}
-                onNotify={notify}
-                onNavigateSub={(sub) => setSubOption(sub)}
-                onEnrichProspects={async (prospects, fetchLiveSites) => {
-                  const res = await api.enrichProspects(prospects, fetchLiveSites, activeClient);
-                  await loadAll();
-                  return res;
-                }}
-                onEnrichCsv={async (payload) => {
-                  const res = await api.enrichProspectsCsv({ ...payload, entity_id: activeClient });
-                  await loadAll();
-                  return res;
-                }}
-                onGeneratePack={async (prospect) => {
-                  const res = await api.generateOutboundPack(prospect);
-                  await loadAll();
-                  return res;
-                }}
-                onPatchLead={(leadId, payload) =>
-                  runAction(async () => {
-                    await api.patchOutboundLead(leadId, payload);
-                    await loadAll();
-                  })
-                }
-                onEvaluateGem={(tenders) =>
-                  runAction(async () => {
-                    const alerts = await api.evaluateGemTenders(tenders, activeClient);
-                    notify("ok", `Evaluated ${alerts.length} qualifying GeM tender(s) and queued checklist.`);
-                    await loadAll();
-                  })
-                }
-                onDiscoverDomain={(payload) =>
-                  runAction(async () => {
-                    const res = await api.discoverDomainProspect({ ...payload, entity_id: activeClient });
-                    notify(
-                      "ok",
-                      `Crawled ${res.url} (${res.engine}): found ${res.discovered_emails.length} email(s), stack: ${res.detected_stack.join(", ") || "Custom"}.`
-                    );
-                    await loadAll();
-                  })
-                }
-                onSendEmail={(payload) => api.sendOutboundEmail(payload)}
-                onDiscoverGem={(query) =>
-                  runAction(async () => {
-                    const res = await api.discoverGemTenders(query, activeClient);
-                    notify("ok", `Pulled ${res.pulled} tender signal(s) -> ${res.qualified} qualified into review.`);
-                    await loadAll();
-                  })
-                }
+              <TendersWorkspace
+                clientId={activeClient}
+                initialTab={({ tenders: "found", checklist: "eligibility", packs: "packs", results: "results" } as Record<string, TendersTabId>)[subOption] ?? "found"}
               />
             )}
 
             {/* 7. OFFLINE GTM */}
             {domain === "offline" && (
-              <OfflineAndPortfolioWorkbench
-                mode={subOption === "local" ? "local" : "agencies"}
-                partners={partners}
-                entities={entities}
-                onNotify={notify}
+              <OfflineWorkspace
+                clientId={activeClient}
+                initialTab={({ qr: "qr", local: "shops", visits: "visits", referrals: "referrals", agencies: "agencies" } as Record<string, OfflineTabId>)[subOption] ?? "shops"}
               />
             )}
 
             {/* 8. DEALS & WEBSITE + PORTFOLIO */}
-            {domain === "deals" && (
+            {domain === "deals" && subOption === "followups" && <MoneyWorkspace clientId={activeClient} initialTab="followups" />}
+            {domain === "deals" && subOption !== "followups" && (
               <CrmDesk
                 deals={deals}
                 partners={partners}
@@ -1110,7 +1054,7 @@ export default function AdminDashboard() {
 
             {domain === "foundation" && subOption === "services" && (
               <>
-                {moneyOverview && <MoneyCashflowPanel data={moneyOverview} />}
+                <MoneyWorkspace clientId={activeClient} initialTab="overview" />
                 <OfflineAndPortfolioWorkbench
                   mode="services"
                   partners={partners}

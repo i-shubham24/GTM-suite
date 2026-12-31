@@ -10,7 +10,6 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from core.autonomy.service import (
-    compute_money_overview,
     decide_learning_suggestion,
     generate_won_case_study,
     measure_approval_rates,
@@ -164,9 +163,8 @@ def create_shop_visit(payload: ShopVisitAddIn, db: Session = Depends(get_db)) ->
     return {"id": row.id, "shop_name": row.shop_name, "visit_status": row.visit_status}
 
 
-@router.get("/money/overview", dependencies=[Depends(require_auth)])
-def get_money_overview(entity_id: str = Query(default="humble_solutions"), db: Session = Depends(get_db)) -> dict[str, Any]:
-    return compute_money_overview(db, entity_id)
+# /api/money/overview moved to dashboard/api/routes/money.py (Sprint 9): same keys plus renewals,
+# client-scoped payouts, spend per pillar and the cash-flow trend.
 
 
 @router.post("/case-studies/from-deal/{deal_id}", dependencies=[Depends(require_auth)])

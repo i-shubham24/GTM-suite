@@ -218,8 +218,14 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
 
   const stopped = Boolean(overview?.controls.stop_all_sending || overview?.controls.paused);
 
+  // Same definition as the "Good fits" filter in FoundJobsTab: score 7+ jobs that are not skipped or finished.
+  const goodFits = ["qualified", "drafted", "in_inbox", "approved", "handed_off"].reduce(
+    (sum, s) => sum + Number(b?.statuses?.[s] ?? 0),
+    0,
+  );
+
   const tabs = [
-    { id: "jobs", label: "Found Jobs & Scores", count: b?.check.count },
+    { id: "jobs", label: "Found Jobs & Scores", count: goodFits },
     { id: "proposals", label: "Proposals & Manual Submit", count: b?.approve.count },
     { id: "metrics", label: "Metrics & Win Rates", count: Number(b?.send.count ?? 0) || undefined },
     { id: "profiles", label: "Platform Profiles & Monthly Health", count: overview?.open_tasks || undefined },

@@ -192,6 +192,7 @@ def get_scoped_partner_dashboard(db: Session, partner: PartnerAccount) -> dict:
             "id": c.id,
             "deal_id": c.deal_id,
             "invoice_type": c.invoice_type,
+            "period": c.period or "",
             "invoice_amount": c.invoice_amount,
             "commission_rate": c.commission_rate,
             "commission_amount": c.commission_amount,

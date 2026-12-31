@@ -1,35 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, CheckCircle2, Loader2, Mic, MicOff, Send, Volume2, X, Zap } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, Mic, MicOff, Send, Sparkles, Volume2, X } from "lucide-react";
+import { Button, IconCircleButton, StatusPill } from "@/components/ui";
+import {
+  agentApi,
+  storedClientId,
+  type AgentCommandResponse,
+  type AgentStepExecution,
+  type NavigationHint,
+  type PendingAction,
+} from "./assistant/agentApi";
 
-export interface AgentStepExecution {
-  tool: string;
-  status: "ok" | "skipped" | "error";
-  summary: string;
-}
-
-export interface NavigationHint {
-  domain: string;
-  subOption: string;
-}
-
-export interface AgentCommandResponse {
-  reply: string;
-  mode: "claude_live" | "mock_agent";
-  steps_executed: AgentStepExecution[];
-  navigation_hint?: NavigationHint | null;
-}
+export type { AgentCommandResponse, AgentStepExecution, NavigationHint, PendingAction } from "./assistant/agentApi";
 
 export interface AssistantDrawerProps {
   currentDomain: string;
   currentSubOption: string;
   activeClientName?: string;
   onExecuteCommand: (payload: { message: string; voice_input: boolean }) => Promise<AgentCommandResponse>;
+  /** Read-only daily briefing (Inbox, today, inbound, safety switches). */
   onRunAutopilot: () => Promise<AgentCommandResponse>;
   onNavigate: (domain: string, subOption?: string) => void;
   onReloadAll: () => Promise<void>;
 }
+
+type PendingState = "open" | "confirmed" | "cancelled" | "failed";
 
 interface ChatEntry {
   id: string;
@@ -38,31 +34,38 @@ interface ChatEntry {
   voice?: boolean;
   steps?: AgentStepExecution[];
   navHint?: NavigationHint | null;
+  pending?: PendingAction | null;
+  pendingState?: PendingState;
 }
 
-const ASSISTANT_QUICK_ACTIONS: Array<{ id: string; label: string; prompt: string; isAutopilot?: boolean }> = [
-  { id: "autopilot", label: "Full Run", prompt: "autopilot", isAutopilot: true },
-  { id: "find_buyers", label: "Find Buyers", prompt: "Auto find live buyers for web agency and Shopify SEO" },
-  { id: "daily_plan", label: "Today Plan", prompt: "Give me the daily strategy plan and keyword suggestions" },
-  { id: "spy_hooks", label: "Spy & Hooks", prompt: "Decode competitor viral outliers and generate 3 YouTube hooks" },
-  { id: "outbound", label: "Leads + Tenders", prompt: "Enrich outbound prospects and evaluate GeM government tenders" },
-  { id: "upwork", label: "Draft Job Bid", prompt: "Score Upwork Next.js and Shopify AMC listing and draft bid" },
-  { id: "approve3", label: "Approve Top 3", prompt: "Approve top 3 pending items safely" },
+const QUICK_ACTIONS: Array<{ id: string; label: string; prompt: string; briefing?: boolean }> = [
+  { id: "briefing", label: "Briefing", prompt: "Daily briefing", briefing: true },
+  { id: "inbox", label: "Inbox", prompt: "Give me the inbox summary" },
+  { id: "today", label: "My tasks", prompt: "What are my tasks today?" },
+  { id: "inbound", label: "Inbound", prompt: "Any new inbound leads or late replies?" },
+  { id: "jobs", label: "Scan jobs", prompt: "Scan jobs" },
+  { id: "threads", label: "Find threads", prompt: "Find new community threads" },
+  { id: "topics", label: "Topics", prompt: "Rank this week's content topics" },
+  { id: "money", label: "Money", prompt: "Money overview" },
 ];
+
+const STEP_TONE: Record<AgentStepExecution["status"], "done" | "waiting" | "neutral" | "danger"> = {
+  ok: "done",
+  pending: "waiting",
+  skipped: "neutral",
+  error: "danger",
+};
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
 }
-
 interface SpeechRecognitionResultLike {
   isFinal: boolean;
   0: SpeechRecognitionAlternativeLike;
 }
-
 interface SpeechRecognitionEventLike {
   results: ArrayLike<SpeechRecognitionResultLike>;
 }
-
 interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
@@ -72,6 +75,96 @@ interface SpeechRecognitionLike {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+}
+
+function ToolResultCard({ step }: { step: AgentStepExecution }) {
+  const items = step.items ?? [];
+  return (
+    <div className="glass-card w-full rounded-[20px] px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-xs font-semibold text-[var(--gtm-ink)]">
+          {step.title || step.tool.replace(/_/g, " ")}
+        </span>
+        <StatusPill tone={STEP_TONE[step.status]} size="sm">
+          {step.status === "ok" ? "done" : step.status}
+        </StatusPill>
+      </div>
+      {items.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {items.map((it, idx) => (
+            <li key={`${step.tool}-${it.id ?? idx}`} className="rounded-2xl bg-[var(--gtm-glass-strong)] px-2.5 py-1.5">
+              <p className="line-clamp-2 text-[12px] font-medium text-[var(--gtm-ink)]">{it.title}</p>
+              {it.sub && <p className="truncate text-[11px] text-[var(--gtm-muted)]">{it.sub}</p>}
+              {it.chips && it.chips.filter(Boolean).length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {it.chips.filter(Boolean).map((c) => (
+                    <StatusPill key={c} tone="neutral" size="sm">
+                      {c}
+                    </StatusPill>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {step.chips && step.chips.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {step.chips.map((c) => (
+            <StatusPill key={c} tone="neutral" size="sm">
+              {c}
+            </StatusPill>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PendingCard({
+  pending,
+  state,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  pending: PendingAction;
+  state: PendingState;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="w-full rounded-[20px] border border-[var(--gtm-coral)] bg-[var(--gtm-glass-strong)] px-3 py-2.5" role="group" aria-label="Action waiting for confirmation">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--gtm-ink)]">{pending.summary}</span>
+        <StatusPill tone={state === "open" ? "waiting" : state === "confirmed" ? "done" : "neutral"} size="sm">
+          {state === "open" ? "needs your OK" : state}
+        </StatusPill>
+      </div>
+      <p className="mt-1 text-[12px] leading-snug text-[var(--gtm-ink)]">{pending.effect}</p>
+      {pending.warnings.length > 0 && (
+        <ul className="mt-1 space-y-0.5">
+          {pending.warnings.map((w) => (
+            <li key={w} className="text-[11px] font-semibold text-[var(--gtm-coral)]">
+              {w}
+            </li>
+          ))}
+        </ul>
+      )}
+      {state === "open" && (
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" icon={Check} disabled={busy} onClick={onConfirm}>
+            Confirm
+          </Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      )}
+      {state === "open" && <p className="mt-1.5 text-[10px] text-[var(--gtm-muted)]">Expires in 10 minutes. Nothing happens until you confirm.</p>}
+    </div>
+  );
 }
 
 export default function AssistantDrawer({
@@ -87,11 +180,12 @@ export default function AssistantDrawer({
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [voiceNote, setVoiceNote] = useState("");
+  const [mode, setMode] = useState<"real" | "practice" | null>(null);
   const [history, setHistory] = useState<ChatEntry[]>([
     {
       id: "welcome",
       role: "assistant",
-      text: "Speak or type any command to run workflows across your active client.",
+      text: "Ask in plain words, by text or voice. Anything that sends, approves or changes a switch waits for your Confirm.",
     },
   ]);
 
@@ -104,65 +198,84 @@ export default function AssistantDrawer({
 
   useEffect(() => {
     if (!open) return;
-    const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+    let cancelled = false;
+    agentApi
+      .mode(storedClientId())
+      .then((res) => {
+        if (!cancelled) setMode(res.mode);
+      })
+      .catch(() => undefined);
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleKey);
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("touchstart", handleOutside);
+      cancelled = true;
+      document.removeEventListener("keydown", handleKey);
     };
   }, [open]);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [history, open, busy]);
 
-  async function dispatchCommand(text: string, voiceInput: boolean) {
-    const trimmed = text.trim();
-    if (!trimmed || busy) return;
-
-    setBusy(true);
-    setVoiceNote("");
+  function pushAssistant(res: AgentCommandResponse) {
+    setMode(res.mode);
     setHistory((prev) => [
       ...prev,
-      { id: `u-${Date.now()}`, role: "user", text: trimmed, voice: voiceInput },
+      {
+        id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        role: "assistant",
+        text: res.reply,
+        steps: res.steps_executed,
+        navHint: res.navigation_hint,
+        pending: res.pending_action ?? null,
+        pendingState: res.pending_action ? "open" : undefined,
+      },
     ]);
+  }
+
+  function pushError(err: unknown, fallback: string) {
+    const msg = err instanceof Error ? err.message : fallback;
+    setHistory((prev) => [...prev, { id: `err-${Date.now()}`, role: "assistant", text: msg }]);
+  }
+
+  async function dispatchCommand(text: string, voiceInput: boolean, briefing = false) {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    setBusy(true);
+    setVoiceNote("");
+    setHistory((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", text: trimmed, voice: voiceInput }]);
     setInput("");
-
     try {
-      const lower = trimmed.toLowerCase();
-      const res =
-        lower === "autopilot" || lower === "run autopilot"
-          ? await onRunAutopilot()
-          : await onExecuteCommand({ message: trimmed, voice_input: voiceInput });
-
-      if (res.navigation_hint) {
-        onNavigate(res.navigation_hint.domain, res.navigation_hint.subOption);
-      }
-
-      setHistory((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          text: res.reply,
-          steps: res.steps_executed,
-          navHint: res.navigation_hint,
-        },
-      ]);
-      await onReloadAll();
+      const res = briefing ? await onRunAutopilot() : await onExecuteCommand({ message: trimmed, voice_input: voiceInput });
+      pushAssistant(res);
+      if (!res.pending_action) await onReloadAll();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to run command";
-      setHistory((prev) => [
-        ...prev,
-        { id: `err-${Date.now()}`, role: "assistant", text: `Error: ${msg}` },
-      ]);
+      pushError(err, "The assistant could not run that.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resolvePending(entryId: string, pending: PendingAction, confirm: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = confirm
+        ? await agentApi.confirm(pending.token, pending.client_id)
+        : await agentApi.cancel(pending.token, pending.client_id);
+      const failed = confirm && res.steps_executed.some((s) => s.status === "error");
+      setHistory((prev) =>
+        prev.map((e) =>
+          e.id === entryId ? { ...e, pendingState: confirm ? (failed ? "failed" : "confirmed") : "cancelled" } : e,
+        ),
+      );
+      pushAssistant(res);
+      if (confirm) await onReloadAll();
+    } catch (err) {
+      setHistory((prev) => prev.map((e) => (e.id === entryId ? { ...e, pendingState: "failed" } : e)));
+      pushError(err, "Could not finish that action.");
     } finally {
       setBusy(false);
     }
@@ -172,24 +285,17 @@ export default function AssistantDrawer({
     try {
       const form = new FormData();
       form.append("file", blob, "voice.webm");
-      const res = await fetch("/api/agent/transcribe", {
-        method: "POST",
-        credentials: "include",
-        body: form,
-      });
+      const res = await fetch("/api/agent/transcribe", { method: "POST", credentials: "include", body: form });
       if (!res.ok) {
-        setVoiceNote("Voice upload unavailable; type your command.");
+        setVoiceNote("Voice upload unavailable; type your request.");
         return;
       }
       const data = (await res.json()) as { text?: string; detail?: string };
       const transcript = (data.text || "").trim();
-      if (transcript) {
-        await dispatchCommand(transcript, true);
-      } else if (data.detail) {
-        setVoiceNote(data.detail);
-      }
+      if (transcript) await dispatchCommand(transcript, true);
+      else if (data.detail) setVoiceNote(data.detail);
     } catch {
-      setVoiceNote("Audio transcription unavailable; please type your command.");
+      setVoiceNote("Audio transcription unavailable; please type your request.");
     }
   }
 
@@ -235,9 +341,7 @@ export default function AssistantDrawer({
         rec.lang = "en-US";
         rec.onresult = (event: SpeechRecognitionEventLike) => {
           let combined = "";
-          for (let i = 0; i < event.results.length; i += 1) {
-            combined += event.results[i][0].transcript;
-          }
+          for (let i = 0; i < event.results.length; i += 1) combined += event.results[i][0].transcript;
           const clean = combined.trim();
           transcriptBufferRef.current = clean;
           setInterimText(clean);
@@ -251,9 +355,7 @@ export default function AssistantDrawer({
           setListening(false);
           const finalTranscript = transcriptBufferRef.current.trim();
           setInterimText("");
-          if (finalTranscript) {
-            void dispatchCommand(finalTranscript, true);
-          }
+          if (finalTranscript) void dispatchCommand(finalTranscript, true);
         };
         recognitionRef.current = rec;
         setListening(true);
@@ -275,9 +377,7 @@ export default function AssistantDrawer({
         recorder.onstop = () => {
           stream.getTracks().forEach((t) => t.stop());
           const blob = new Blob(mediaChunksRef.current, { type: "audio/webm" });
-          if (blob.size > 0) {
-            void uploadAudioFallback(blob);
-          }
+          if (blob.size > 0) void uploadAudioFallback(blob);
         };
         mediaRecorderRef.current = recorder;
         setListening(true);
@@ -294,258 +394,147 @@ export default function AssistantDrawer({
   }
 
   return (
-    <>
-      <style>{`
-        @keyframes gtmOrbSpinSlow {
-          0% { transform: rotate(0deg) scale(1.04); }
-          50% { transform: rotate(180deg) scale(1.12); }
-          100% { transform: rotate(360deg) scale(1.04); }
-        }
-        @keyframes gtmOrbSpinReverse {
-          0% { transform: rotate(360deg) scale(1.08); }
-          50% { transform: rotate(180deg) scale(0.98); }
-          100% { transform: rotate(0deg) scale(1.08); }
-        }
-        @keyframes gtmOrbVoiceRing {
-          0% { transform: scale(0.94); opacity: 0.85; }
-          100% { transform: scale(1.85); opacity: 0; }
-        }
-        @keyframes gtmOrbWaveBar {
-          0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
-          50% { transform: scaleY(1); opacity: 1; }
-        }
-      `}</style>
+    <div ref={containerRef} className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-5 sm:right-5">
+      {listening && (
+        <div className="glass-card flex max-w-[300px] items-center gap-2 rounded-full px-4 py-1.5 text-xs text-[var(--gtm-ink)] shadow-lg">
+          <Volume2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+          <span className="truncate">{interimText || "Listening..."}</span>
+        </div>
+      )}
 
-      <div ref={containerRef} className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
-        {listening && (
-          <div className="max-w-[300px] rounded-full border border-cyan-300/60 dark:border-fuchsia-400/50 bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl px-4 py-1.5 shadow-lg text-xs text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <Volume2 className="h-3.5 w-3.5 text-cyan-500 animate-pulse shrink-0" />
-            <span className="truncate">{interimText || "Listening..."}</span>
-          </div>
-        )}
-
-        {open && (
-          <div className="w-[355px] sm:w-[404px] max-h-[540px] flex flex-col rounded-[26px] border border-white/75 dark:border-white/10 bg-white/95 dark:bg-[#141416]/96 backdrop-blur-2xl shadow-[0_24px_75px_-16px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_70px_-14px_rgba(0,0,0,0.88)] overflow-hidden ios-sheet-enter">
-            <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="relative h-5 w-5 rounded-full overflow-hidden shrink-0 shadow-sm">
-                  <span
-                    className="absolute inset-0 bg-[conic-gradient(from_0deg,#22d3ee,#3b82f6,#ec4899,#8b5cf6,#34d399,#22d3ee)]"
-                    style={{ animation: "gtmOrbSpinSlow 5s linear infinite" }}
-                  />
-                </span>
-                <div className="min-w-0">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 block leading-tight">
-                    Assistant
-                  </span>
-                  {activeClientName && (
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate block">
-                      {activeClientName}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void dispatchCommand("autopilot", false)}
-                  title="Run full GTM workflow across pillars"
-                  className="h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition bg-slate-100 dark:bg-[#222226] text-slate-700 dark:text-slate-200 hover:brightness-110 border border-slate-200/70 dark:border-white/10"
-                >
-                  <Zap className="h-3 w-3 text-amber-500" />
-                  <span>Run Plan</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close chat"
-                  onClick={() => setOpen(false)}
-                  className="h-7 w-7 rounded-full inline-flex items-center justify-center text-slate-500 hover:bg-slate-200/70 dark:hover:bg-[#222226] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="px-3 py-2 border-b border-slate-200/50 dark:border-white/10 flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {ASSISTANT_QUICK_ACTIONS.map((act) => (
-                <button
-                  key={act.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void dispatchCommand(act.prompt, false)}
-                  className={`h-7 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1 shrink-0 transition ${
-                    act.isAutopilot
-                      ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950"
-                      : "bg-slate-100 dark:bg-[#1e1e22] text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 hover:brightness-105"
-                  }`}
-                >
-                  {act.isAutopilot && <Zap className="h-3 w-3 text-amber-400 dark:text-amber-600" />}
-                  <span>{act.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3 min-h-[200px] max-h-[320px]">
-              {history.map((entry) => (
-                <div
-                  key={entry.id}
-                  className={`flex flex-col gap-1.5 ${entry.role === "user" ? "items-end" : "items-start"}`}
-                >
-                  <div
-                    className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                      entry.role === "user"
-                        ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white"
-                        : "bg-slate-100/90 dark:bg-[#1c1c20] text-slate-800 dark:text-slate-100 border border-transparent dark:border-white/5"
-                    }`}
-                  >
-                    {entry.voice && <Mic className="inline h-3 w-3 mr-1 opacity-80" />}
-                    <span>{entry.text}</span>
-                  </div>
-
-                  {entry.steps && entry.steps.length > 0 && (
-                    <div className="flex flex-wrap gap-1 max-w-[92%]">
-                      {entry.steps.map((st, idx) => (
-                        <span
-                          key={`${entry.id}-st-${idx}`}
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                            st.status === "ok"
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                          }`}
-                        >
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                          <span>{st.tool.replace(/_/g, " ")}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {entry.role === "assistant" && entry.navHint && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(entry.navHint!.domain, entry.navHint!.subOption)}
-                        className="h-6 px-2.5 rounded-full bg-slate-100 dark:bg-[#222226] text-[10px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 border border-slate-200/70 dark:border-white/10"
-                      >
-                        <span>Open Result</span>
-                        <ArrowUpRight className="h-3 w-3" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {busy && (
-                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-500" />
-                  <span>Assistant running step...</span>
-                </div>
-              )}
-
-              {voiceNote && (
-                <p className="text-[11px] text-amber-700 dark:text-amber-300 px-1">{voiceNote}</p>
-              )}
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void dispatchCommand(input, false);
-              }}
-              className="p-2.5 border-t border-slate-200/60 dark:border-white/10 flex items-center gap-1.5"
-            >
-              <input
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask AI or click a quick workflow above..."
-                className="flex-1 h-9 rounded-full bg-slate-100/90 dark:bg-[#1e1e22] px-3.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/50 border border-transparent dark:border-white/5"
-              />
-              <button
-                type="button"
-                onClick={() => void startListening()}
-                aria-label={listening ? "Stop voice input" : "Speak command"}
-                className={`h-9 w-9 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer ${
-                  listening
-                    ? "bg-gradient-to-tr from-rose-500 to-fuchsia-600 text-white"
-                    : "bg-slate-100 dark:bg-[#222226] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#2c2c31]"
-                }`}
-              >
-                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
-              <button
-                type="submit"
-                disabled={busy || !input.trim()}
-                aria-label="Send command"
-                className="h-9 w-9 rounded-full bg-gradient-to-tr from-cyan-500 via-indigo-500 to-fuchsia-500 text-white inline-flex items-center justify-center disabled:opacity-45 cursor-pointer shrink-0 shadow-sm"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </form>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label="Open Assistant"
-          title="Assistant (Chat + Voice)"
-          className="group relative h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95 focus:outline-none"
+      {open && (
+        <section
+          aria-label="Assistant"
+          className="glass-shell flex max-h-[min(640px,calc(100dvh-6rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)] shadow-2xl sm:w-[420px]"
         >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-1.5 rounded-full blur-md opacity-75 group-hover:opacity-100 transition-opacity bg-[conic-gradient(from_0deg,#22d3ee,#3b82f6,#ec4899,#8b5cf6,#34d399,#22d3ee)]"
-            style={{ animation: "gtmOrbSpinSlow 6s linear infinite" }}
-          />
-
-          {(listening || busy) && (
-            <>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-full border-2 border-cyan-400"
-                style={{ animation: "gtmOrbVoiceRing 1.2s ease-out infinite" }}
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-full border-2 border-fuchsia-400"
-                style={{ animation: "gtmOrbVoiceRing 1.2s ease-out 0.45s infinite" }}
-              />
-            </>
-          )}
-
-          <span className="relative h-14 w-14 rounded-full overflow-hidden backdrop-blur-2xl border border-white/60 shadow-[inset_0_2px_10px_rgba(255,255,255,0.65),0_10px_28px_-6px_rgba(79,70,229,0.55)] bg-slate-950/35">
-            <span
-              className="absolute -inset-2 rounded-full bg-[conic-gradient(from_45deg,rgba(34,211,238,0.92),rgba(59,130,246,0.85),rgba(236,72,153,0.92),rgba(139,92,246,0.85),rgba(34,211,238,0.92))] blur-[3px]"
-              style={{ animation: `gtmOrbSpinSlow ${listening || busy ? "1.8s" : "5.5s"} linear infinite` }}
-            />
-            <span
-              className="absolute -inset-1 rounded-full mix-blend-screen bg-[radial-gradient(circle_at_30%_30%,rgba(52,211,153,0.85),transparent_58%),radial-gradient(circle_at_72%_70%,rgba(244,63,94,0.85),transparent_55%),radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.7),transparent_68%)] blur-[2px]"
-              style={{ animation: `gtmOrbSpinReverse ${listening || busy ? "1.5s" : "4.2s"} ease-in-out infinite` }}
-            />
-            <span
-              className="absolute inset-0 rounded-full"
-              style={{
-                background:
-                  "radial-gradient(circle at 32% 24%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.16) 28%, rgba(255,255,255,0) 62%)",
-              }}
-            />
-
-            {(listening || busy) && (
-              <span className="relative z-10 h-full w-full flex items-center justify-center gap-[3px]">
-                {[0, 140, 280, 90].map((delay, idx) => (
-                  <span
-                    key={idx}
-                    className="w-[3px] h-5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]"
-                    style={{ animation: `gtmOrbWaveBar 0.7s ease-in-out ${delay}ms infinite` }}
-                  />
-                ))}
+          <header className="flex items-center justify-between gap-2 border-b border-[var(--gtm-hairline)] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--gtm-obsidian)] text-white dark:text-slate-950">
+                <Sparkles aria-hidden="true" className="h-4 w-4" />
               </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold leading-tight">Assistant</p>
+                {activeClientName && <p className="truncate text-[11px] text-[var(--gtm-muted)]">{activeClientName}</p>}
+              </div>
+              {mode && (
+                <StatusPill tone={mode === "real" ? "done" : "waiting"} size="sm">
+                  {mode === "real" ? "Claude" : "Practice mode"}
+                </StatusPill>
+              )}
+            </div>
+            <IconCircleButton icon={X} label="Close assistant" size="sm" onClick={() => setOpen(false)} />
+          </header>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[var(--gtm-hairline)] px-3 py-2 [&::-webkit-scrollbar]:hidden">
+            {QUICK_ACTIONS.map((act) => (
+              <Button
+                key={act.id}
+                size="sm"
+                variant={act.briefing ? "primary" : "secondary"}
+                className="h-8 shrink-0 px-3"
+                disabled={busy}
+                onClick={() => void dispatchCommand(act.prompt, false, act.briefing)}
+              >
+                {act.label}
+              </Button>
+            ))}
+          </div>
+
+          <div ref={scrollRef} className="min-h-[220px] flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
+            {history.map((entry) => (
+              <div key={entry.id} className={`flex flex-col gap-1.5 ${entry.role === "user" ? "items-end" : "items-start"}`}>
+                <div
+                  className={
+                    entry.role === "user"
+                      ? "max-w-[85%] rounded-[20px] rounded-br-md bg-[var(--gtm-obsidian)] px-3.5 py-2 text-[13px] leading-relaxed text-white dark:text-slate-950"
+                      : "glass-card max-w-[92%] rounded-[20px] rounded-bl-md px-3.5 py-2 text-[13px] leading-relaxed text-[var(--gtm-ink)]"
+                  }
+                >
+                  {entry.voice && <Mic aria-label="Voice" className="mr-1 inline h-3 w-3 opacity-80" />}
+                  <span className="whitespace-pre-line">{entry.text}</span>
+                </div>
+
+                {entry.steps
+                  ?.filter((st) => st.status !== "pending")
+                  .map((st, idx) => (
+                    <div key={`${entry.id}-st-${idx}`} className="w-[92%]">
+                      <ToolResultCard step={st} />
+                    </div>
+                  ))}
+
+                {entry.pending && (
+                  <div className="w-[92%]">
+                    <PendingCard
+                      pending={entry.pending}
+                      state={entry.pendingState ?? "open"}
+                      busy={busy}
+                      onConfirm={() => void resolvePending(entry.id, entry.pending!, true)}
+                      onCancel={() => void resolvePending(entry.id, entry.pending!, false)}
+                    />
+                  </div>
+                )}
+
+                {entry.role === "assistant" && entry.navHint && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2.5 text-[11px]"
+                    onClick={() => onNavigate(entry.navHint!.domain, entry.navHint!.subOption)}
+                  >
+                    Open in dashboard
+                    <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
+            ))}
+
+            {busy && (
+              <div className="flex items-center gap-2 px-1 text-xs text-[var(--gtm-muted)]">
+                <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                <span>Working...</span>
+              </div>
             )}
-          </span>
-        </button>
-      </div>
-    </>
+            {voiceNote && <p className="px-1 text-[11px] text-[var(--gtm-coral)]">{voiceNote}</p>}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void dispatchCommand(input, false);
+            }}
+            className="flex items-center gap-2 border-t border-[var(--gtm-hairline)] p-3"
+          >
+            <label htmlFor="assistant-input" className="sr-only">
+              Ask the assistant
+            </label>
+            <input
+              id="assistant-input"
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="e.g. approve item 12, pause jobs, my tasks today"
+              className="h-11 min-w-0 flex-1 rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4 text-[13px] text-[var(--gtm-ink)] placeholder:text-[var(--gtm-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--gtm-periwinkle)]"
+            />
+            <IconCircleButton
+              icon={listening ? MicOff : Mic}
+              label={listening ? "Stop voice input" : "Speak"}
+              variant={listening ? "solid" : "outline"}
+              onClick={() => void startListening()}
+            />
+            <IconCircleButton type="submit" icon={Send} label="Send" variant="solid" disabled={busy || !input.trim()} />
+          </form>
+        </section>
+      )}
+
+      <IconCircleButton
+        icon={open ? X : Sparkles}
+        label={open ? "Close assistant" : "Open assistant"}
+        variant="solid"
+        size="lg"
+        badgeDot={history.some((e) => e.pending && e.pendingState === "open")}
+        className="h-14 w-14 shadow-xl"
+        onClick={() => setOpen((v) => !v)}
+      />
+    </div>
   );
 }
