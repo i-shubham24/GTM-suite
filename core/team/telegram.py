@@ -116,7 +116,7 @@ def approval_payload(db: Session, item: InboxItemRecord, chat_id: str | None) ->
     secret, _ = callback_secret()
     if (item.pillar or "") == "communities":
         try:
-            from pillar3_qa.communities.telegram_flow import approval_message
+            from pillars.communities.communities.telegram_flow import approval_message
 
             return approval_message(db, item.client_id, item.id, secret=secret, chat_id=chat_id or None)["payload"]
         except Exception:  # noqa: BLE001 - fall back to the generic card
@@ -212,7 +212,7 @@ def handle_update(db: Session, update: dict[str, Any], *, now: float | None = No
             user = teammate_by_chat(db, (message.get("chat") or {}).get("id"))
             if user is None:
                 return {"ok": False, "reason": "This chat is not a teammate's chat."}
-            from pillar2_content.studio import telegram as content_tg
+            from pillars.content.studio import telegram as content_tg
 
             res = content_tg.handle_text_reply(
                 db, str(message.get("text") or ""), reply_to, client_id=user.client_id or None, actor=f"telegram:{user.name}"
@@ -249,7 +249,7 @@ def handle_update(db: Session, update: dict[str, Any], *, now: float | None = No
     if not decision.valid:
         return {"ok": False, "rejected": True, "reason": decision.reason}
     if decision.item_id.startswith("ct."):
-        from pillar2_content.studio import telegram as content_tg
+        from pillars.content.studio import telegram as content_tg
 
         who = f"telegram:{(user.name or user.email)[:40]}"
         raw_cb = str(((update.get("callback_query") or {}).get("data")) or "")

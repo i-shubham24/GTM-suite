@@ -6,7 +6,7 @@ import pytest
 from cq_helpers import CID
 from sqlalchemy.orm import Session
 
-from pillar3_qa.communities.scoring import prefilter, score_thread
+from pillars.communities.communities.scoring import prefilter, score_thread
 
 
 @pytest.mark.parametrize(
@@ -66,8 +66,8 @@ def test_labelled_fixture_threads_trap_rejection(db: Session) -> None:
     """All recorded practice threads land on the right side of the qualify line (score 7)."""
     import json
 
-    from pillar3_qa.communities.search import SEARCH_FIXTURE
-    from pillar3_qa.communities.urls import canonicalize
+    from pillars.communities.communities.search import SEARCH_FIXTURE
+    from pillars.communities.communities.urls import canonicalize
 
     rows = [json.loads(x) for x in SEARCH_FIXTURE.read_text(encoding="utf-8").splitlines() if x.strip()]
     wrong = []

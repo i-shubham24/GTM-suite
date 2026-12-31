@@ -10,9 +10,9 @@ from ct_helpers import CID, OTHER, topic
 from sqlalchemy.orm import Session
 
 from core.db.models import ContentRenderJob
-from pillar2_content.media import MediaBuildResult, MediaStep, select_adapters
-from pillar2_content.studio import scripts as scr
-from pillar2_content.studio import video as vid
+from pillars.content.media import MediaBuildResult, MediaStep, select_adapters
+from pillars.content.studio import scripts as scr
+from pillars.content.studio import video as vid
 
 
 def test_script_has_three_hooks_timed_beats_and_passes_fact_check(db: Session) -> None:

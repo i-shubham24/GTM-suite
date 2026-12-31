@@ -17,7 +17,7 @@ def db(isolated_db: Session) -> Session:
 @pytest.fixture(autouse=True)
 def _no_real_http(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Any accidental real HTTP from this package fails loudly; media files stay under tmp_path."""
-    from pillar2_content.studio import youtube_client
+    from pillars.content.studio import youtube_client
 
     class _Blocked:
         def __init__(self, *a: Any, **k: Any) -> None:

@@ -14,8 +14,8 @@ from core.db.connection import build_engine, init_db
 from core.db.models import QASetting, SendRecord
 from core.workflow.inbox_service import get_platform_safety_snapshot
 from dashboard.api.main import create_app
-from pillar2_content.competitor_decoder import CompetitorDecoder
-from pillar3_qa.live_finder import InAppLiveFinder
+from pillars.content.competitor_decoder import CompetitorDecoder
+from pillars.communities.live_finder import InAppLiveFinder
 
 
 def test_phase0_truth_chips_no_fakes_and_safety_cap_isolation(

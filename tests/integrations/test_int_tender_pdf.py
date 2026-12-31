@@ -8,7 +8,7 @@ import pytest
 
 from tests.integrations._loader import load_module
 
-tp = load_module("pillar4_outbound.tender_pdf")
+tp = load_module("pillars.tenders.tender_pdf")
 
 SAMPLE = (Path(__file__).parent / "fixtures" / "tenders" / "gem_bid_sample.txt").read_text(encoding="utf-8")
 

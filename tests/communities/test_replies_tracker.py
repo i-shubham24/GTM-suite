@@ -16,9 +16,9 @@ from core.db.models import (
     OutcomeRecord,
     SendRecord,
 )
-from pillar3_qa.communities import replies as rep
-from pillar3_qa.communities import tracker as trk
-from pillar3_qa.communities.common import utcnow
+from pillars.communities.communities import replies as rep
+from pillars.communities.communities import tracker as trk
+from pillars.communities.communities.common import utcnow
 
 GOOD = (
     "Slow mobile checkout with a high LCP usually comes from app embeds loading before the payment step. "
@@ -143,7 +143,7 @@ def test_tracker_detects_new_reply_from_fixture(db: Session) -> None:
 
 
 def test_tracker_marks_linkedin_check_by_hand_when_live(db: Session) -> None:
-    from pillar3_qa.communities.capture import capture_thread
+    from pillars.communities.communities.capture import capture_thread
 
     res = capture_thread(db, CID, url="https://www.linkedin.com/posts/x_y-activity-7281234567890000001-Ab", text="Looking for a white label dev partner for our agency overflow", prefer_real=False)
     rep.mark_posted(db, CID, res["inbox_id"], "https://www.linkedin.com/feed/update/urn:li:activity:7281234567890000001?commentUrn=1", now=utcnow() - timedelta(hours=30))
@@ -153,7 +153,7 @@ def test_tracker_marks_linkedin_check_by_hand_when_live(db: Session) -> None:
 
 
 def test_tracker_hn_real_api_mocked(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
-    from pillar3_qa.communities.capture import capture_thread
+    from pillars.communities.communities.capture import capture_thread
 
     class _Resp:
         status_code = 200

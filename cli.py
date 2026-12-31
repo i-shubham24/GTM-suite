@@ -9,8 +9,8 @@ import sys
 from core.ai.eval import evaluate_all_helpers
 from core.db.connection import SessionLocal, init_db
 from core.db.migrate_to_postgres import migrate_sqlite_to_postgres
-from pillar3_qa.digest import generate_weekly_digest
-from pillar3_qa.pipeline import Pillar3Pipeline
+from pillars.communities.digest import generate_weekly_digest
+from pillars.communities.pipeline import Pillar3Pipeline
 from workers.scheduler import GTMWorker
 
 

@@ -10,8 +10,8 @@ import httpx
 import pytest
 from media_fakes import FakeResponse, Recorder
 
-from pillar2_content.media import voice as voice_mod
-from pillar2_content.media.voice import (
+from pillars.content.media import voice as voice_mod
+from pillars.content.media.voice import (
     EdgeTTSVoice,
     ElevenLabsVoice,
     PiperVoice,

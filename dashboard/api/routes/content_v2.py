@@ -18,15 +18,15 @@ from sqlalchemy.orm import Session
 from core.db.connection import get_db
 from core.db.models import EntityRecord
 from dashboard.api.auth import require_auth
-from pillar2_content.studio import competitors as comp
-from pillar2_content.studio import composer as cmp
-from pillar2_content.studio import overview as ov
-from pillar2_content.studio import posts as pst
-from pillar2_content.studio import results as res
-from pillar2_content.studio import scripts as scr
-from pillar2_content.studio import telegram as tg
-from pillar2_content.studio import topics as top
-from pillar2_content.studio import video as vid
+from pillars.content.studio import competitors as comp
+from pillars.content.studio import composer as cmp
+from pillars.content.studio import overview as ov
+from pillars.content.studio import posts as pst
+from pillars.content.studio import results as res
+from pillars.content.studio import scripts as scr
+from pillars.content.studio import telegram as tg
+from pillars.content.studio import topics as top
+from pillars.content.studio import video as vid
 
 router = APIRouter(prefix="/api/content", tags=["content"])
 T = TypeVar("T")
@@ -219,7 +219,7 @@ def get_videos(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, 
 
 @router.get("/video-service/health")
 def get_video_service_health(_u: str = Auth) -> dict[str, Any]:
-    from pillar2_content.media.render_client import RenderClient
+    from pillars.content.media.render_client import RenderClient
 
     h = RenderClient().health()
     return {"healthy": h.healthy, "mode": h.mode, "status": h.status, "detail": h.detail}
@@ -234,7 +234,7 @@ def get_video_props(job_id: int, cid: str = Scope, db: Session = DB, _u: str = A
 @router.get("/videos/{job_id}/file")
 def get_video_file(job_id: int, kind: str = Query(default="video"), cid: str = Scope, db: Session = DB, _u: str = Auth) -> FileResponse:
     import os
-    from pillar2_content.media._util import media_root
+    from pillars.content.media._util import media_root
 
     job = _run(db, lambda: vid.get_render(db, cid, job_id), commit=False)
     info = vid.render_dict(job)

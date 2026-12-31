@@ -13,14 +13,14 @@ LANDING = "https://cal.com/humble/intro"
 
 
 def setup_landing(db: Session, cid: str = CID) -> None:
-    from pillar6_offline.common import save_settings
+    from pillars.offline.common import save_settings
 
     save_settings(db, cid, {"landing_url": LANDING})
     db.commit()
 
 
 def grocery(db: Session, cid: str = CID) -> dict:
-    from pillar6_offline.shops import find_shops
+    from pillars.offline.shops import find_shops
 
     out = find_shops(db, cid, area="Chandigarh", category="grocery", prefer_real_ai=False)
     db.commit()

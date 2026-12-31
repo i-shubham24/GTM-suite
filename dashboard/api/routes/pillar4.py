@@ -24,10 +24,10 @@ from core.jobs.runner import UnifiedJobRunner
 from core.models.scope import scoped_select
 from core.workflow.inbox_service import approve_inbox_item
 from dashboard.api.auth import require_auth
-from pillar4_outbound.gem_monitor import GeMMonitor
-from pillar4_outbound.interfaces import ProspectProfile
-from pillar4_outbound.scraper_enricher import OutboundEnricher
-from pillar4_outbound.sequence_studio import OutboundSequenceStudio
+from pillars.outbound.gem_monitor import GeMMonitor
+from pillars.outbound.interfaces import ProspectProfile
+from pillars.outbound.scraper_enricher import OutboundEnricher
+from pillars.outbound.sequence_studio import OutboundSequenceStudio
 
 router = APIRouter(prefix="/api/pillar4", tags=["pillar4"])
 

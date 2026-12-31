@@ -1,7 +1,7 @@
 # GTM video service (Remotion)
 
 Video templates and a small render server for the Content pillar. The Python side
-(`pillar2_content/media/`) builds the props and calls this server. When the server is not
+(`pillars/content/media/`) builds the props and calls this server. When the server is not
 running, Python falls back to practice mode: it saves the props JSON and reports
 `practice_not_rendered`. It never claims a video exists when none was made.
 
@@ -26,7 +26,7 @@ Brand defaults: canvas `#eef2ff`, ink `#111827`, accent `#8ea9f8`, coral `#e1706
 ## Props
 
 The full contract is `src/types.ts` (`VideoProps`). Python mirrors it in
-`pillar2_content/media/models.py` (`VideoProps.to_payload()` gives camelCase JSON).
+`pillars/content/media/models.py` (`VideoProps.to_payload()` gives camelCase JSON).
 See `samples/sample-props.json`. Times are in seconds. The video length is `durationSec`
 when given, otherwise the last caption, segment or b-roll end plus half a second.
 

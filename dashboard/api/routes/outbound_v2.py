@@ -22,13 +22,13 @@ from core.connectors.practice.client import PracticeConnector
 from core.db.connection import get_db
 from core.db.models import EntityRecord
 from dashboard.api.auth import require_auth
-from pillar4_outbound.outbound_flow import calls as ob_calls
-from pillar4_outbound.outbound_flow import campaigns as ob_camp
-from pillar4_outbound.outbound_flow import icp as ob_icp
-from pillar4_outbound.outbound_flow import leads as ob_leads
-from pillar4_outbound.outbound_flow import metrics as ob_met
-from pillar4_outbound.outbound_flow import replies as ob_rep
-from pillar4_outbound.outbound_flow.common import (
+from pillars.outbound.outbound_flow import calls as ob_calls
+from pillars.outbound.outbound_flow import campaigns as ob_camp
+from pillars.outbound.outbound_flow import icp as ob_icp
+from pillars.outbound.outbound_flow import leads as ob_leads
+from pillars.outbound.outbound_flow import metrics as ob_met
+from pillars.outbound.outbound_flow import replies as ob_rep
+from pillars.outbound.outbound_flow.common import (
     TASK_SEQUENCE,
     WORKFLOW_FIND,
     get_settings,

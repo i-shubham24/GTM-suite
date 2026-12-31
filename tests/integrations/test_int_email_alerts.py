@@ -7,7 +7,7 @@ import pytest
 from core.integrations.gmail_client import PracticeGmailClient
 from tests.integrations._loader import load_module
 
-ea = load_module("pillar1_listings.email_alerts")
+ea = load_module("pillars.jobs.email_alerts")
 
 
 @pytest.fixture(scope="module")

@@ -61,7 +61,7 @@ def test_qr_png_and_public_redirect_logs_scan(client: TestClient, db: Session) -
 
 
 def test_qr_redirect_rate_limited(client: TestClient, db: Session) -> None:
-    from pillar6_offline import qr
+    from pillars.offline import qr
 
     client.put(f"/api/offline/settings{q()}", json={"landing_url": LANDING})
     camp = client.post(f"/api/offline/qr{q()}", json={"name": "Stickers"}).json()

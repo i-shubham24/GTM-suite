@@ -9,8 +9,8 @@ from ct_helpers import CID, OTHER
 from sqlalchemy.orm import Session
 
 from core.db.models import ContentOutlier
-from pillar2_content.studio import competitors as comp
-from pillar2_content.studio.common import channel_median
+from pillars.content.studio import competitors as comp
+from pillars.content.studio.common import channel_median
 
 
 def _vids(views: list[int]) -> list[dict[str, Any]]:
@@ -61,7 +61,7 @@ def test_practice_watch_uses_recorded_channel_median(db: Session) -> None:
 
 def test_real_youtube_api_path_mocked(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     from core.connectors.real.delivery_media import YouTubeRealConnector
-    from pillar2_content.studio import youtube_client as yt
+    from pillars.content.studio import youtube_client as yt
 
     views = [900, 1000, 1100, 1000, 950, 4000, 1000]
 

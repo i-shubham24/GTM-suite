@@ -11,9 +11,9 @@ from core.db.connection import get_db
 from core.db.models import InboxItemRecord, OpportunityRecord
 from core.workflow.inbox_service import list_inbox_items, to_ui_item_dict
 from dashboard.api.auth import require_auth
-from pillar1_listings.feed_watcher import PlatformFeedWatcher
-from pillar1_listings.interfaces import JobListing
-from pillar1_listings.scorer import ListingScorer
+from pillars.jobs.feed_watcher import PlatformFeedWatcher
+from pillars.jobs.interfaces import JobListing
+from pillars.jobs.scorer import ListingScorer
 
 router = APIRouter(prefix="/api/pillar1", tags=["pillar1"])
 

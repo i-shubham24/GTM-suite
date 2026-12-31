@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from core.connectors.base import ConnectorSendResult
 from core.db.models import InboxItemRecord, SendRecord
 from core.workflow.accuracy import set_stop_all_sending
-from pillar2_content.studio import composer as cmp
-from pillar2_content.studio.posts import check_limits, split_thread
+from pillars.content.studio import composer as cmp
+from pillars.content.studio.posts import check_limits, split_thread
 
 
 def test_char_limits_per_platform(db: Session) -> None:

@@ -42,9 +42,9 @@ from dashboard.api.schemas import (
     TriageDryRunRequest,
     UrlFetchRequest,
 )
-from pillar3_qa.digest import generate_weekly_digest
-from pillar3_qa.live_finder import InAppLiveFinder, build_newbie_strategy_plan
-from pillar3_qa.pipeline import Pillar3Pipeline
+from pillars.communities.digest import generate_weekly_digest
+from pillars.communities.live_finder import InAppLiveFinder, build_newbie_strategy_plan
+from pillars.communities.pipeline import Pillar3Pipeline
 
 router = APIRouter(prefix="/api/pillar3", tags=["pillar3"])
 

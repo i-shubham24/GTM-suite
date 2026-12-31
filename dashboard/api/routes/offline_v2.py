@@ -19,12 +19,12 @@ from sqlalchemy.orm import Session
 from core.db.connection import get_db
 from core.db.models import EntityRecord
 from dashboard.api.auth import require_auth
-from pillar6_offline import partners as agp
-from pillar6_offline import qr
-from pillar6_offline import referrals as ref
-from pillar6_offline import shops as sh
-from pillar6_offline import visits as vs
-from pillar6_offline.common import get_settings, offline_active, save_settings
+from pillars.offline import partners as agp
+from pillars.offline import qr
+from pillars.offline import referrals as ref
+from pillars.offline import shops as sh
+from pillars.offline import visits as vs
+from pillars.offline.common import get_settings, offline_active, save_settings
 
 router = APIRouter(prefix="/api/offline", tags=["offline"])
 

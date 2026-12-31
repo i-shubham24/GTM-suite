@@ -14,8 +14,8 @@ from core.db import connection as db_conn
 from core.db.connection import build_engine, init_db
 from core.db.models import ContentQuestion, ContentTrend, InboxItemRecord, OutboundLead
 from dashboard.api.main import create_app
-from pillar1_listings import JobListing, ListingScorer
-from pillar2_content import (
+from pillars.jobs import JobListing, ListingScorer
+from pillars.content import (
     CompetitorDecoder,
     CompetitorVideoSample,
     ContentResearcher,
@@ -23,8 +23,8 @@ from pillar2_content import (
     VideoProducer,
     VideoRenderConfig,
 )
-from pillar3_qa.pipeline import Pillar3Pipeline
-from pillar4_outbound import GeMMonitor, OutboundEnricher, OutboundSequenceStudio
+from pillars.communities.pipeline import Pillar3Pipeline
+from pillars.outbound import GeMMonitor, OutboundEnricher, OutboundSequenceStudio
 
 
 def test_pillar2_content_pipeline_with_pillar3_questions(isolated_db: Session) -> None:

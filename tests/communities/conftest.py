@@ -16,7 +16,7 @@ def db(isolated_db: Session) -> Session:
 @pytest.fixture(autouse=True)
 def _no_real_http(monkeypatch: pytest.MonkeyPatch) -> None:
     """Any accidental real HTTP call from this package fails loudly."""
-    from pillar3_qa.communities import search, tracker
+    from pillars.communities.communities import search, tracker
 
     class _Blocked:
         def __init__(self, *a: Any, **k: Any) -> None:

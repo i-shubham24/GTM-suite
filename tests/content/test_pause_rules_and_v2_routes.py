@@ -17,11 +17,11 @@ from core.db.connection import get_db
 from core.db.models import AlertRecord, InboxItemRecord
 from core.workflow.accuracy import is_workflow_paused
 from dashboard.api.routes.content_v2 import router
-from pillar2_content.studio import composer as cmp
-from pillar2_content.studio import overview as ov
-from pillar2_content.studio import results as res
-from pillar2_content.studio import scripts as scr
-from pillar2_content.studio.common import POST_WORKFLOW, parse_iso
+from pillars.content.studio import composer as cmp
+from pillars.content.studio import overview as ov
+from pillars.content.studio import results as res
+from pillars.content.studio import scripts as scr
+from pillars.content.studio.common import POST_WORKFLOW, parse_iso
 
 
 @pytest.fixture()

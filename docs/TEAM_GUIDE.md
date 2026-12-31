@@ -140,10 +140,13 @@ Before anything is sent:
 | `core/inbound/` | Inbound Desk (`desk.py`), call briefs and summaries (`calls.py`) *(Sprint 3, partly done)* |
 | `core/crm/` | Deals, activity log, Cal.com webhook, notifications |
 | `core/knowledge_base.py` + `config/entities/*.yaml` | Business Profile per client (services, ICPs, case studies, voice, rules) |
-| `pillar1_listings/jobs_flow/`, `email_alerts.py` | Jobs pillar (new flow) + Upwork/Fiverr alert-email parser |
-| `pillar2_content/studio/`, `media/` | Content pillar (new flow) + video/voice/captions/b-roll/render toolkit |
-| `pillar3_qa/communities/` | Communities pillar (new flow, done) |
-| `pillar4_outbound/outbound_flow/`, `tender_pdf.py` | Outbound pillar (new flow, started) + GeM tender PDF reader |
+| `pillars/jobs/jobs_flow/`, `email_alerts.py` | Jobs pillar (new flow) + Upwork/Fiverr alert-email parser |
+| `pillars/content/studio/`, `media/` | Content pillar (new flow) + video/voice/captions/b-roll/render toolkit |
+| `pillars/communities/communities/` | Communities pillar (new flow, done) |
+| `pillars/outbound/outbound_flow/` | Outbound pillar (ICP, leads, sequences, replies, calls) |
+| `pillars/tenders/` (`tender_pdf.py`, `decisions.py`, `reader.py`, `reminders.py`) | Govt tenders pillar: GeM/CPPP pull, PDF reader, Bid/Skip, deadline reminders |
+| `pillars/offline/` | Offline & partners pillar: QR campaigns, local shops, visits, referrals, agencies |
+| `resources/` | Runtime files: `skills/` prompts, `cosell_kit/`, `conversion_hub/` |
 | `dashboard/api/main.py`, `routes/*.py` | API. Registered routers include `agent`, `communities`, `accuracy`, `team`, `inbound`, `jobs_v2`, `content_v2`, `outbound_v2`, and `governance`. `/api/activity` lists workflow runs; `/api/money/overview` and `/api/offline/visits` are in `governance`. There are no separate `tenders_v2` or `offline_v2` routers |
 | `video_service/` | Node + Remotion render server (3 video sizes) |
 | `cli.py` | `serve`, `worker`, `eval-helpers`, `label-export`, `label-import`, `migrate-legacy`, `migrate-pg`, `scan-pillar3`, `digest` |
@@ -251,7 +254,7 @@ cd dashboard/web; npx tsc --noEmit
 
 1. **Pick a sprint** from [`PROGRESS.md`](PROGRESS.md). Put your name in the Owner column in a tiny PR first, so two people never take the same one.
 2. **Branch per sprint:** `sprint-<n>-<name>` from the latest `main`. Pull `main` daily.
-3. **Own your files.** Work inside your pillar's folders (e.g. `pillar4_outbound/outbound_flow/`, `components/outbound/`, `tests/outbound/`). **Shared files** need a short heads-up in the team chat before editing, and small separate commits:
+3. **Own your files.** Work inside your pillar's folders (e.g. `pillars/outbound/outbound_flow/`, `components/outbound/`, `tests/outbound/`). **Shared files** need a short heads-up in the team chat before editing, and small separate commits:
    - `core/db/models.py`
    - `core/workflow/*`
    - `core/ai/runner.py`
@@ -262,7 +265,7 @@ cd dashboard/web; npx tsc --noEmit
    - `navigation.ts`
    - `lib/api.ts`
    - `lib/types.ts`
-4. **Reuse, don't rebuild:** `WorkflowEngine`, `HelperRunner`, gates, validators, `inbox_service` for every send, connectors + practice stand-ins, and the UI kit. Copy the structure of `pillar3_qa/communities/` (the reference pillar).
+4. **Reuse, don't rebuild:** `WorkflowEngine`, `HelperRunner`, gates, validators, `inbox_service` for every send, connectors + practice stand-ins, and the UI kit. Copy the structure of `pillars/communities/communities/` (the reference pillar).
 5. **Definition of done for any PR:**
    - [ ] Meets the sprint's "Done check" in `MASTER_PLAN.md`
    - [ ] Works fully in Practice Mode; no real sends in tests; all HTTP mocked

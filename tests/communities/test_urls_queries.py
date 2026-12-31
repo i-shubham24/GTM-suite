@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from pillar3_qa.communities.urls import canonicalize, platform_label, text_dedupe_key
-from pillar3_qa.communities.watchlists import (
+from pillars.communities.communities.urls import canonicalize, platform_label, text_dedupe_key
+from pillars.communities.communities.watchlists import (
     build_queries,
     phrase_variants,
     site_filter_for_target,

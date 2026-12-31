@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 CID = "humble_solutions"
 OTHER = "assignxperts"
-ALERTS = Path(__file__).resolve().parents[2] / "pillar1_listings" / "jobs_flow" / "fixtures" / "practice_alert_emails.json"
+ALERTS = Path(__file__).resolve().parents[2] / "pillars" / "jobs" / "jobs_flow" / "fixtures" / "practice_alert_emails.json"
 
 
 def alert_messages() -> list[dict[str, Any]]:
@@ -18,7 +18,7 @@ def alert_messages() -> list[dict[str, Any]]:
 
 
 def scanned(db: Session, cid: str = CID) -> dict[str, Any]:
-    from pillar1_listings.jobs_flow.sources import run_job_scan
+    from pillars.jobs.jobs_flow.sources import run_job_scan
 
     out = run_job_scan(db, cid, prefer_real_ai=False)
     db.commit()

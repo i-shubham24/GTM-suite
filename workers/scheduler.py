@@ -90,7 +90,7 @@ class GTMWorker:
                     # Communities: the Sprint 6 finder (every 30 min) + 24h / 72h tracker checks. It commits.
                     if is_pillar_active_for_client(db, ent.id, "communities"):
                         try:
-                            from pillar3_qa.communities.scheduled import run_scheduled_tick
+                            from pillars.communities.communities.scheduled import run_scheduled_tick
 
                             tick = run_scheduled_tick(db, ent.id)
                             if tick.get("finder") is not None:
@@ -101,7 +101,7 @@ class GTMWorker:
                     # Content studio (Sprints 7-8): daily competitor watch, 48h/7d results, Monday topics.
                     if is_pillar_active_for_client(db, ent.id, "content"):
                         try:
-                            from pillar2_content.studio.scheduled import run_content_tick
+                            from pillars.content.studio.scheduled import run_content_tick
 
                             ctick = run_content_tick(db, ent.id, now=now)
                             if ctick.get("competitor_watch") is not None:
@@ -139,7 +139,7 @@ class GTMWorker:
                     # Tenders (Sprint 10): GeM/CPPP pull at 08:00 and 18:00 IST, deadline reminders every tick.
                     if is_pillar_active_for_client(db, ent.id, "tenders"):
                         try:
-                            from pillar4_outbound.tenders_flow.reminders import run_tenders_tick
+                            from pillars.tenders.reminders import run_tenders_tick
 
                             ttick = run_tenders_tick(db, ent.id, now=now)
                             db.commit()

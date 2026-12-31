@@ -25,18 +25,18 @@ from core.db.models import (
 )
 from core.models.scope import scoped_select
 from dashboard.api.auth import require_auth
-from pillar3_qa.communities import capture as cap
-from pillar3_qa.communities import digest as dig
-from pillar3_qa.communities import finder as fnd
-from pillar3_qa.communities import manual_round as mr
-from pillar3_qa.communities import metrics as met
-from pillar3_qa.communities import replies as rep
-from pillar3_qa.communities import telegram_flow as tg
-from pillar3_qa.communities import tracker as trk
-from pillar3_qa.communities import watchlists as wl
-from pillar3_qa.communities.common import PILLAR, TRACKER_INBOX_WORKFLOW, WORKFLOW, iso
-from pillar3_qa.communities.search import resolve_backend
-from pillar3_qa.communities.urls import platform_label
+from pillars.communities.communities import capture as cap
+from pillars.communities.communities import digest as dig
+from pillars.communities.communities import finder as fnd
+from pillars.communities.communities import manual_round as mr
+from pillars.communities.communities import metrics as met
+from pillars.communities.communities import replies as rep
+from pillars.communities.communities import telegram_flow as tg
+from pillars.communities.communities import tracker as trk
+from pillars.communities.communities import watchlists as wl
+from pillars.communities.communities.common import PILLAR, TRACKER_INBOX_WORKFLOW, WORKFLOW, iso
+from pillars.communities.communities.search import resolve_backend
+from pillars.communities.communities.urls import platform_label
 
 router = APIRouter(prefix="/api/communities", tags=["communities"])
 

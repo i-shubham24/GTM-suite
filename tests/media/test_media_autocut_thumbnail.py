@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from pillar2_content.media import thumbnail as thumb_mod
-from pillar2_content.media.autocut import (
+from pillars.content.media import thumbnail as thumb_mod
+from pillars.content.media.autocut import (
     AutoEditorCutter,
     PracticeCutter,
     select_autocutter,
 )
-from pillar2_content.media.thumbnail import (
+from pillars.content.media.thumbnail import (
     build_thumbnail_spec,
     render_thumbnail,
     thumbnail_title,

@@ -15,7 +15,7 @@ def db(isolated_db: Session) -> Session:
 
 @pytest.fixture(autouse=True)
 def _no_real_http(monkeypatch: pytest.MonkeyPatch) -> None:
-    from pillar1_listings.jobs_flow import sources
+    from pillars.jobs.jobs_flow import sources
 
     class _Blocked:
         def __init__(self, *a: Any, **k: Any) -> None:

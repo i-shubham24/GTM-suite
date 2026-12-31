@@ -11,7 +11,7 @@ OTHER = "assignxperts"
 
 
 def make_watchlist(db: Session, cid: str = CID, keywords: list[str] | None = None, **extra: Any) -> Any:
-    from pillar3_qa.communities.watchlists import create_watchlist
+    from pillars.communities.communities.watchlists import create_watchlist
 
     return create_watchlist(db, cid, {"name": "Shopify fixes", "service": "tech_amc", "keywords": keywords or ["shopify checkout"], **extra})
 
@@ -19,8 +19,8 @@ def make_watchlist(db: Session, cid: str = CID, keywords: list[str] | None = Non
 def drafted_reply(db: Session, cid: str = CID) -> Any:
     """Run the practice finder for the Shopify checkout thread and return its Inbox item."""
     from core.db.models import FindRecord, InboxItemRecord, OpportunityRecord
-    from pillar3_qa.communities.finder import run_finder
-    from pillar3_qa.communities.watchlists import create_target
+    from pillars.communities.communities.finder import run_finder
+    from pillars.communities.communities.watchlists import create_target
 
     make_watchlist(db, cid, keywords=["shopify checkout"], phrase_variants=False)
     create_target(db, cid, {"platform": "reddit", "name": "shopify"})

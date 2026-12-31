@@ -31,18 +31,18 @@ Built on top of your Phase 0 → 1.5 work (nothing of yours was discarded).
   - Settings panels `AutomationAccuracyPanel.tsx` and `TimeAuditPanel.tsx`.
 - **Sprint 0 tools:** time audit (`/api/time-audit`), golden-set labelling (`cli.py label-export / label-import`, `core/ai/golden.py`), and eval preferring human-labelled rows.
 - **Pillar 3 Communities:**
-  - code: `pillar3_qa/communities/*`, `dashboard/api/routes/communities.py`, `dashboard/web/src/components/communities/*`, `lib/communitiesApi.ts`; 76 tests in `tests/communities`;
+  - code: `pillars/communities/communities/*`, `dashboard/api/routes/communities.py`, `dashboard/web/src/components/communities/*`, `lib/communitiesApi.ts`; 76 tests in `tests/communities`;
   - features: search-based finder with a budget cap, trap pre-filter, reply drafts (always L1, manual post), mark posted with URL, 24h/72h tracker, convert to deal, capture + bookmarklet, manual round, digest, Telegram payloads, metrics.
 - **UI kit (design foundation):**
   - `dashboard/web/src/components/ui/*` (33 files) and the preview at `/ui-kit`;
   - `styles/theme-light.css`, `styles/dark-tokens.snapshot.css`, and `tests/design/test_dark_mode_frozen.py` (fails if any dark colour changes).
 - **Media stack:**
-  - `pillar2_content/media/*` (voice, captions, b-roll, autocut, thumbnail, render client, `build_video` pipeline with honest flags);
+  - `pillars/content/media/*` (voice, captions, b-roll, autocut, thumbnail, render client, `build_video` pipeline with honest flags);
   - `video_service/` (Remotion templates in 3 sizes plus a render server; a real render was verified locally).
 - **Integrations (standalone, mocked-tested):**
   - `core/integrations/{google_auth,gmail_client,calendar_client,telegram_bot,types}.py`;
-  - `pillar1_listings/email_alerts.py` (Upwork/Fiverr alert parser, which **must be validated on 10+ real alert emails**);
-  - `pillar4_outbound/tender_pdf.py` (GeM PDF eligibility reader + vault matching).
+  - `pillars/jobs/email_alerts.py` (Upwork/Fiverr alert parser, which **must be validated on 10+ real alert emails**);
+  - `pillars/tenders/tender_pdf.py` (GeM PDF eligibility reader + vault matching).
 
 **Interrupted mid-way.** The subagents hit the usage limit, so these must be finished:
 
@@ -57,8 +57,8 @@ Built on top of your Phase 0 → 1.5 work (nothing of yours was discarded).
   - `tests/e2e/test_phase2_to_phase4.py::test_phase2_to_phase4_webhooks_suppression_money_and_autonomy`
 
   Communities is wired into the dashboard (AdminDashboard renders CommunitiesWorkspace; nav sub-options updated) and its API router is registered. Still verify the scheduler tick and the Telegram `cm.*` callback routing (steps in point 3 below).
-- **Sprints 4-5** (freelance + outbound): `pillar1_listings/jobs_flow/`, `pillar4_outbound/outbound_flow/`, `dashboard/api/routes/jobs_v2.py`, `tests/jobs/`. Outbound had only just started. No frontend yet, `outboundApi.ts`/`outbound_v2.py` may be missing, and nothing is registered.
-- **Sprints 7-8** (content): `pillar2_content/studio/`, `dashboard/api/routes/content_v2.py`, `tests/content/` (33 tests were passing). Frontend `components/content/` and `lib/contentApi.ts` may be missing or incomplete, and nothing is registered.
+- **Sprints 4-5** (freelance + outbound): `pillars/jobs/jobs_flow/`, `pillars/outbound/outbound_flow/`, `dashboard/api/routes/jobs_v2.py`, `tests/jobs/`. Outbound had only just started. No frontend yet, `outboundApi.ts`/`outbound_v2.py` may be missing, and nothing is registered.
+- **Sprints 7-8** (content): `pillars/content/studio/`, `dashboard/api/routes/content_v2.py`, `tests/content/` (33 tests were passing). Frontend `components/content/` and `lib/contentApi.ts` may be missing or incomplete, and nothing is registered.
 
 ## Rules (non-negotiable)
 
@@ -96,7 +96,7 @@ Built on top of your Phase 0 → 1.5 work (nothing of yours was discarded).
    - Inbound screen.
 3. **Wire Communities** (if not done):
    - `main.py` `include_router(communities_router)`;
-   - in `workers/scheduler.py`, call `pillar3_qa.communities.scheduled.run_scheduled_tick(db, ent.id)` when the pillar is active, and stop the old generic `communities_find_check` run;
+   - in `workers/scheduler.py`, call `pillars.communities.communities.scheduled.run_scheduled_tick(db, ent.id)` when the pillar is active, and stop the old generic `communities_find_check` run;
    - in `AdminDashboard.tsx`, render `CommunitiesWorkspace` for `domain === "qa_websites"` in place of the three old Pillar3 components, and update the sub-options in `navigation.ts`;
    - route Telegram callbacks `cm.*`/`cmp.*` to `telegram_flow.handle_callback` and `#cmp`/`#cmf` replies to `handle_text_reply`.
 4. **Finish Sprints 4-5:**

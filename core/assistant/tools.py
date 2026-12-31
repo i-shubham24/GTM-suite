@@ -194,7 +194,7 @@ def _label(wf: str) -> str:
 
 
 def t_communities_find_threads(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar3_qa.communities.finder import run_finder
+    from pillars.communities.communities.finder import run_finder
 
     res = run_finder(ctx.db, ctx.client_id, trigger="assistant", max_queries=_int(args, "max_queries", None, 0, 500))
     counts = res.get("counts", res) if isinstance(res, dict) else {}
@@ -278,7 +278,7 @@ def t_communities_list_replies(ctx: AssistantContext, args: dict[str, Any]) -> T
 
 
 def t_jobs_scan(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar1_listings.jobs_flow.sources import run_job_scan
+    from pillars.jobs.jobs_flow.sources import run_job_scan
 
     res = run_job_scan(ctx.db, ctx.client_id, trigger="assistant")
     counts = res.get("counts", {}) if isinstance(res, dict) else {}
@@ -316,7 +316,7 @@ def t_jobs_list_proposals(ctx: AssistantContext, args: dict[str, Any]) -> ToolRe
 
 
 def t_outbound_list_leads(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar4_outbound.outbound_flow.leads import list_leads
+    from pillars.outbound.outbound_flow.leads import list_leads
 
     res = list_leads(
         ctx.db, ctx.client_id,
@@ -337,7 +337,7 @@ def t_outbound_list_leads(ctx: AssistantContext, args: dict[str, Any]) -> ToolRe
 
 
 def t_outbound_campaign_status(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar4_outbound.outbound_flow.campaigns import list_campaigns
+    from pillars.outbound.outbound_flow.campaigns import list_campaigns
 
     camps = list_campaigns(ctx.db, ctx.client_id)
     items = [
@@ -350,7 +350,7 @@ def t_outbound_campaign_status(ctx: AssistantContext, args: dict[str, Any]) -> T
 
 
 def t_outbound_list_replies(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar4_outbound.outbound_flow.replies import list_replies_overview
+    from pillars.outbound.outbound_flow.replies import list_replies_overview
 
     res = list_replies_overview(ctx.db, ctx.client_id)
     replies = res.get("replies", [])
@@ -369,7 +369,7 @@ def t_outbound_list_replies(ctx: AssistantContext, args: dict[str, Any]) -> Tool
 
 
 def t_content_rank_topics(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar2_content.studio.topics import rank_topics
+    from pillars.content.studio.topics import rank_topics
 
     res = rank_topics(ctx.db, ctx.client_id, limit=_int(args, "limit", 10, 1, 20) or 10, trigger="assistant")
     topics = res.get("topics", [])
@@ -388,7 +388,7 @@ def t_content_rank_topics(ctx: AssistantContext, args: dict[str, Any]) -> ToolRe
 
 
 def t_content_list_scheduled(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar2_content.studio.composer import list_schedule
+    from pillars.content.studio.composer import list_schedule
 
     rows = list_schedule(ctx.db, ctx.client_id)
     upcoming = [r for r in rows if str(r.get("status", "")) not in ("published", "sent", "cancelled", "rejected")]
@@ -522,7 +522,7 @@ def t_money_overview(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
 
 
 def t_tenders_list_bids(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar4_outbound.tenders_flow.decisions import board_counts, list_bids
+    from pillars.tenders.decisions import board_counts, list_bids
 
     view = str(args.get("view") or "open")
     if view not in ("open", "decide", "preparing", "submitted", "skipped", "all"):
@@ -548,10 +548,10 @@ def t_tenders_list_bids(ctx: AssistantContext, args: dict[str, Any]) -> ToolResu
 
 
 def t_offline_overview(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
-    from pillar6_offline.partners import list_agencies
-    from pillar6_offline.qr import list_campaigns as list_qr
-    from pillar6_offline.shops import list_shops
-    from pillar6_offline.visits import list_visits
+    from pillars.offline.partners import list_agencies
+    from pillars.offline.qr import list_campaigns as list_qr
+    from pillars.offline.shops import list_shops
+    from pillars.offline.visits import list_visits
 
     shops = list_shops(ctx.db, ctx.client_id, min_score=_int(args, "min_score", 0, 0, 10) or 0)
     due = list_visits(ctx.db, ctx.client_id, status="due")
@@ -621,7 +621,7 @@ def t_run_workflow_now(ctx: AssistantContext, args: dict[str, Any]) -> ToolResul
     if wf == "jobs_find_check":
         return t_jobs_scan(ctx, {})
     if wf == "content_results_reader":
-        from pillar2_content.studio.results import run_results_reader
+        from pillars.content.studio.results import run_results_reader
 
         out = run_results_reader(ctx.db, ctx.client_id, trigger="assistant")
         return ToolResult(text=_clean(out["summary"]), title=_label(wf), data={"checked": len(out["checked"]), "warnings": out["warnings"][:5]}, nav={"domain": "content", "subOption": "calendar"})

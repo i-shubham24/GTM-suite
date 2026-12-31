@@ -88,7 +88,7 @@ async def calcom_booking_webhook(
 @router.post("/outbound-reply")
 def outbound_reply_webhook(payload: OutboundReplyWebhookIn, db: Session = Depends(get_db)) -> dict[str, Any]:
     """Classify an outbound email reply and enforce instant unsubscribe suppression or CRM deal promotion."""
-    from pillar4_outbound.outbound_flow.replies import handle_outbound_reply
+    from pillars.outbound.outbound_flow.replies import handle_outbound_reply
 
     res = handle_outbound_reply(
         db,
@@ -139,7 +139,7 @@ async def telegram_callback_webhook(request: Request, db: Session = Depends(get_
             user = teammate_by_chat(db, chat_id)
             if user is None:
                 return {"ok": False, "rejected": True, "reason": "This chat is not a teammate's chat."}
-            from pillar3_qa.communities.telegram_flow import handle_text_reply
+            from pillars.communities.communities.telegram_flow import handle_text_reply
 
             try:
                 res = handle_text_reply(db, str(message.get("text") or ""), reply_to, chat_id=chat_id, actor=f"telegram:{user.name}")
@@ -166,7 +166,7 @@ async def telegram_callback_webhook(request: Request, db: Session = Depends(get_
         sender_id = str((cb.get("from") or {}).get("id") or "")
         if user is None or ((user.telegram_user_id or "").strip() and sender_id != user.telegram_user_id.strip()):
             return {"ok": False, "rejected": True, "reason": "This chat is not allowed to approve items."}
-        from pillar3_qa.communities.telegram_flow import handle_callback
+        from pillars.communities.communities.telegram_flow import handle_callback
 
         try:
             res = handle_callback(db, data, chat_id=chat_id, client_id=user.client_id or None, actor=f"telegram:{user.name}")

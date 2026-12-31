@@ -17,13 +17,13 @@ from core.db.connection import get_db
 from core.db.models import DraftRecord, EntityRecord, FindRecord, InboxItemRecord, OpportunityRecord
 from core.models.scope import scoped_select
 from dashboard.api.auth import require_auth
-from pillar1_listings.jobs_flow import metrics as met
-from pillar1_listings.jobs_flow import profiles as prof
-from pillar1_listings.jobs_flow import proposals as prop
-from pillar1_listings.jobs_flow import sources as src
-from pillar1_listings.jobs_flow import team_tasks as tt
-from pillar1_listings.jobs_flow.common import PILLAR, get_settings, iso, platform_label, save_settings
-from pillar1_listings.jobs_flow.scoring import BAND_LABELS
+from pillars.jobs.jobs_flow import metrics as met
+from pillars.jobs.jobs_flow import profiles as prof
+from pillars.jobs.jobs_flow import proposals as prop
+from pillars.jobs.jobs_flow import sources as src
+from pillars.jobs.jobs_flow import team_tasks as tt
+from pillars.jobs.jobs_flow.common import PILLAR, get_settings, iso, platform_label, save_settings
+from pillars.jobs.jobs_flow.scoring import BAND_LABELS
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 

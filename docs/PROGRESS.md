@@ -21,7 +21,7 @@ Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "W
 | 6 | **Communities (Q&A)**, founder's pillar | ✅ | 95 | **yes (3. Communities)** | Founder | Check scheduler tick + Telegram `cm.*` callback routing; try with a real Brave/Tavily key |
 | 7-8 | Content machine: topics, competitors, scripts, video, composer, Postiz, results, pause rules | ✅ | 95 | yes (2. Content + routes `content_v2`) | Jaskirat | Full `studio` + `media` + pause rules + `ContentWorkspace` UI + `video_service/start.ps1` + scheduler hook; still needs live Postiz/YouTube keys + real MP4 week test |
 | 9 | Money & reporting: Monday report, stale deals, AMC renewals, commissions, case studies | ✅ | 95 | yes (Website & Portfolio → 1. Cash Flow & Services; Deals → Follow-ups & Renewals; routes `money`) | | `core/money/*` + `MoneyWorkspace` UI (Overview, Follow-ups, Commissions, Reports, Case studies) + scheduler hook (Mon 09:00 report per recipient TZ, daily stale/renewal/proposal check, monthly commission rows + 1st-of-month payout reminder; pause flags + Stop-all-sending respected). Real: all numbers from DB queries, ledger, drafts in Inbox (L2, sends only via inbox_service). Practice: Telegram delivery logged when no bot token; case-study publish is a manual hand-off (send_mode `not_sent`). Left: enter tool costs + AMC renewal dates on real deals; check the first live Monday report on Telegram |
-| 10 | Tenders + Offline | ✅ | 90 | yes (Tenders: Found Bids, Bid Packs & Deadlines, Results; Offline: QR Campaigns, Local Shops & Route, Visit Log, Referrals, Agency Partners; routes `tenders_v2`, `offline_v2`) | | `pillar4_outbound/tenders_flow/` (GeM/CPPP pull, PDF reader, Bid/Skip, deadline reminders) + `pillar6_offline/` (QR, shops, visits, referrals, partners) + `TendersWorkspace`/`OfflineWorkspace` UI. GeM submission stays L1 (a human clicks). Left: Apify + Google Places keys, GeM seller registration, first real bid |
+| 10 | Tenders + Offline | ✅ | 90 | yes (Tenders: Found Bids, Bid Packs & Deadlines, Results; Offline: QR Campaigns, Local Shops & Route, Visit Log, Referrals, Agency Partners; routes `tenders_v2`, `offline_v2`) | | `pillars/tenders/` (GeM/CPPP pull, PDF reader, Bid/Skip, deadline reminders) + `pillars/offline/` (QR, shops, visits, referrals, partners) + `TendersWorkspace`/`OfflineWorkspace` UI. GeM submission stays L1 (a human clicks). Left: Apify + Google Places keys, GeM seller registration, first real bid |
 | 11 | Usability per role + promote to L3 | 🟡 | 60 | yes (Assistant drawer, Today, Activity Log) | | `core/assistant/` tools with confirm-before-acting tokens (approve/reject/pause/send need a yes; kill switch respected), role-aware Today, workflow Activity Log (`/api/activity`). Replaces old orchestrator tests with `tests/assistant`. Left: promote helpers to L3 after real use |
 | 12 | Design applied to every screen (SugarCRM theme, keep LeftRail, dark frozen) | 🟡 | 70 | yes | | Theme applied to Today, CRM/Deals, Analytics, Journey, Offline & Portfolio, Money, Tenders, Offline, Assistant, Inbox, Partner portal, Settings panels. Left: check the remaining older screens in the browser |
 | Final | End-to-end test of everything | ⬜ | 0 | | | |
@@ -31,10 +31,10 @@ Status legend: ✅ done and reviewed · 🟡 partly built · ⬜ not started. "W
 | Piece | Where | Tests |
 |---|---|---|
 | UI kit (33 components) + `/ui-kit` preview + dark-mode freeze test | `dashboard/web/src/components/ui/`, `tests/design` | 15 |
-| Media toolkit + Remotion video service (real render verified) | `pillar2_content/media/`, `video_service/` | 69 |
+| Media toolkit + Remotion video service (real render verified) | `pillars/content/media/`, `video_service/` | 69 |
 | Gmail / Calendar / Google auth / Telegram signed buttons | `core/integrations/` | part of 67 |
-| Upwork/Fiverr alert parser (**needs real-email validation**) | `pillar1_listings/email_alerts.py` | part of 67 |
-| GeM tender PDF reader + vault match | `pillar4_outbound/tender_pdf.py` | part of 67 |
+| Upwork/Fiverr alert parser (**needs real-email validation**) | `pillars/jobs/email_alerts.py` | part of 67 |
+| GeM tender PDF reader + vault match | `pillars/tenders/tender_pdf.py` | part of 67 |
 
 ## Known failing tests (fix first)
 

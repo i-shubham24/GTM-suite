@@ -9,9 +9,9 @@ import pytest
 from core.config import get_settings
 from core.db import connection as db_conn
 from core.db.connection import build_engine, init_db
-from pillar1_listings import JobListing, ProposalDraft
-from pillar2_content import ContentDraftSpec, TrendTopic, VideoRenderConfig
-from pillar4_outbound import ColdCallBrief, EmailSequence, GeMTenderAlert, ProspectProfile
+from pillars.jobs import JobListing, ProposalDraft
+from pillars.content import ContentDraftSpec, TrendTopic, VideoRenderConfig
+from pillars.outbound import ColdCallBrief, EmailSequence, GeMTenderAlert, ProspectProfile
 
 
 def test_future_pillar_contracts_validate() -> None:

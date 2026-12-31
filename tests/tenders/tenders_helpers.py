@@ -28,7 +28,7 @@ def seed_vault(db: Session, cid: str = CID, *, turnover: float = 4_000_000, year
 
 
 def pulled(db: Session, cid: str = CID, now: datetime = NOW) -> dict[str, Any]:
-    from pillar4_outbound.tenders_flow.sources import run_tender_pull
+    from pillars.tenders.sources import run_tender_pull
 
     out = run_tender_pull(db, cid, now=now, prefer_real_ai=False)
     db.commit()
@@ -36,7 +36,7 @@ def pulled(db: Session, cid: str = CID, now: datetime = NOW) -> dict[str, Any]:
 
 
 def find_id(db: Session, bid: str, cid: str = CID) -> int:
-    from pillar4_outbound.tenders_flow.sources import find_by_bid
+    from pillars.tenders.sources import find_by_bid
 
     f = find_by_bid(db, cid, bid)
     assert f is not None, bid

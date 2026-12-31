@@ -40,9 +40,9 @@ from core.db.models import (
 )
 from core.workflow.accuracy import set_stop_all_sending
 from dashboard.api.routes.outbound_v2 import router as outbound_router
-from pillar4_outbound import mailer
-from pillar4_outbound.outbound_flow.calls import get_or_generate_call_brief, list_call_queue, log_call_outcome
-from pillar4_outbound.outbound_flow.campaigns import (
+from pillars.outbound import mailer
+from pillars.outbound.outbound_flow.calls import get_or_generate_call_brief, list_call_queue, log_call_outcome
+from pillars.outbound.outbound_flow.campaigns import (
     approve_campaign_email,
     batch_approve_campaign,
     create_campaign,
@@ -51,20 +51,20 @@ from pillar4_outbound.outbound_flow.campaigns import (
     list_campaign_queue,
     run_campaign_followups,
 )
-from pillar4_outbound.outbound_flow.common import SAMPLE_SIZE
-from pillar4_outbound.outbound_flow.icp import delete_icp, get_icp, list_icps, save_icp, to_apollo_params
-from pillar4_outbound.outbound_flow.leads import list_leads, pull_and_verify_leads
-from pillar4_outbound.outbound_flow.replies import (
+from pillars.outbound.outbound_flow.common import SAMPLE_SIZE
+from pillars.outbound.outbound_flow.icp import delete_icp, get_icp, list_icps, save_icp, to_apollo_params
+from pillars.outbound.outbound_flow.leads import list_leads, pull_and_verify_leads
+from pillars.outbound.outbound_flow.replies import (
     add_suppression,
     classify_reply,
     handle_outbound_reply,
     list_suppression,
 )
-from pillar4_outbound.outbound_flow.sequences import OPT_OUT_RE, validate_email_step
+from pillars.outbound.outbound_flow.sequences import OPT_OUT_RE, validate_email_step
 
 CID = "assignxperts"
 OTHER = "humble_solutions"
-FIXTURES_DIR = Path(__file__).resolve().parents[2] / "pillar4_outbound" / "outbound_flow" / "fixtures"
+FIXTURES_DIR = Path(__file__).resolve().parents[2] / "pillars" / "outbound" / "outbound_flow" / "fixtures"
 
 
 @pytest.fixture()
@@ -91,9 +91,9 @@ def test_smtplib_completely_unused_and_mailer_safe(db: Session, monkeypatch: pyt
     with pytest.raises(RuntimeError, match="Raw SMTP sending is removed"):
         mailer.send_raw_smtp()
 
-    # Check source files in pillar4_outbound/outbound_flow and mailer.py do not import smtplib
-    flow_dir = Path(__file__).resolve().parents[2] / "pillar4_outbound" / "outbound_flow"
-    for py_file in [*flow_dir.glob("*.py"), Path(__file__).resolve().parents[2] / "pillar4_outbound" / "mailer.py"]:
+    # Check source files in pillars/outbound/outbound_flow and mailer.py do not import smtplib
+    flow_dir = Path(__file__).resolve().parents[2] / "pillars" / "outbound" / "outbound_flow"
+    for py_file in [*flow_dir.glob("*.py"), Path(__file__).resolve().parents[2] / "pillars" / "outbound" / "mailer.py"]:
         assert "smtplib" not in py_file.read_text(encoding="utf-8")
 
 

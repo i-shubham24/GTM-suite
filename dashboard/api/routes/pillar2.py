@@ -27,11 +27,11 @@ from core.db.models import (
     ContentTrend,
 )
 from dashboard.api.auth import require_auth
-from pillar2_content.competitor_decoder import CompetitorDecoder, CompetitorVideoSample
-from pillar2_content.interfaces import ContentDraftSpec, TrendTopic, VideoRenderConfig
-from pillar2_content.researcher import ContentResearcher
-from pillar2_content.script_studio import ScriptStudio
-from pillar2_content.video_producer import VideoProducer
+from pillars.content.competitor_decoder import CompetitorDecoder, CompetitorVideoSample
+from pillars.content.interfaces import ContentDraftSpec, TrendTopic, VideoRenderConfig
+from pillars.content.researcher import ContentResearcher
+from pillars.content.script_studio import ScriptStudio
+from pillars.content.video_producer import VideoProducer
 
 router = APIRouter(prefix="/api/pillar2", tags=["pillar2"])
 

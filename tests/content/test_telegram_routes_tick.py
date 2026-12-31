@@ -14,9 +14,9 @@ from core.db.connection import get_db
 from core.db.models import RunRecord
 from core.integrations.telegram_bot import sign_callback
 from dashboard.api.routes.content_v2 import router
-from pillar2_content.studio import composer as cmp
-from pillar2_content.studio import telegram as tg
-from pillar2_content.studio.scheduled import run_content_tick
+from pillars.content.studio import composer as cmp
+from pillars.content.studio import telegram as tg
+from pillars.content.studio.scheduled import run_content_tick
 
 
 def _btn(action: str, sid: int) -> str:

@@ -1211,14 +1211,14 @@ Status after the v2 re-audit of `b1312fe`: ✅ fixed and verified · 🟡 partly
 |---|---|---|---|---|
 | 1 | High | Silent fallback to mock AI with confident 9/10 scores and no on-screen warning | `core/llm/router.py`, UI | 🟡 banner + chips added; the old router path still gives 9/10 to ordinary coding questions; new runner falls back silently on real-call errors |
 | 2 | High | Autopilot inserts hard-coded fake companies and a fake GeM tender into the Inbox, under the wrong client | `core/agent/orchestrator.py` | ✅ |
-| 3 | High | Competitor decoder invents a 32k-view "4× outlier" with a fake URL | `pillar2_content/competitor_decoder.py` | ✅ |
+| 3 | High | Competitor decoder invents a 32k-view "4× outlier" with a fake URL | `pillars/content/competitor_decoder.py` | ✅ |
 | 4 | High | "Publish" marks content published even when nothing was posted | `dashboard/api/routes/pillar2.py` | ✅ (now `handed_off`) |
 | 5 | High | "GeM discover" is a Google News search; deadline = article date; colliding IDs | `dashboard/api/routes/pillar4.py` | ❌ old route unchanged (now 429); real Apify connector exists only in the new runner |
-| 6 | Medium | HN/StackExchange/News labelled as LinkedIn/Quora/Substack | `pillar3_qa/live_finder.py` | ✅ |
-| 7 | Medium | Remotive/HN full-time jobs labelled as Upwork/Toptal | `pillar1_listings/feed_watcher.py` | ✅ |
+| 6 | Medium | HN/StackExchange/News labelled as LinkedIn/Quora/Substack | `pillars/communities/live_finder.py` | ✅ |
+| 7 | Medium | Remotive/HN full-time jobs labelled as Upwork/Toptal | `pillars/jobs/feed_watcher.py` | ✅ |
 | 8 | Medium | YouTube outlier baseline hard-coded to 5,000 | `dashboard/api/routes/pillar2.py` | ✅ |
 | 9 | Medium | Post-cap reads Humble Solutions settings for every client | `core/approvals/service.py` | ✅ |
-| 10 | Medium | Reddit RSS/JSON adapter dead | `pillar3_qa/adapters/reddit.py` | ✅ disabled with warning |
+| 10 | Medium | Reddit RSS/JSON adapter dead | `pillars/communities/adapters/reddit.py` | ✅ disabled with warning |
 | 11 | Medium | Reddit URL capture returns an empty body | `core/browser/crawler.py` | ❌ |
 | 12 | Medium | Background worker covers only Communities | `workers/scheduler.py` | 🟡 covers 4 of 8 workflows, ignores schedules, still runs the old scan too |
 | 13 | Low | Outbound send uses raw SMTP | `dashboard/api/routes/pillar4.py` | ❌ |

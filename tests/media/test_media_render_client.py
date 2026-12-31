@@ -7,8 +7,8 @@ import httpx
 import pytest
 from media_fakes import FakeResponse, Recorder
 
-from pillar2_content.media.models import CaptionWord, VideoProps
-from pillar2_content.media.render_client import (
+from pillars.content.media.models import CaptionWord, VideoProps
+from pillars.content.media.render_client import (
     PracticeRenderClient,
     RenderClient,
     composition_for,

@@ -20,11 +20,11 @@ from core.db.connection import get_db
 from core.db.models import EntityRecord, RunRecord
 from core.models.scope import scoped_select
 from dashboard.api.auth import require_auth
-from pillar4_outbound.tenders_flow import decisions as dec
-from pillar4_outbound.tenders_flow import reader as rd
-from pillar4_outbound.tenders_flow import reminders as rem
-from pillar4_outbound.tenders_flow import sources as src
-from pillar4_outbound.tenders_flow.common import (
+from pillars.tenders import decisions as dec
+from pillars.tenders import reader as rd
+from pillars.tenders import reminders as rem
+from pillars.tenders import sources as src
+from pillars.tenders.common import (
     PULL_RUN,
     REMIND_RUN,
     get_settings,

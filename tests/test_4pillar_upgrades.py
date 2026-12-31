@@ -13,7 +13,7 @@ from core.db import connection as db_conn
 from core.db.connection import build_engine, init_db
 from core.db.models import QASetting
 from dashboard.api.main import create_app
-from pillar1_listings.feed_watcher import PlatformFeedWatcher
+from pillars.jobs.feed_watcher import PlatformFeedWatcher
 from workers.scheduler import GTMWorker
 
 
@@ -44,7 +44,7 @@ def test_four_pillar_upgrades_end_to_end(
     </channel></rss>"""
 
     monkeypatch.setattr(
-        "pillar1_listings.feed_watcher.httpx.get",
+        "pillars.jobs.feed_watcher.httpx.get",
         lambda *a, **kw: SimpleNamespace(
             text=sample_rss,
             json=lambda: {"jobs": [], "hits": []},

@@ -35,7 +35,7 @@ from core.integrations.types import IntegrationError
 from core.models.scope import require_client_id, scoped_select
 from core.team.service import list_teammates, own_addresses, own_domains
 from core.workflow.gates import PERSONAL_MAIL_DOMAINS
-from pillar1_listings.email_alerts import parse_gmail_message
+from pillars.jobs.email_alerts import parse_gmail_message
 
 AUTOMATED_SENDER = re.compile(r"(no-?reply|do-?not-?reply|mailer-daemon|notifications?@|newsletter|bounce|postmaster|billing@|invoice)", re.I)
 LEAD_CUES = re.compile(
@@ -188,7 +188,7 @@ def classify_and_handle(
 
     alert = parse_gmail_message(msg)
     if alert.kind != "not_a_job_alert":
-        from pillar1_listings.email_alerts import ingest_alert_messages
+        from pillars.jobs.email_alerts import ingest_alert_messages
 
         ingest_res = ingest_alert_messages(db, cid, [msg], origin=origin, trigger="gmail")
         return "job_alert", {

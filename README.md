@@ -4,19 +4,42 @@
 
 Multi-pillar Go-To-Market automation suite supporting **Humble Solutions** (Tech/AMC, White-Label Agency 20% Partner Program, SEO/SMM/Performance Marketing) and **AssignXperts / AssignX** (Pillar 4 Outbound & GeM Contracts).
 
-## Monorepo Architecture
-- **`research/`**: GTM intelligence, ICP matrix, channel playbooks, LLM unit economics, and deployment ADR.
-- **`skills/`**: Lean domain-specific AI skills (`qa_intent_filter`, `humble_reply_writer`, `assignx_site_auditor`, `content_hook_writer`, `competitor_outlier_decoder`).
-- **`config/`**: Editable entity YAML knowledge bases (`humble_solutions.yaml`, `assignxperts.yaml`), LLM routing (`routing.yaml`), and Pillar 3 sources (`pillar3_sources.yaml`).
-- **`core/`**: Shared Knowledge Base, WAL-mode SQLite DB, Gemini (`1–10` triage, `>= 7`) + Claude router, Central CRM + Cal.com webhook + 20% Partner Portal, and 1-click Approval Desk service.
-- **`pillar3_qa/`**: Real-time Q/A & Community Agent (Reddit, Discord, Substack RSS, Quora/LinkedIn/FB capture, Weekly Substack Digest).
-- **`pillar2_content/`**: Content Engine (`ContentResearcher`, `CompetitorDecoder`, `ScriptStudio`, `VideoProducer` for local FFmpeg/Whisper & ElevenLabs/HeyGen + Postiz).
-- **`pillar4_outbound/`**: AssignXperts / AssignX Outbound Enricher, Cold Email & Call Brief Studio, GeM Portal monitor.
-- **`pillar1_listings/`**: Upwork / Fiverr / Freelancer / Toptal job scorer & AMC-upsell proposal drafter.
-- **`workers/`**: 24/7 15-minute polling worker (`python cli.py worker`).
-- **`dashboard/api/` & `dashboard/web/`**: FastAPI backend + Next.js (App Router + Tailwind) Admin Control Plane (`/`) and scoped Agency Partner Portal (`/partner`).
-- **`conversion_hub/` & `assets/cosell_kit/`**: 30-day UTM/partner attribution JS tracker, Cal.com event configs, and downloadable Partner Co-Sell Kit.
-- **`deploy/` & `.github/workflows/`**: Oracle Cloud + Cloudflare Tunnel Docker Compose stack and GitHub Actions CI/CD auto-redeploy.
+## Repository layout
+
+```
+GTM-suite/
+├── cli.py                 # entry point: serve, worker, eval-helpers, label-export/import, migrate-*
+├── pyproject.toml         # Python package + dependencies (pip install -e ".[dev]")
+├── Makefile               # make serve / worker / test shortcuts
+├── core/                  # shared engine: config, DB models, workflow engine, AI runner,
+│                          #   connectors, CRM, money, team, assistant, jobs runner
+├── pillars/               # one package per GTM pillar
+│   ├── jobs/              #   1. Get listed & win jobs (Upwork / Fiverr / Freelancer)
+│   ├── content/           #   2. Content (topics, scripts, video toolkit, posting, results)
+│   ├── communities/       #   3. Communities (Reddit / Quora / forum buyer questions)
+│   ├── outbound/          #   4. Outbound (ICP, leads, sequences, replies, calls, GeM monitor)
+│   ├── tenders/           #   5. Govt tenders (GeM / CPPP bids, PDF reader, deadlines)
+│   └── offline/           #   6. Offline & partners (QR, local shops, visits, agencies)
+├── helpers/               # AI helpers: prompt.md + schema.py + examples / holdout sets each
+├── workers/               # scheduler (24/7 worker: python cli.py worker)
+├── dashboard/
+│   ├── api/               # FastAPI backend (routes/, schemas, auth)
+│   └── web/               # Next.js admin app (/) and partner portal (/partner)
+├── config/                # client profiles (entities/), model routing, Pillar 3 sources
+├── resources/             # files the app serves or reads at runtime
+│   ├── skills/            #   markdown skill prompts
+│   ├── cosell_kit/        #   downloadable partner co-sell kit
+│   └── conversion_hub/    #   UTM tracker + Cal.com event configs
+├── video_service/         # Node + Remotion render server
+├── requirements/          # optional extras: media.txt, integrations.txt
+├── deploy/                # Dockerfiles, docker-compose, Caddy, Cloudflare tunnel
+├── scripts/               # start-*.ps1 / start-*.sh helpers
+├── tests/                 # pytest suite (per-pillar folders + cross-cutting tests)
+└── docs/                  # TEAM_GUIDE, PROGRESS, MASTER_PLAN, research/
+```
+
+Pillar keys such as `pillar3_qa` still appear as stored data values (database rows,
+`config/entities/*.yaml`, `config/routing.yaml`). They are labels, not folder names.
 
 ## Quick Start (Local Dev)
 

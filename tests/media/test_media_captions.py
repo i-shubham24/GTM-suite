@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from pillar2_content.media import captions as cap
-from pillar2_content.media.captions import (
+from pillars.content.media import captions as cap
+from pillars.content.media.captions import (
     EstimatedCaptions,
     FasterWhisperCaptions,
     WhisperXCaptions,
@@ -19,7 +19,7 @@ from pillar2_content.media.captions import (
     select_caption_engine,
     words_to_srt,
 )
-from pillar2_content.media.models import CaptionWord
+from pillars.content.media.models import CaptionWord
 
 SCRIPT = "Ask for a live project. Ask who writes the code, every day."
 

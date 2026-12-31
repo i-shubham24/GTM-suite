@@ -313,7 +313,7 @@ def test_legacy_tables_migrate_into_core_tables(tmp_path: Path) -> None:
 
 
 def test_communities_scan_writes_only_core_tables(isolated_db: Session) -> None:
-    from pillar3_qa.pipeline import Pillar3Pipeline
+    from pillars.communities.pipeline import Pillar3Pipeline
 
     Pillar3Pipeline(force_llm_mode="mock").run_scan(isolated_db, fixtures_only=True)
     assert not inspect(isolated_db.get_bind()).has_table("qa_opportunities")

@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from pillar2_content.interfaces import ContentDraftSpec
-from pillar2_content.media._util import write_silent_wav
-from pillar2_content.media.autocut import PracticeCutter
-from pillar2_content.media.broll import BRollFinder, PracticeBRoll
-from pillar2_content.media.captions import EstimatedCaptions
-from pillar2_content.media.models import (
+from pillars.content.interfaces import ContentDraftSpec
+from pillars.content.media._util import write_silent_wav
+from pillars.content.media.autocut import PracticeCutter
+from pillars.content.media.broll import BRollFinder, PracticeBRoll
+from pillars.content.media.captions import EstimatedCaptions
+from pillars.content.media.models import (
     BRollAsset,
     BRollSearchResult,
     CaptionResult,
@@ -17,14 +17,14 @@ from pillar2_content.media.models import (
     RenderResult,
     VoiceResult,
 )
-from pillar2_content.media.pipeline import (
+from pillars.content.media.pipeline import (
     MediaAdapters,
     build_video,
     segments_from_words,
     spoken_text,
 )
-from pillar2_content.media.render_client import PracticeRenderClient
-from pillar2_content.media.voice import PracticeVoice
+from pillars.content.media.render_client import PracticeRenderClient
+from pillars.content.media.voice import PracticeVoice
 
 SCRIPT = "Ask for a live project you can click. Ask who writes the code day to day."
 

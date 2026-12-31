@@ -19,7 +19,7 @@ TRAPS = [
 
 
 def test_prefilter_catches_traps_and_rescues_contract_roles() -> None:
-    from pillar1_listings.jobs_flow.scoring import prefilter
+    from pillars.jobs.jobs_flow.scoring import prefilter
 
     for title, body, cat in TRAPS:
         r = prefilter(title, body)
@@ -30,7 +30,7 @@ def test_prefilter_catches_traps_and_rescues_contract_roles() -> None:
 
 
 def test_traps_score_at_most_3_and_good_fits_reach_the_list(db: Session) -> None:
-    from pillar1_listings.jobs_flow.scoring import score_job
+    from pillars.jobs.jobs_flow.scoring import score_job
 
     for title, body, _ in TRAPS:
         assert score_job(db, CID, {"title": title, "body": body}, prefer_real=False).score <= 3
@@ -45,7 +45,7 @@ def test_traps_score_at_most_3_and_good_fits_reach_the_list(db: Session) -> None
 
 
 def test_signals_lower_risky_clients() -> None:
-    from pillar1_listings.jobs_flow.scoring import job_signals
+    from pillars.jobs.jobs_flow.scoring import job_signals
 
     s = job_signals({"budget_type": "hourly", "budget_max": 8, "client_region": "Mars", "client_payment_verified": False}, ["US"])
     assert s.adjust == -2 and len(s.red_flags) == 3
@@ -60,7 +60,7 @@ def test_scan_labels_platforms_honestly_dedupes_and_keeps_bad_fit_rejection(db: 
     assert all(f.raw_json["platform_label"] != "Upwork" for f in finds)
     # Labelled practice set: every bad fit (expected <= 3) must be skipped, every great fit (>= 8) qualified.
     import json
-    from pillar1_listings.jobs_flow.sources import JOBS_FIXTURE
+    from pillars.jobs.jobs_flow.sources import JOBS_FIXTURE
 
     labels = {r["external_id"]: r["expected_score"] for r in map(json.loads, JOBS_FIXTURE.read_text(encoding="utf-8").splitlines()) if r["target_client"] == CID}
     bad = good = bad_ok = good_ok = 0
@@ -81,7 +81,7 @@ def test_scan_labels_platforms_honestly_dedupes_and_keeps_bad_fit_rejection(db: 
 
 
 def test_upwork_and_fiverr_alert_ingest_creates_finds_and_dedupes(db: Session) -> None:
-    from pillar1_listings.jobs_flow.sources import ingest_alert_messages
+    from pillars.jobs.jobs_flow.sources import ingest_alert_messages
 
     out = ingest_alert_messages(db, CID, alert_messages(), prefer_real_ai=False)
     db.commit()
@@ -111,8 +111,8 @@ def test_paused_workflow_skips_scan(db: Session) -> None:
 def test_email_alerts_module_ingest_and_gmail_buffer_drain(db: Session) -> None:
     from pathlib import Path
     from core.db.models import MailIngestRecord
-    from pillar1_listings import email_alerts as ea
-    from pillar1_listings.jobs_flow.sources import ingest_pending_gmail_alerts
+    from pillars.jobs import email_alerts as ea
+    from pillars.jobs.jobs_flow.sources import ingest_pending_gmail_alerts
 
     eml_dir = Path(__file__).resolve().parents[1] / "integrations" / "fixtures" / "emails"
     raw_upwork = (eml_dir / "upwork_alert_multi.eml").read_bytes()
@@ -162,7 +162,7 @@ def test_email_alerts_module_ingest_and_gmail_buffer_drain(db: Session) -> None:
 
 def test_freelancer_live_connector_path(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     from core.connectors.real import FreelancerRealConnector
-    from pillar1_listings.jobs_flow import sources
+    from pillars.jobs.jobs_flow import sources
 
     class _FakeResp:
         def raise_for_status(self) -> None:

@@ -37,7 +37,7 @@ from dashboard.api.schemas import (
     PartnerLoginRequest,
 )
 
-COSELL_KIT_DIR = BASE_DIR / "assets" / "cosell_kit"
+COSELL_KIT_DIR = BASE_DIR / "resources" / "cosell_kit"
 
 admin_partners_router = APIRouter(prefix="/api/partners", tags=["partners-admin"])
 portal_router = APIRouter(prefix="/api/partner-portal", tags=["partner-portal"])

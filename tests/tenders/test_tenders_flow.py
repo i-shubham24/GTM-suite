@@ -78,9 +78,9 @@ class _FakeRunner:
 
 
 def test_regex_hits_never_overridden_by_ai(db: Session) -> None:
-    from pillar4_outbound.tenders_flow.reader import ai_fallback, hit_dict
-    from pillar4_outbound.tenders_flow.sources import load_practice_bids
-    from pillar4_outbound.tender_pdf import parse_tender_text
+    from pillars.tenders.reader import ai_fallback, hit_dict
+    from pillars.tenders.sources import load_practice_bids
+    from pillars.tenders.tender_pdf import parse_tender_text
 
     pages = load_practice_bids(CID, NOW)[0]["document_pages"]
     fields = parse_tender_text(pages)
@@ -100,7 +100,7 @@ def test_regex_hits_never_overridden_by_ai(db: Session) -> None:
     seed_vault(db)
     pulled(db)
     f = db.get(FindRecord, find_id(db, "GEM/2026/B/7154021"))
-    from pillar4_outbound.tenders_flow.reader import read_and_check
+    from pillars.tenders.reader import read_and_check
 
     read_and_check(db, CID, f, now=NOW, prefer_real_ai=True, runner=runner)
     fields_now = db.get(FindRecord, f.id).raw_json["fields"]
@@ -109,7 +109,7 @@ def test_regex_hits_never_overridden_by_ai(db: Session) -> None:
 
 
 def test_ai_fills_only_missing_fields_with_a_real_quote(db: Session) -> None:
-    from pillar4_outbound.tenders_flow.reader import ai_fallback
+    from pillars.tenders.reader import ai_fallback
 
     pages = ["Tender notice\nLast day to apply is 20-01-2027 at 3 PM sharp\nWork: website upkeep"]
     runner = _FakeRunner({"bid_number": "GEM/2026/B/9999999", "deadline": "2027-01-20T15:00:00", "deadline_quote": "Last day to apply is 20-01-2027", "checks": [
@@ -125,7 +125,7 @@ def test_ai_fills_only_missing_fields_with_a_real_quote(db: Session) -> None:
 
 
 def test_bid_skip_flow_and_manual_submit(db: Session) -> None:
-    from pillar4_outbound.tenders_flow import decisions as d
+    from pillars.tenders import decisions as d
 
     seed_vault(db)
     pulled(db)
@@ -157,7 +157,7 @@ def test_bid_skip_flow_and_manual_submit(db: Session) -> None:
 
 
 def test_results_and_pricing_intel(db: Session) -> None:
-    from pillar4_outbound.tenders_flow import decisions as d
+    from pillars.tenders import decisions as d
 
     seed_vault(db)
     pulled(db)
@@ -175,7 +175,7 @@ def test_results_and_pricing_intel(db: Session) -> None:
 
 
 def test_reminders_t7_t3_t1_idempotent_and_overdue(db: Session) -> None:
-    from pillar4_outbound.tenders_flow.reminders import run_reminders
+    from pillars.tenders.reminders import run_reminders
 
     seed_vault(db)
     pulled(db)
@@ -206,7 +206,7 @@ def test_reminders_t7_t3_t1_idempotent_and_overdue(db: Session) -> None:
 
 
 def test_tick_pulls_at_slots_and_respects_active_pillars(db: Session) -> None:
-    from pillar4_outbound.tenders_flow.reminders import run_tenders_tick
+    from pillars.tenders.reminders import run_tenders_tick
 
     first = run_tenders_tick(db, CID, NOW)  # 09:30 IST: the 08:00 slot has started
     assert first["pull"] and first["pull"]["counts"]["new_bids"] == 6
@@ -221,7 +221,7 @@ def test_tick_pulls_at_slots_and_respects_active_pillars(db: Session) -> None:
 
 
 def test_client_isolation(db: Session) -> None:
-    from pillar4_outbound.tenders_flow import decisions as d
+    from pillars.tenders import decisions as d
 
     seed_vault(db)
     pulled(db)
@@ -232,8 +232,8 @@ def test_client_isolation(db: Session) -> None:
 
 
 def test_attach_text_rereads_and_vault_recheck(db: Session) -> None:
-    from pillar4_outbound.tenders_flow.reader import add_vault_document, recheck_all, reread
-    from pillar4_outbound.tenders_flow.sources import add_manual_bid
+    from pillars.tenders.reader import add_vault_document, recheck_all, reread
+    from pillars.tenders.sources import add_manual_bid
 
     res = add_manual_bid(db, CID, {"bid_number": "gem/2026/b/7000001", "title": "Portal AMC", "deadline": "2027-01-20 15:00"}, now=NOW)
     f = db.get(FindRecord, res["find_id"])

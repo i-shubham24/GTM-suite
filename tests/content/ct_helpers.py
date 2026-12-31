@@ -38,25 +38,25 @@ class FakePostiz:
 
 
 def use_postiz(monkeypatch: Any, fake: FakePostiz) -> None:
-    from pillar2_content.studio import composer
+    from pillars.content.studio import composer
 
     monkeypatch.setattr(composer, "resolve_connector", lambda db, cid, service: fake)
 
 
 def account(db: Session, platform: str = "linkedin", cid: str = CID, handle: str = "@humble") -> int:
-    from pillar2_content.studio.composer import add_account
+    from pillars.content.studio.composer import add_account
 
     return add_account(db, cid, {"platform": platform, "handle": handle, "label": f"{platform} main"}).id
 
 
 def topic(db: Session, cid: str = CID) -> Any:
-    from pillar2_content.studio.topics import list_topics, rank_topics
+    from pillars.content.studio.topics import list_topics, rank_topics
 
     rank_topics(db, cid, prefer_real=False)
     return list_topics(db, cid)[0]
 
 
 def draft_for(db: Session, account_ids: list[int], text: str = "Root cause first, then a checklist so the fix stays fixed.", cid: str = CID, **extra: Any) -> Any:
-    from pillar2_content.studio.composer import save_draft
+    from pillars.content.studio.composer import save_draft
 
     return save_draft(db, cid, {"account_ids": account_ids, "text": text, "scheduled_for": future(), **extra})

@@ -9,9 +9,9 @@ from cq_helpers import CID, OTHER, make_watchlist
 from sqlalchemy.orm import Session
 
 from core.db.models import AlertRecord, FindRecord, InboxItemRecord, OpportunityRecord
-from pillar3_qa.communities import search as search_mod
-from pillar3_qa.communities.finder import budget_status, run_finder
-from pillar3_qa.communities.watchlists import create_target, update_settings
+from pillars.communities.communities import search as search_mod
+from pillars.communities.communities.finder import budget_status, run_finder
+from pillars.communities.communities.watchlists import create_target, update_settings
 
 
 def _finds(db: Session, cid: str = CID) -> list[FindRecord]:
@@ -122,7 +122,7 @@ class _FakeBrave:
 def test_real_mode_uses_brave_with_site_query_and_dates(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     make_watchlist(db, keywords=["shopify checkout"], phrase_variants=False)
     create_target(db, CID, {"platform": "reddit", "name": "shopify"})
-    monkeypatch.setattr("pillar3_qa.communities.finder.resolve_backend", lambda _db, _cid: search_mod.SearchBackend(mode="real", brave_key="test-key"))
+    monkeypatch.setattr("pillars.communities.communities.finder.resolve_backend", lambda _db, _cid: search_mod.SearchBackend(mode="real", brave_key="test-key"))
     monkeypatch.setattr(search_mod, "HttpClient", _FakeBrave)
     _FakeBrave.calls = []
     res = run_finder(db, CID, prefer_real_ai=False)
@@ -135,7 +135,7 @@ def test_real_mode_uses_brave_with_site_query_and_dates(db: Session, monkeypatch
 
 
 def test_brave_failure_falls_back_to_tavily(monkeypatch: pytest.MonkeyPatch) -> None:
-    from pillar3_qa.communities.watchlists import SearchQuery
+    from pillars.communities.communities.watchlists import SearchQuery
 
     class _Client(_FakeBrave):
         def get(self, *a: Any, **k: Any) -> _Resp:

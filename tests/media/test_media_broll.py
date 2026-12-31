@@ -4,7 +4,7 @@ import httpx
 import pytest
 from media_fakes import FakeResponse, Recorder
 
-from pillar2_content.media.broll import (
+from pillars.content.media.broll import (
     BRollFinder,
     PexelsBRoll,
     PixabayBRoll,
@@ -13,7 +13,7 @@ from pillar2_content.media.broll import (
     plan_broll_timeline,
     select_broll_finder,
 )
-from pillar2_content.media.models import BRollAsset, ScriptSegmentProps
+from pillars.content.media.models import BRollAsset, ScriptSegmentProps
 
 PEXELS_PAYLOAD = {
     "videos": [

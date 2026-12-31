@@ -32,7 +32,7 @@ def test_real_case_study_is_matched_when_available(db: Session, monkeypatch: pyt
 
 
 def test_validators_block_prices_and_missing_question() -> None:
-    from pillar1_listings.jobs_flow.proposals import validate_proposal
+    from pillars.jobs.jobs_flow.proposals import validate_proposal
 
     bad = validate_proposal(None, CID, "We can do it for $500. We also offer monthly maintenance.")
     codes = {v["code"] for v in bad.violations}
@@ -44,7 +44,7 @@ def test_validators_block_prices_and_missing_question() -> None:
 
 
 def test_manual_submit_creates_manual_send_and_is_idempotent(db: Session) -> None:
-    from pillar1_listings.jobs_flow import proposals as prop
+    from pillars.jobs.jobs_flow import proposals as prop
 
     scanned(db)
     item = proposal_item(db)
@@ -68,8 +68,8 @@ def test_manual_submit_creates_manual_send_and_is_idempotent(db: Session) -> Non
 
 
 def test_status_updates_and_win_rate_math(db: Session) -> None:
-    from pillar1_listings.jobs_flow import proposals as prop
-    from pillar1_listings.jobs_flow.team_tasks import list_tasks
+    from pillars.jobs.jobs_flow import proposals as prop
+    from pillars.jobs.jobs_flow.team_tasks import list_tasks
 
     scanned(db)
     ids = ["fl-90001", "fl-90002", "fl-90003", "fl-90007"]
@@ -100,7 +100,7 @@ def test_status_updates_and_win_rate_math(db: Session) -> None:
 
 
 def test_profiles_stay_within_char_limits_and_need_approval(db: Session) -> None:
-    from pillar1_listings.jobs_flow import profiles as prof
+    from pillars.jobs.jobs_flow import profiles as prof
 
     for platform, spec in prof.PLATFORM_SPECS.items():
         p = prof.draft_profile(db, CID, platform, prefer_real=False)
@@ -128,8 +128,8 @@ def test_profiles_stay_within_char_limits_and_need_approval(db: Session) -> None
 def test_monthly_health_tasks_are_idempotent(db: Session) -> None:
     from datetime import UTC, datetime
 
-    from pillar1_listings.jobs_flow.profiles import PLATFORM_SPECS, create_monthly_health_tasks
-    from pillar1_listings.jobs_flow.team_tasks import complete_task, list_tasks
+    from pillars.jobs.jobs_flow.profiles import PLATFORM_SPECS, create_monthly_health_tasks
+    from pillars.jobs.jobs_flow.team_tasks import complete_task, list_tasks
 
     now = datetime(2027, 1, 1, tzinfo=UTC)
     assert create_monthly_health_tasks(db, CID, now=now)["created"] == len(PLATFORM_SPECS)

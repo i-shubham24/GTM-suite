@@ -10,10 +10,10 @@ from ct_helpers import CID, FakePostiz, account, draft_for, topic, use_postiz
 from sqlalchemy.orm import Session
 
 from core.db.models import AlertRecord, InboxItemRecord, OutcomeRecord
-from pillar2_content.studio import composer as cmp
-from pillar2_content.studio import results as res
-from pillar2_content.studio import scripts as scr
-from pillar2_content.studio.common import parse_iso
+from pillars.content.studio import composer as cmp
+from pillars.content.studio import results as res
+from pillars.content.studio import scripts as scr
+from pillars.content.studio.common import parse_iso
 
 
 def _sent_post(db: Session, monkeypatch: pytest.MonkeyPatch, **extra: Any):

@@ -1,5 +1,5 @@
 // Shared prop contract for every composition.
-// The Python side (pillar2_content/media/render_client.py) builds exactly this shape.
+// The Python side (pillars/content/media/render_client.py) builds exactly this shape.
 // Keep both sides in sync: field names are camelCase here and in the JSON payload.
 
 export type CaptionWord = {

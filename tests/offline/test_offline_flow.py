@@ -15,7 +15,7 @@ from core.db.models import CRMDeal, InboundLead, OutboundLead, OutcomeRecord, Se
 
 
 def test_qr_campaign_png_scan_and_attribution(db: Session) -> None:
-    from pillar6_offline import qr
+    from pillars.offline import qr
 
     setup_landing(db)
     with pytest.raises(ValueError):
@@ -55,7 +55,7 @@ def test_qr_campaign_png_scan_and_attribution(db: Session) -> None:
 
 
 def test_qr_rate_limit() -> None:
-    from pillar6_offline import qr
+    from pillars.offline import qr
 
     qr.reset_rate_limits()
     verdicts = [qr.rate_check("ip:code", now=100.0 + i) for i in range(qr.HARD_LIMIT + 1)]
@@ -64,7 +64,7 @@ def test_qr_rate_limit() -> None:
 
 
 def test_qr_needs_active_pillar(db: Session) -> None:
-    from pillar6_offline import qr
+    from pillars.offline import qr
 
     with pytest.raises(PermissionError):
         qr.create_campaign(db, OTHER, {"name": "x", "landing_url": LANDING})
@@ -74,7 +74,7 @@ def test_qr_needs_active_pillar(db: Session) -> None:
 
 
 def test_shop_scoring_rules() -> None:
-    from pillar6_offline.shops import score_shop
+    from pillars.offline.shops import score_shop
 
     weak = {"website": "", "reviews": 5, "online_ordering": False, "rating": 3.5, "phone": "+91 98765 01001"}
     strong = {"website": "https://x.example", "reviews": 300, "online_ordering": True, "rating": 4.6, "phone": "1"}
@@ -88,7 +88,7 @@ def test_shop_scoring_rules() -> None:
 
 
 def test_find_shops_practice_dedupe_and_route_determinism(db: Session) -> None:
-    from pillar6_offline import shops as sh
+    from pillars.offline import shops as sh
 
     out = grocery(db)
     c = out["counts"]
@@ -116,8 +116,8 @@ def test_find_shops_practice_dedupe_and_route_determinism(db: Session) -> None:
 
 
 def test_visit_log_convert_to_deal_and_whatsapp_link_not_sent(db: Session) -> None:
-    from pillar6_offline import shops as sh
-    from pillar6_offline import visits as vs
+    from pillars.offline import shops as sh
+    from pillars.offline import visits as vs
 
     grocery(db)
     fid = shop_id(db, "practice-shop-001")
@@ -157,7 +157,7 @@ def test_visit_log_convert_to_deal_and_whatsapp_link_not_sent(db: Session) -> No
 
 
 def test_referral_codes_leads_and_reward_ledger(db: Session) -> None:
-    from pillar6_offline import referrals as ref
+    from pillars.offline import referrals as ref
 
     setup_landing(db)
     code = ref.create_code(db, CID, {"referrer_name": "Meera Textiles", "referrer_kind": "client", "reward_inr": 3000})
@@ -198,7 +198,7 @@ def test_referral_codes_leads_and_reward_ledger(db: Session) -> None:
 
 
 def test_agency_finder_creates_outbound_leads_once(db: Session) -> None:
-    from pillar6_offline import partners as agp
+    from pillars.offline import partners as agp
 
     out = agp.find_agencies(db, CID, area="Chandigarh")
     db.commit()
@@ -219,7 +219,7 @@ def test_agency_finder_creates_outbound_leads_once(db: Session) -> None:
 
 
 def test_visit_records_are_client_scoped(db: Session) -> None:
-    from pillar6_offline import visits as vs
+    from pillars.offline import visits as vs
 
     v = vs.log_visit(db, CID, {"shop_name": "Bansal Hardware", "phone": "9876501009", "status": "follow_up"})
     db.commit()

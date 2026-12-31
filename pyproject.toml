@@ -42,10 +42,7 @@ include = [
     "core*",
     "dashboard*",
     "helpers*",
-    "pillar1_listings*",
-    "pillar2_content*",
-    "pillar3_qa*",
-    "pillar4_outbound*",
+    "pillars*",
     "workers*",
 ]
 exclude = ["dashboard.web*", "tests*"]

@@ -303,7 +303,7 @@ class UnifiedJobRunner:
             c = sync_calendar(self.db, self.client_id, trigger="button")["counts"]
             return {"found": c["events"], "qualified": c["logged"], "skipped": 0, "drafted": c["briefs"], "in_inbox": 0}, []
         if workflow == "communities_finder":
-            from pillar3_qa.communities.finder import run_finder
+            from pillars.communities.communities.finder import run_finder
 
             run_finder(self.db, self.client_id, trigger="button")
             return {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}, ["Communities finder ran; see its own run row."]

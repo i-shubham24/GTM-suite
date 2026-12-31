@@ -14,15 +14,15 @@ from core.db.models import (
     OpportunityRecord,
     SubstackDigest,
 )
-from pillar3_qa.communities import capture as cap
-from pillar3_qa.communities import digest as dig
-from pillar3_qa.communities import manual_round as mr
-from pillar3_qa.communities import metrics as met
-from pillar3_qa.communities import replies as rep
-from pillar3_qa.communities import telegram_flow as tg
-from pillar3_qa.communities import tracker as trk
-from pillar3_qa.communities.common import utcnow
-from pillar3_qa.communities.watchlists import create_target, rotate_capture_token
+from pillars.communities.communities import capture as cap
+from pillars.communities.communities import digest as dig
+from pillars.communities.communities import manual_round as mr
+from pillars.communities.communities import metrics as met
+from pillars.communities.communities import replies as rep
+from pillars.communities.communities import telegram_flow as tg
+from pillars.communities.communities import tracker as trk
+from pillars.communities.communities.common import utcnow
+from pillars.communities.communities.watchlists import create_target, rotate_capture_token
 
 FB_TEXT = (
     "Anyone know a reliable team for website maintenance? Our WooCommerce site keeps crashing every weekend "
