@@ -11,16 +11,34 @@ from core.ai.runner import HELPERS_DIR, HelperRunner
 from helpers.catalog_builder import HELPER_SPECS
 
 
+MIN_EVAL_ROWS = 10  # fewer rows than this cannot show a helper is ready to go live
+FEW_SHOT_COUNT = 4  # runner.py puts examples[:4] into the real prompt, so they never count as test rows
+
+
 def pick_eval_rows(examples: list[dict[str, Any]], holdout: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str, str]:
-    """Prefer human-labelled rows: holdout (human) > examples (human) > holdout (author) > examples (author)."""
+    """Prefer human-labelled rows: holdout (human) > examples (human) > holdout (author) > examples (author).
+
+    A holdout set smaller than MIN_EVAL_ROWS is topped up with same-source examples that are not
+    used as few-shot prompt examples, and the set is then reported as "holdout+examples".
+    """
+    unseen = examples[FEW_SHOT_COUNT:]
+
+    def _topped(hold: list[dict[str, Any]], source: str) -> tuple[list[dict[str, Any]], str]:
+        if len(hold) >= MIN_EVAL_ROWS:
+            return hold, "holdout"
+        extra = [r for r in unseen if (r.get("source") == "human_labelled") == (source == "human_labelled") and r not in hold]
+        return (hold + extra, "holdout+examples") if extra else (hold, "holdout")
+
     human_hold = [r for r in holdout if r.get("source") == "human_labelled"]
     human_ex = [r for r in examples if r.get("source") == "human_labelled"]
     if human_hold:
-        return human_hold, "holdout", "human_labelled"
+        rows, name = _topped(human_hold, "human_labelled")
+        return rows, name, "human_labelled"
     if human_ex:
         return human_ex, "examples", "human_labelled"
     if holdout:
-        return holdout, "holdout", "author_written"
+        rows, name = _topped(holdout, "author_written")
+        return rows, name, "author_written"
     return examples, "examples", "author_written"
 
 
@@ -42,7 +60,7 @@ def evaluate_all_helpers(
         holdout = load_examples(HELPERS_DIR / name / "holdout.jsonl")
         eval_rows, eval_set, label_source = pick_eval_rows(examples, holdout)
         if not eval_rows:
-            results.append({"helper": name, "count": 0, "passed": 0, "accuracy": 1.0, "go_live_ready": True, "evaluated_set": "none", "label_source": "none"})
+            results.append({"helper": name, "count": 0, "passed": 0, "accuracy": None, "go_live_ready": False, "enough_rows": False, "evaluated_set": "none", "label_source": "none"})
             continue
         modes: set[str] = set()
 
@@ -68,9 +86,10 @@ def evaluate_all_helpers(
                 failures.append(f"#{idx}: schema/error {exc}")
 
         acc = round(passed / len(eval_rows), 4)
-        ready = acc >= pass_threshold
-        if not ready:
+        enough_rows = len(eval_rows) >= MIN_EVAL_ROWS
+        if acc < pass_threshold:
             all_passed = False
+        ready = acc >= pass_threshold and enough_rows
         results.append({
             "helper": name,
             "count": len(eval_rows),
@@ -80,7 +99,14 @@ def evaluate_all_helpers(
             "passed": passed,
             "accuracy": acc,
             "go_live_ready": ready,
+            "enough_rows": enough_rows,
             "failures": failures[:5],
         })
 
-    return {"pass_threshold": pass_threshold, "all_passed": all_passed, "helpers": results}
+    return {
+        "pass_threshold": pass_threshold,
+        "min_rows": MIN_EVAL_ROWS,
+        "all_passed": all_passed,  # every evaluated helper met the accuracy bar
+        "too_few_rows": [r["helper"] for r in results if not r.get("enough_rows")],
+        "helpers": results,
+    }

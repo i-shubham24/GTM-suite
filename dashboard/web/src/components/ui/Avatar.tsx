@@ -44,13 +44,15 @@ const INITIAL_FILLS = [
 ];
 
 export function initialsFrom(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Guard: callers sometimes pass numbers or null from the API; never crash the whole screen.
+  const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function fillFor(name: string): string {
+function fillFor(raw: string): string {
+  const name = String(raw ?? "");
   let hash = 0;
   for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   return INITIAL_FILLS[hash % INITIAL_FILLS.length];

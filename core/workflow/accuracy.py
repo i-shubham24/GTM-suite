@@ -43,6 +43,7 @@ from core.workflow.tasks import (
     VALID_LEVELS,
     default_level,
     default_threshold,
+    owner_label,
     task_for_workflow,
 )
 from core.workflow.validators import ValidationResult, validate_draft
@@ -268,7 +269,8 @@ def list_levels(db: Session, client_id: str) -> list[dict[str, Any]]:
         out.append({
             "task_key": t["key"],
             "label": t["label"],
-            "owner": t["owner"],
+            "owner": owner_label(t["owner"]),
+            "owner_role_number": t["owner"],
             "level": r.level if r else t["default_level"],
             "default_level": t["default_level"],
             "target_level": t["target_level"],

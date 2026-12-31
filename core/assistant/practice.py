@@ -172,6 +172,31 @@ def _rule_content(t: str, _n: list[str]) -> Intent | None:
     return None
 
 
+def _rule_automation(t: str, _n: list[str]) -> Intent | None:
+    if _has(t, "automation level", "accuracy", "spot check", "spot-check", " l1 ", " l2 ", " l3 ", "autopilot level", "how automated"):
+        return Intent("automation_levels", {}, "automation")
+    return None
+
+
+def _rule_followups(t: str, _n: list[str]) -> Intent | None:
+    if _has(t, "follow-up", "follow up", "followup", "stale deal", "renewal", "deals waiting", "chase"):
+        return Intent("deals_followups", {}, "followups")
+    return None
+
+
+def _rule_tenders(t: str, _n: list[str]) -> Intent | None:
+    if _has(t, "tender", "gem ", "gem bid", "cppp", "government", "govt"):
+        view = "decide" if _has(t, "decide", "bid or skip", "waiting") else ("preparing" if _has(t, "deadline", "due", "prepar", "pack") else ("submitted" if _has(t, "submitted", "won", "lost") else "open"))
+        return Intent("tenders_list_bids", {"view": view}, "tenders")
+    return None
+
+
+def _rule_offline(t: str, _n: list[str]) -> Intent | None:
+    if _has(t, "shop", "visit", "offline", " qr", "agency", "agencies", "walk-in", "local business"):
+        return Intent("offline_overview", {}, "offline")
+    return None
+
+
 RULES: list[Rule] = [
     ("stop_all", _rule_stop_all),
     ("resume_all", _rule_resume_all),
@@ -181,6 +206,10 @@ RULES: list[Rule] = [
     ("approve", _rule_approve),
     ("reject", _rule_reject),
     ("run_workflow", _rule_run),
+    ("automation", _rule_automation),
+    ("followups", _rule_followups),
+    ("tenders", _rule_tenders),
+    ("offline", _rule_offline),
     ("money", _rule_money),
     ("today", _rule_today),
     ("inbound", _rule_inbound),
@@ -206,5 +235,7 @@ HELP_TEXT = (
     "I can: find community threads, list threads or replies; scan jobs, list proposals; list outbound leads, "
     "campaigns and replies; rank content topics, list scheduled posts; list inbound leads and late replies; "
     "show today's tasks for a person or role; summarise the Inbox; approve or reject an item by number; "
-    "pause or resume a workflow; stop or resume all sending; show the money overview; run a workflow now."
+    "pause or resume a workflow; stop or resume all sending; show the money overview and deal follow-ups; "
+    "list tender bids and deadlines; show offline shops, visits and agencies; show automation levels and spot-checks; "
+    "run a workflow now."
 )

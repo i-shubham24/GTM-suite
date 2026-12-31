@@ -18,7 +18,13 @@ export interface AssistantDrawerProps {
   currentDomain: string;
   currentSubOption: string;
   activeClientName?: string;
-  onExecuteCommand: (payload: { message: string; voice_input: boolean }) => Promise<AgentCommandResponse>;
+  /** Active client id, used for the Claude / Practice mode pill. */
+  activeClientId?: string;
+  onExecuteCommand: (payload: {
+    message: string;
+    voice_input: boolean;
+    history: Array<{ role: "user" | "assistant"; text: string }>;
+  }) => Promise<AgentCommandResponse>;
   /** Read-only daily briefing (Inbox, today, inbound, safety switches). */
   onRunAutopilot: () => Promise<AgentCommandResponse>;
   onNavigate: (domain: string, subOption?: string) => void;
@@ -47,6 +53,8 @@ const QUICK_ACTIONS: Array<{ id: string; label: string; prompt: string; briefing
   { id: "threads", label: "Find threads", prompt: "Find new community threads" },
   { id: "topics", label: "Topics", prompt: "Rank this week's content topics" },
   { id: "money", label: "Money", prompt: "Money overview" },
+  { id: "followups", label: "Follow-ups", prompt: "Show stale deals and renewals" },
+  { id: "tenders", label: "Tenders", prompt: "Which tenders are due soon?" },
 ];
 
 const STEP_TONE: Record<AgentStepExecution["status"], "done" | "waiting" | "neutral" | "danger"> = {
@@ -169,6 +177,7 @@ function PendingCard({
 
 export default function AssistantDrawer({
   activeClientName,
+  activeClientId,
   onExecuteCommand,
   onRunAutopilot,
   onNavigate,
@@ -200,7 +209,7 @@ export default function AssistantDrawer({
     if (!open) return;
     let cancelled = false;
     agentApi
-      .mode(storedClientId())
+      .mode(activeClientId || storedClientId())
       .then((res) => {
         if (!cancelled) setMode(res.mode);
       })
@@ -213,7 +222,7 @@ export default function AssistantDrawer({
       cancelled = true;
       document.removeEventListener("keydown", handleKey);
     };
-  }, [open]);
+  }, [open, activeClientId]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -245,10 +254,17 @@ export default function AssistantDrawer({
     if (!trimmed || busy) return;
     setBusy(true);
     setVoiceNote("");
+    // Earlier turns (not the welcome note), so follow-ups like "approve that one" make sense.
+    const prior = history
+      .filter((e) => e.id !== "welcome" && e.text.trim())
+      .slice(-10)
+      .map((e) => ({ role: e.role, text: e.text.slice(0, 1500) }));
     setHistory((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", text: trimmed, voice: voiceInput }]);
     setInput("");
     try {
-      const res = briefing ? await onRunAutopilot() : await onExecuteCommand({ message: trimmed, voice_input: voiceInput });
+      const res = briefing
+        ? await onRunAutopilot()
+        : await onExecuteCommand({ message: trimmed, voice_input: voiceInput, history: prior });
       pushAssistant(res);
       if (!res.pending_action) await onReloadAll();
     } catch (err) {

@@ -521,6 +521,97 @@ def t_money_overview(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
     return ToolResult(text=_clean(text), title=f"Money {m.get('month', '')}".strip(), data={k: m.get(k) for k in keys}, chips=["sample only"] if m.get("sample_only") else [], nav={"domain": "deals", "subOption": "followups"})
 
 
+def t_tenders_list_bids(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
+    from pillar4_outbound.tenders_flow.decisions import board_counts, list_bids
+
+    view = str(args.get("view") or "open")
+    if view not in ("open", "decide", "preparing", "submitted", "skipped", "all"):
+        view = "open"
+    bids = list_bids(ctx.db, ctx.client_id, view=view)
+    counts = board_counts(ctx.db, ctx.client_id)
+    items = [
+        {
+            "id": b.get("opportunity_id"),
+            "title": str(b.get("title") or b.get("bid_number") or "Bid"),
+            "sub": f"{b.get('organisation') or b.get('ministry') or ''} · score {b.get('score', '-')} · "
+            + (f"{b['days_left']} days left" if b.get("days_left") is not None else "no deadline read"),
+            "chips": [str(b.get("status", "")), "overdue" if b.get("overdue") else str(b.get("platform_label") or "")],
+        }
+        for b in bids[:8]
+    ]
+    text = (
+        f"{_plural(len(bids), 'bid')} in '{view}'. {counts.get('decide', 0)} waiting for a Bid/Skip decision, "
+        f"{counts.get('due_soon', 0)} due within 3 days, {counts.get('overdue', 0)} overdue. Submission on GeM stays manual."
+    )
+    keys = ("find", "found_today", "decide", "prepare", "submit", "track_won", "track_lost", "overdue", "due_soon", "skipped")
+    return ToolResult(text=_clean(text), title="Govt tenders", items=items, data={"view": view, "total": len(bids), **{k: counts.get(k, 0) for k in keys}}, nav={"domain": "gem_portal", "subOption": "packs" if view == "preparing" else "tenders"})
+
+
+def t_offline_overview(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
+    from pillar6_offline.partners import list_agencies
+    from pillar6_offline.qr import list_campaigns as list_qr
+    from pillar6_offline.shops import list_shops
+    from pillar6_offline.visits import list_visits
+
+    shops = list_shops(ctx.db, ctx.client_id, min_score=_int(args, "min_score", 0, 0, 10) or 0)
+    due = list_visits(ctx.db, ctx.client_id, status="due")
+    agencies = list_agencies(ctx.db, ctx.client_id)
+    qr = list_qr(ctx.db, ctx.client_id)
+    not_visited = [s for s in shops if not s.get("visit_id")]
+    items = [
+        {"id": v.get("id"), "title": str(v.get("shop_name") or "Shop"), "sub": f"{v.get('area') or ''} · follow-up {v.get('follow_up_date') or ''}", "chips": [str(v.get("status_label") or v.get("status") or ""), "due"]}
+        for v in due[:5]
+    ] + [
+        {"id": s.get("find_id"), "title": str(s.get("name") or "Shop"), "sub": f"{s.get('area') or ''} · score {s.get('score', '-')}", "chips": ["not visited"]}
+        for s in sorted(not_visited, key=lambda x: -(x.get("score") or 0))[: max(0, 8 - min(5, len(due)))]
+    ]
+    text = (
+        f"{_plural(len(shops), 'local shop')} found, {len(not_visited)} not visited yet. "
+        f"{_plural(len(due), 'visit follow-up')} due. {_plural(len(agencies), 'agency partner')}, {_plural(len(qr), 'QR campaign')}."
+    )
+    return ToolResult(text=text, title="Offline", items=items, data={"shops": len(shops), "not_visited": len(not_visited), "followups_due": len(due), "agencies": len(agencies), "qr_campaigns": len(qr)}, nav={"domain": "offline", "subOption": "visits" if due else "local"})
+
+
+def t_deals_followups(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
+    from core.money.followups import list_followups
+
+    rows = list_followups(ctx.db, ctx.client_id, status="open", limit=200)
+    by_reason: dict[str, int] = {}
+    for r in rows:
+        key = str(r.get("reason_label") or r.get("reason") or "other")
+        by_reason[key] = by_reason.get(key, 0) + 1
+    items = [
+        {"id": r.get("id"), "title": str(r.get("company") or f"Deal {r.get('deal_id')}"), "sub": f"{r.get('reason_label') or r.get('reason')} · {r.get('days_idle', 0)} days idle · ${r.get('mrr_usd', 0)} MRR", "chips": [str(r.get("stage") or ""), str(r.get("draft_status") or "no draft")]}
+        for r in rows[:8]
+    ]
+    text = (
+        f"{_plural(len(rows), 'open deal follow-up')}: " + ", ".join(f"{n} {k}" for k, n in sorted(by_reason.items(), key=lambda kv: -kv[1])) + ". Drafts wait in the Inbox."
+        if rows else "No open deal follow-ups: no stale deals, renewals or proposals waiting."
+    )
+    return ToolResult(text=_clean(text), title="Deal follow-ups", items=items, data={"open": len(rows), "by_reason": by_reason}, nav={"domain": "deals", "subOption": "followups"})
+
+
+def t_automation_levels(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
+    from core.workflow.accuracy import list_alerts, list_levels, list_spot_checks
+
+    levels = list_levels(ctx.db, ctx.client_id)
+    checks = list_spot_checks(ctx.db, ctx.client_id, status="pending", limit=100)
+    alerts = list_alerts(ctx.db, ctx.client_id, limit=10)
+    by_level: dict[str, int] = {}
+    for lv in levels:
+        by_level[str(lv.get("level"))] = by_level.get(str(lv.get("level")), 0) + 1
+    items = [
+        {"id": lv.get("task_key"), "title": str(lv.get("label") or lv.get("task_key")), "sub": f"confidence bar {lv.get('confidence_threshold', '-')}", "chips": [str(lv.get("level")), f"target {lv.get('target_level')}" if lv.get("target_level") else ""]}
+        for lv in levels[:8]
+    ]
+    text = (
+        "Automation levels: " + ", ".join(f"{n} at {k}" for k, n in sorted(by_level.items())) + ". "
+        f"{_plural(len(checks), 'spot-check')} waiting for a person, {_plural(len(alerts), 'recent alert')}. "
+        "Changing a level is done in Settings, 5. Automation & AI Accuracy."
+    )
+    return ToolResult(text=_clean(text), title="Automation & accuracy", items=items, data={"by_level": by_level, "spot_checks_pending": len(checks), "alerts": len(alerts)}, nav={"domain": "clients", "subOption": "automation"})
+
+
 def t_run_workflow_now(ctx: AssistantContext, args: dict[str, Any]) -> ToolResult:
     from core.jobs.runner import SCHEDULED_ELSEWHERE, UnifiedJobRunner
 
@@ -529,6 +620,11 @@ def t_run_workflow_now(ctx: AssistantContext, args: dict[str, Any]) -> ToolResul
         return t_communities_find_threads(ctx, {})
     if wf == "jobs_find_check":
         return t_jobs_scan(ctx, {})
+    if wf == "content_results_reader":
+        from pillar2_content.studio.results import run_results_reader
+
+        out = run_results_reader(ctx.db, ctx.client_id, trigger="assistant")
+        return ToolResult(text=_clean(out["summary"]), title=_label(wf), data={"checked": len(out["checked"]), "warnings": out["warnings"][:5]}, nav={"domain": "content", "subOption": "calendar"})
     if wf in SCHEDULED_ELSEWHERE:
         return ToolResult(text=f"{_label(wf)} runs on its own schedule and cannot be started from here.", status="skipped", title="Run workflow")
     run = UnifiedJobRunner(ctx.db, ctx.client_id).run_workflow(wf, trigger="assistant", limit=_int(args, "limit", 10, 1, 50) or 10)
@@ -695,6 +791,10 @@ TOOLS: dict[str, ToolDef] = {
         ToolDef("inbox_summary", "Summarise the approval Inbox: counts and the top pending items with their numbers.", _schema(), t_inbox_summary),
         ToolDef("controls_status", "Show whether sending is stopped and which workflows are paused.", _schema(), t_controls_status),
         ToolDef("money_overview", "Money overview: MRR, deals, renewals due, partner payouts, AI spend.", _schema(), t_money_overview, pillar="money"),
+        ToolDef("tenders_list_bids", "List government tender bids (GeM/CPPP) with score and deadline, plus how many wait for a Bid/Skip decision or are due soon.", _schema({"view": {"type": "string", "enum": ["open", "decide", "preparing", "submitted", "skipped", "all"]}}), t_tenders_list_bids, pillar="tenders"),
+        ToolDef("offline_overview", "Offline pillar: local shops found and not yet visited, visit follow-ups due, agency partners and QR campaigns.", _schema({"min_score": {"type": "integer", "minimum": 0, "maximum": 10}}), t_offline_overview, pillar="offline"),
+        ToolDef("deals_followups", "Open deal follow-ups: stale deals, AMC renewals due and proposals with no reply, with days idle and MRR.", _schema(), t_deals_followups, pillar="money"),
+        ToolDef("automation_levels", "Automation level (L1/L2/L3) of each task, spot-checks waiting for a person and recent accuracy alerts. Read only.", _schema(), t_automation_levels),
         ToolDef("run_workflow_now", "Run one workflow now (find, check and draft only; nothing is sent).", _schema({"workflow": _WF, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}, ["workflow"]), t_run_workflow_now),
         ToolDef("inbox_approve", "Approve one Inbox item. With send_now it is sent through the normal checks. Needs the person's confirmation.", _schema({"inbox_id": _ID, "send_now": {"type": "boolean"}}, ["inbox_id"]), t_inbox_approve, side_effect=True, preview=p_inbox_approve),
         ToolDef("inbox_reject", "Reject one Inbox item. Needs the person's confirmation.", _schema({"inbox_id": _ID, "reason": {"type": "string"}}, ["inbox_id"]), t_inbox_reject, side_effect=True, preview=p_inbox_reject),

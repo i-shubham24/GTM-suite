@@ -55,13 +55,13 @@ DEFAULT_WORKFLOW_SCHEDULE: list[dict[str, Any]] = [
     {"workflow": "jobs_find_check", "pillar": "jobs", "schedule": "every 30 min", "cadence_minutes": 30, "label": "Jobs: Find + Check"},
     {"workflow": "communities_find_check", "pillar": "communities", "schedule": "every 30 min", "cadence_minutes": 30, "label": "Communities: Find + Check"},
     {"workflow": "content_competitor_watch", "pillar": "content", "schedule": "daily 07:00", "cadence_minutes": 1440, "label": "Content: Competitor Watch"},
-    {"workflow": "content_results_reader", "pillar": "content", "schedule": "48h & 7d post", "cadence_minutes": 720, "label": "Content: Results Reader"},
+    {"workflow": "content_results_reader", "pillar": "content", "schedule": "48h & 7d after posting (content tick)", "cadence_minutes": 720, "label": "Content: Results Reader"},
     {"workflow": "outbound_lead_find", "pillar": "outbound", "schedule": "daily 09:00", "cadence_minutes": 1440, "label": "Outbound: Find Leads"},
-    {"workflow": "outbound_reply_sorter", "pillar": "outbound", "schedule": "every 15 min", "cadence_minutes": 15, "label": "Outbound: Reply Sorter"},
+    {"workflow": "outbound_reply_sorter", "pillar": "outbound", "schedule": "real-time (reply webhook)", "cadence_minutes": 15, "label": "Outbound: Reply Sorter"},
     {"workflow": "tenders_find_read", "pillar": "tenders", "schedule": "daily 08:00 & 18:00 IST", "cadence_minutes": 720, "label": "Tenders: Find + Read"},
     {"workflow": "offline_shop_scan", "pillar": "offline", "schedule": "daily 09:00", "cadence_minutes": 1440, "label": "Offline: Shop Finder"},
     {"workflow": "inbound_desk", "pillar": "inbound", "schedule": "real-time / 5 min", "cadence_minutes": 5, "label": "Inbound Desk: First Reply"},
-    {"workflow": "daily_planner", "pillar": "shared", "schedule": "daily 08:30", "cadence_minutes": 1440, "label": "Daily Planner (Today list)"},
+    {"workflow": "daily_planner", "pillar": "shared", "schedule": "live; 08:30 digest (team tick)", "cadence_minutes": 1440, "label": "Daily Planner (Today list)"},
 ]
 
 

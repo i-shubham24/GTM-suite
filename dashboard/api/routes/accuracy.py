@@ -23,7 +23,7 @@ from core.workflow.accuracy import (
     set_workflow_pause,
     store_eval_results,
 )
-from core.workflow.tasks import TASKS
+from core.workflow.tasks import TASKS, owner_label
 from core.workflow.time_audit import add_time_log, list_time_logs, time_audit_summary
 from dashboard.api.auth import require_auth
 
@@ -71,7 +71,7 @@ class SpotCheckResultIn(BaseModel):
 
 @router.get("/time-audit/tasks", dependencies=[Depends(require_auth)])
 def get_task_list() -> dict[str, Any]:
-    return {"tasks": [{"key": t["key"], "label": t["label"], "owner": t["owner"], "estimate_hours_per_week": t["hours_before"]} for t in TASKS]}
+    return {"tasks": [{"key": t["key"], "label": t["label"], "owner": owner_label(t["owner"]), "estimate_hours_per_week": t["hours_before"]} for t in TASKS]}
 
 
 @router.post("/time-audit", status_code=201, dependencies=[Depends(require_auth)])

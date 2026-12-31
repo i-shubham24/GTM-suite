@@ -11,6 +11,25 @@ from typing import Any
 # Each entry: key, label, owner (Section B role number), est hrs/week before + after, target level,
 # default level (L2 for sends, L1 where a human must act on the platform), minutes saved per action,
 # default confidence threshold, and the accuracy bar to reach L3.
+# Section B role numbers used in TASKS["owner"]; 0 means the whole team.
+OWNER_ROLE_LABELS: dict[int, str] = {
+    0: "Whole team",
+    1: "Founder",
+    2: "Sales",
+    3: "Freelance",
+    4: "Content & Communities",
+    5: "Ops & Inbound",
+}
+
+
+def owner_label(owner: Any) -> str:
+    """Readable role name for a task owner number (falls back to the raw value as text)."""
+    try:
+        return OWNER_ROLE_LABELS.get(int(owner), str(owner))
+    except (TypeError, ValueError):
+        return str(owner or "")
+
+
 TASKS: list[dict[str, Any]] = [
     {"key": "job_scanning", "label": "Scanning Upwork / Fiverr / Freelancer for jobs", "owner": 3, "hours_before": 7.0, "hours_after": 1.0, "target_level": "L3", "default_level": "L2", "minutes_saved_per_action": 2, "threshold": 0.8, "bar": "fit score within 1 of human label on 85%; bad-fit rejection 95%"},
     {"key": "proposal_writing", "label": "Writing proposals", "owner": 3, "hours_before": 6.0, "hours_after": 2.5, "target_level": "L2", "default_level": "L1", "minutes_saved_per_action": 15, "threshold": 0.8, "bar": "60% approved with light edits"},

@@ -397,7 +397,7 @@ def test_label_export_import_and_eval_prefers_human_rows(isolated_db: Session, t
     assert sum(1 for r in ex if r.get("source") == "human_labelled") == 4
     assert sum(1 for r in ho if r.get("source") == "human_labelled") == 1
     picked, eval_set, source = pick_eval_rows(ex, ho)
-    assert (eval_set, source) == ("holdout", "human_labelled") and len(picked) == 1
+    assert (eval_set, source) == ("holdout+examples", "human_labelled") and len(picked) == 5  # 1 holdout + 4 unseen examples
     picked, eval_set, source = pick_eval_rows([r for r in ex if r.get("source") != "human_labelled"], [r for r in ho if r.get("source") != "human_labelled"])
     assert source == "author_written"
 
@@ -407,5 +407,6 @@ def test_eval_report_names_the_set_used(isolated_db: Session) -> None:
 
     report = evaluate_all_helpers(isolated_db, client_id="humble_solutions")
     jobs = next(h for h in report["helpers"] if h["helper"] == "lead_checker_jobs")
-    assert jobs["evaluated_set"] == "holdout" and jobs["label_source"] == "author_written"
+    assert jobs["evaluated_set"] == "holdout+examples" and jobs["label_source"] == "author_written"
+    assert jobs["count"] >= 10 and jobs["enough_rows"] is True
     assert report["all_passed"] is True

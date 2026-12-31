@@ -68,13 +68,12 @@ import GlassSelect from "./GlassSelect";
 import HitlGovernanceBar from "./HitlGovernanceBar";
 import JourneyBoard from "./JourneyBoard";
 import LeftRail from "./LeftRail";
+import EmptyState from "./ui/EmptyState";
 import MultiChannelStudioModal from "./MultiChannelStudioModal";
 import OfflineAndPortfolioWorkbench from "./OfflineAndPortfolioWorkbench";
 import OfflineWorkspace, { type OfflineTabId } from "./offline/OfflineWorkspace";
 import TendersWorkspace, { type TendersTabId } from "./tenders/TendersWorkspace";
-import Pillar1ListingsWorkbench from "./Pillar1ListingsWorkbench";
-import Pillar2ResearchAndSpy from "./Pillar2ResearchAndSpy";
-import Pillar2StudiosAndCalendar, { type Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
+import type { Pillar2HandoffSeed } from "./Pillar2StudiosAndCalendar";
 import CommunitiesWorkspace from "./communities/CommunitiesWorkspace";
 import ContentWorkspace, { type ContentTabId } from "./content/ContentWorkspace";
 import JobsWorkspace, { type JobsTabId } from "./jobs/JobsWorkspace";
@@ -102,7 +101,6 @@ const COMMUNITIES_TAB_FOR_SUB: Record<string, "watchlists" | "threads" | "replie
   scripting: "replies",
   dispatch: "replies",
 };
-import Pillar4And5OutboundWorkbench from "./Pillar4And5OutboundWorkbench";
 import TodayAndActivityView from "./TodayAndActivityView";
 import TeamTodayPanel from "./team/TeamTodayPanel";
 import InboundWorkspace, { InboundMetricsBadge, InboundSettingsPanel } from "./inbound/InboundWorkspace";
@@ -1050,7 +1048,16 @@ export default function AdminDashboard() {
               />
             )}
 
-            {domain === "foundation" && subOption === "analytics" && analytics && <AnalyticsDesk analytics={analytics} />}
+            {domain === "foundation" && subOption === "analytics" &&
+              (analytics ? (
+                <AnalyticsDesk analytics={analytics} />
+              ) : (
+                <EmptyState
+                  title="AI cost and usage could not load"
+                  description="The usage overview did not come back from the API. Check that the API is running, then try again."
+                  action={{ label: "Try again", onClick: () => void loadAll() }}
+                />
+              ))}
 
             {domain === "foundation" && subOption === "services" && (
               <>
@@ -1154,6 +1161,7 @@ export default function AdminDashboard() {
         currentDomain={domain}
         currentSubOption={subOption}
         activeClientName={activeEntityProfile?.name}
+        activeClientId={activeClient}
         onExecuteCommand={(payload) =>
           api.runAgentCommand({
             ...payload,

@@ -94,6 +94,12 @@ SCRIPTED: list[tuple[str, str]] = [
     ("How much MRR do we have?", "money_overview"),
     ("Run the tender finder now", "run_workflow_now"),
     ("Is anything paused?", "controls_status"),
+    ("Which tenders are due this week?", "tenders_list_bids"),
+    ("Any GeM bids waiting for bid or skip?", "tenders_list_bids"),
+    ("Which shops should I visit?", "offline_overview"),
+    ("Show stale deals and renewals", "deals_followups"),
+    ("What automation level is each task at?", "automation_levels"),
+    ("Any spot checks waiting?", "automation_levels"),
 ]
 
 
@@ -139,6 +145,17 @@ def test_jobs_scan_reports_real_counts(isolated_db: Session, orch: ClaudeAgentOr
 
 
 # ---------------------------------------------------------------- 2. confirmation required for every side-effect tool
+
+
+@pytest.mark.parametrize("name", ["tenders_list_bids", "offline_overview", "deals_followups", "automation_levels"])
+def test_new_read_only_tools_run_on_empty_client(isolated_db: Session, name: str) -> None:
+    from core.assistant.tools import AssistantContext, run_tool
+
+    res = run_tool(AssistantContext(db=isolated_db, client_id=CID, user="operator"), name, {})
+    assert res.status == "ok", res.text
+    assert res.text and "\u2014" not in res.text
+    assert res.nav and res.nav.get("domain")
+    assert name not in SIDE_EFFECT_TOOLS
 
 
 def test_side_effect_tool_set() -> None:
@@ -387,6 +404,34 @@ def test_real_mode_tool_loop(isolated_db: Session, store: PendingActionStore, mo
 
     orch.confirm(res.pending_action.token, CID)
     assert is_sending_stopped(isolated_db)
+
+
+def test_real_mode_sends_earlier_turns_as_history(isolated_db: Session, store: PendingActionStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.agent.orchestrator import history_messages
+
+    calls: list[dict] = []
+    _fake_anthropic(monkeypatch, [[SimpleNamespace(type="text", text="Approving the second one needs your confirmation.")]], calls)
+    orch = ClaudeAgentOrchestrator(isolated_db, store=store)
+    monkeypatch.setattr(orch, "claude_ready", lambda _cid: True)
+    history = [
+        {"role": "assistant", "text": "Welcome"},  # dropped: Claude needs the user to speak first
+        {"role": "user", "text": "Show my inbox"},
+        {"role": "assistant", "text": "Two items: #4 Acme reply, #7 Beta proposal."},
+    ]
+    orch.run_command("approve the second one", entity_id=CID, history=history)
+    msgs = calls[0]["messages"]
+    assert [m["role"] for m in msgs[:3]] == ["user", "assistant", "user"]
+    assert msgs[0]["content"] == "Show my inbox"
+    assert "#7 Beta proposal" in msgs[1]["content"]
+    assert msgs[2]["content"].endswith("approve the second one")
+
+    # caps: only the last 10 turns, roles merged so they alternate, long text cut
+    many = [{"role": "user" if i % 2 == 0 else "assistant", "text": f"turn {i} " + "x" * 3000} for i in range(30)]
+    out = history_messages(many)
+    assert len(out) == 10 and out[0]["role"] == "user" and "turn 20" in out[0]["content"]
+    assert all(len(m["content"]) <= 1500 for m in out)
+    merged = history_messages([{"role": "user", "text": "a"}, {"role": "user", "text": "b"}, {"role": "bot", "text": "c"}])
+    assert merged == [{"role": "user", "content": "a\n\nb"}]
 
 
 def test_real_mode_failure_falls_back_honestly(isolated_db: Session, store: PendingActionStore, monkeypatch: pytest.MonkeyPatch) -> None:

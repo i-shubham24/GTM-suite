@@ -417,10 +417,17 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
                 className: "text-right",
                 render: (row) => (
                   <span>
-                    <StatusPill tone={row.holdout_accuracy === null ? "neutral" : "done"} size="sm">
+                    <StatusPill tone={row.holdout_accuracy === null ? "neutral" : row.holdout_count < 10 ? "waiting" : "done"} size="sm">
                       {pct(row.holdout_accuracy)}
                     </StatusPill>
-                    {row.holdout_count > 0 && <span className="ml-1 text-xs text-[var(--gtm-muted)]">({row.holdout_count})</span>}
+                    {row.holdout_count > 0 && (
+                      <span
+                        className="ml-1 text-xs text-[var(--gtm-muted)]"
+                        title={row.holdout_count < 10 ? "Fewer than 10 test rows: too few to trust. Label more real examples." : undefined}
+                      >
+                        ({row.holdout_count}{row.holdout_count < 10 ? ", too few" : ""})
+                      </span>
+                    )}
                   </span>
                 ),
               },

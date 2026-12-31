@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
@@ -20,8 +20,14 @@ from dashboard.api.auth import require_auth
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(..., max_length=4000)
+
+
 class AgentCommandRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=20)  # earlier turns, oldest first, so follow-ups work
     entity_id: str = "humble_solutions"
     current_domain: str = "command"
     current_sub_option: str = "overview"
@@ -48,6 +54,7 @@ def execute_agent_command(
             current_sub_option=payload.current_sub_option,
             voice_input=payload.voice_input,
             user=user,
+            history=[t.model_dump() for t in payload.history],
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

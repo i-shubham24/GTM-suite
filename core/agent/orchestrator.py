@@ -113,6 +113,27 @@ def _nav(res: ToolResult | None) -> NavigationHint | None:
     return NavigationHint(domain=res.nav.get("domain", "command"), subOption=res.nav.get("subOption", "overview"))
 
 
+MAX_HISTORY_TURNS = 10
+MAX_HISTORY_CHARS = 1500
+
+
+def history_messages(history: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Turn the drawer's earlier turns into Claude messages: last 10 turns, starts with the user, roles alternate."""
+    out: list[dict[str, Any]] = []
+    for turn in (history or [])[-MAX_HISTORY_TURNS:]:
+        role = str(turn.get("role", ""))
+        text = _clean_text(str(turn.get("text", "")))[:MAX_HISTORY_CHARS].strip()
+        if role not in ("user", "assistant") or not text:
+            continue
+        if not out and role != "user":
+            continue  # Claude needs the first message to come from the user
+        if out and out[-1]["role"] == role:
+            out[-1]["content"] = f"{out[-1]['content']}\n\n{text}"
+        else:
+            out.append({"role": role, "content": text})
+    return out
+
+
 class ClaudeAgentOrchestrator:
     """Runs one assistant turn for one client and one user."""
 
@@ -178,13 +199,14 @@ class ClaudeAgentOrchestrator:
         current_sub_option: str = "overview",
         voice_input: bool = False,
         user: str = "operator",
+        history: list[dict[str, Any]] | None = None,
     ) -> AgentCommandResult:
         cid = require_client_id(entity_id)
         ctx = AssistantContext(db=self.db, client_id=cid, user=user or "operator")
         text = _clean_text(message)
         if self.resolve_mode(cid) == "real":
             try:
-                return self._run_claude(ctx, text, current_domain=current_domain, current_sub_option=current_sub_option, voice_input=voice_input)
+                return self._run_claude(ctx, text, current_domain=current_domain, current_sub_option=current_sub_option, voice_input=voice_input, history=history)
             except Exception as exc:  # noqa: BLE001 - never fail silently: say what happened, then use practice rules
                 self.db.rollback()
                 model, cfg = self.thinker_model()
@@ -229,16 +251,18 @@ class ClaudeAgentOrchestrator:
         res = run_tool(ctx, intent.tool, intent.args)
         return AgentCommandResult(reply=_clean_text(prefix + res.text), mode="practice", steps_executed=[_step(intent.tool, res)], navigation_hint=_nav(res))
 
-    def _run_claude(self, ctx: AssistantContext, text: str, *, current_domain: str, current_sub_option: str, voice_input: bool) -> AgentCommandResult:
+    def _run_claude(self, ctx: AssistantContext, text: str, *, current_domain: str, current_sub_option: str, voice_input: bool, history: list[dict[str, Any]] | None = None) -> AgentCommandResult:
         from core.llm.claude_client import ClaudeClient
 
         model, cfg = self.thinker_model()
         client = ClaudeClient(self._api_key(ctx.client_id))._client
         system = _system_prompt(ctx.client_id)
-        messages: list[dict[str, Any]] = [{
-            "role": "user",
-            "content": f"[view: {current_domain}/{current_sub_option}; input: {'voice' if voice_input else 'text'}]\n{text}",
-        }]
+        messages = history_messages(history)
+        current = f"[view: {current_domain}/{current_sub_option}; input: {'voice' if voice_input else 'text'}]\n{text}"
+        if messages and messages[-1]["role"] == "user":
+            messages[-1]["content"] = f"{messages[-1]['content']}\n\n{current}"
+        else:
+            messages.append({"role": "user", "content": current})
         steps: list[AgentStepExecution] = []
         pending: PendingActionOut | None = None
         last_res: ToolResult | None = None

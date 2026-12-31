@@ -700,6 +700,7 @@ export const api = {
     current_domain: string;
     current_sub_option: string;
     voice_input: boolean;
+    history?: Array<{ role: "user" | "assistant"; text: string }>;
   }) =>
     request<AgentCommandResponse>("/api/agent/command", {
       method: "POST",
