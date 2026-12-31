@@ -130,6 +130,8 @@ Before anything is sent:
 | `core/workflow/offer_check.py`, `time_audit.py`, `telegram_commands.py`, `pillars.py` | Offer check, time audit, Telegram kill-switch commands, which pillars a client has active |
 | `core/ai/runner.py` | `HelperRunner`: runs any AI helper with the full Business Profile context, examples, budget cap and logging. Real vs practice is decided here |
 | `core/ai/practice.py`, `eval.py`, `golden.py` | Practice AI, quality gate, golden-set labelling |
+| `core/autonomy/service.py` | Money overview, case-study generation, approval-rate measurement and learning suggestions |
+| `core/agent/orchestrator.py` | Voice/text agent commands and multi-pillar autopilot orchestration |
 | `helpers/<name>/` | One folder per AI helper: `prompt.md`, `schema.py`, `examples.jsonl`, `holdout.jsonl` (see Section 6) |
 | `core/connectors/` | `base.py` interface, `registry.py` / `factory.py`, `live_health.py`, `practice/` stand-ins + fixtures, `real/` live connectors |
 | `core/integrations/` | Gmail, Google Calendar, Google auth, Telegram signed approval buttons |
@@ -142,7 +144,7 @@ Before anything is sent:
 | `pillar2_content/studio/`, `media/` | Content pillar (new flow) + video/voice/captions/b-roll/render toolkit |
 | `pillar3_qa/communities/` | Communities pillar (new flow, done) |
 | `pillar4_outbound/outbound_flow/`, `tender_pdf.py` | Outbound pillar (new flow, started) + GeM tender PDF reader |
-| `dashboard/api/main.py`, `routes/*.py` | API. New routers: `communities`, `accuracy`, `team`, `inbound`, public lead form. **`jobs_v2` and `content_v2` exist but are not registered yet** |
+| `dashboard/api/main.py`, `routes/*.py` | API. Registered routers include `agent`, `communities`, `accuracy`, `team`, `inbound`, `jobs_v2`, `content_v2`, `outbound_v2`, and `governance`. `/api/activity` lists workflow runs; `/api/money/overview` and `/api/offline/visits` are in `governance`. There are no separate `tenders_v2` or `offline_v2` routers |
 | `video_service/` | Node + Remotion render server (3 video sizes) |
 | `cli.py` | `serve`, `worker`, `eval-helpers`, `label-export`, `label-import`, `migrate-legacy`, `migrate-pg`, `scan-pillar3`, `digest` |
 
@@ -153,6 +155,7 @@ Before anything is sent:
 | `components/ui/` | **The UI kit.** Build every new screen only with these (PillNav, Panel, WorkflowBoard, TaskCard, StatusPill, DataTable, KanbanColumn, RowCard, ModalForm, AvatarSelect, Composer pieces, HalfDonutGauge, EmptyState, Toast…). Preview: **`/ui-kit`** |
 | `components/communities/` | New Communities screen (live in the app) |
 | `components/jobs/`, `components/outbound/` | New screens (in progress, not wired) |
+| `components/AssistantDrawer.tsx`, `components/TodayAndActivityView.tsx` | Assistant drawer and Today / workflow Activity Log UI |
 | `components/LeftRail.tsx` | Left sidebar. **Keep exactly as it is** |
 | `components/AdminDashboard.tsx`, `lib/navigation.ts` | Page shell and menu; new screens get wired here |
 | `lib/api.ts`, `lib/*Api.ts`, `lib/types.ts` | API clients |
@@ -174,7 +177,7 @@ Each helper lives in `helpers/<name>/` and is called through `HelperRunner.run(.
 | `topic_finder`, `competitor_watcher`, `script_writer`, `hook_checker`, `fact_checker`, `results_reader` | Content | Topics with evidence, outliers, scripts, hook scores, claim checks, results |
 | `tender_reader` | Tenders | Eligibility from the bid PDF |
 | `shop_finder` | Offline | Local shop opportunities |
-| `case_study_writer`, `objection_library`, `stuck_deal_watcher`, `weekly_report`, `daily_planner`, `assistant` | Shared / Deals | Case studies, objection answers, stale deals, Monday report, Today list, chat assistant |
+| `case_study_writer`, `objection_library`, `stuck_deal_watcher`, `weekly_report`, `daily_planner`, `assistant` | Shared / Deals | Case studies, objection answers, stale deals, Monday report, Today list, chat/voice intent mapped to dashboard actions |
 
 **Models** are set in `config/routing.yaml` by tier:
 
@@ -196,7 +199,7 @@ Each helper lives in `helpers/<name>/` and is called through `HelperRunner.run(.
 | Communities | Brave Search / Tavily, Discord, Substack RSS |
 | Outbound | Apollo, Hunter (verification), Instantly v2 |
 | Content | Postiz (posts to YouTube/IG/TikTok/LinkedIn/X/FB), YouTube Data API, ElevenLabs, Pexels/Pixabay, Remotion `video_service` |
-| Tenders / Offline | Apify (GeM), Google Places |
+| Tenders / Offline | Apify (GeM/CPPP tenders), Google Places (local shop discovery) |
 
 **Never automate:** LinkedIn, Facebook groups, Quora or Reddit posting, Upwork bid submission, GeM submission. These stay L1: the tool prepares, a human clicks.
 
