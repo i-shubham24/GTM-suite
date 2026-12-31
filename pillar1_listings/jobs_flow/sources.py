@@ -109,7 +109,7 @@ def _freelancer_live(backend: FreelancerBackend, query: str, limit: int) -> list
         owner = users.get(str(proj.get("owner_id"))) or users.get(proj.get("owner_id")) or {}
         country = ((owner.get("location") or {}).get("country") or {}).get("name") or ""
         status = owner.get("status") or {}
-        rep = (((owner.get("employer_reputation") or {}).get("entire_history") or {}))
+        rep = ((owner.get("employer_reputation") or {}).get("entire_history") or {})
         budget = proj.get("budget") or {}
         seo = proj.get("seo_url") or ""
         ptype = str(proj.get("type") or "").lower()

@@ -19,7 +19,14 @@ from sqlalchemy.orm import Session
 from core.ai.runner import HelperRunner
 from core.db.models import SourceRecord
 from core.models.scope import require_client_id, scoped_select
-from pillar1_listings.jobs_flow.common import OWNER, PILLAR, SRC_PROFILE, clean_copy, iso, utcnow
+from pillar1_listings.jobs_flow.common import (
+    OWNER,
+    PILLAR,
+    SRC_PROFILE,
+    clean_copy,
+    iso,
+    utcnow,
+)
 
 # field kinds: text (one string) | tags (list of short strings) | packages (Fiverr tiers)
 PLATFORM_SPECS: dict[str, dict[str, Any]] = {
@@ -355,7 +362,7 @@ def create_monthly_health_tasks(db: Session, client_id: str, *, now: Any = None,
     for platform in platforms or list(PLATFORM_SPECS):
         spec = PLATFORM_SPECS[platform]
         checklist = [{"key": f"c{i}", "label": label, "done": False} for i, label in enumerate(spec["health"])]
-        _row_, new = create_task(
+        _row, new = create_task(
             db, cid, pillar=PILLAR, kind="listing_health", owner=OWNER, ref=f"profile:{platform}",
             title=f"Monthly listing check: {spec['label']}", due_at=cur + timedelta(days=7),
             details={"platform": platform, "edit_url": spec["edit_url"], "month": month}, checklist=checklist,

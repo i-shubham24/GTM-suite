@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 
 from core.db.models import FindRecord, InboxItemRecord, OpportunityRecord
 from core.models.scope import require_client_id
-from pillar1_listings.jobs_flow.common import PILLAR, TASK_PROPOSAL, TASK_SCAN, WORKFLOW, get_settings, utcnow
+from pillar1_listings.jobs_flow.common import (
+    PILLAR,
+    TASK_PROPOSAL,
+    TASK_SCAN,
+    WORKFLOW,
+    get_settings,
+    utcnow,
+)
 
 
 def overview(db: Session, client_id: str) -> dict[str, Any]:
@@ -40,7 +47,11 @@ def overview(db: Session, client_id: str) -> dict[str, Any]:
     level, threshold = "L2", 0.8
     stop, paused = False, False
     try:
-        from core.workflow.accuracy import get_level, is_sending_stopped, is_workflow_paused
+        from core.workflow.accuracy import (
+            get_level,
+            is_sending_stopped,
+            is_workflow_paused,
+        )
 
         level, threshold = get_level(db, cid, TASK_PROPOSAL)
         stop = is_sending_stopped(db)
