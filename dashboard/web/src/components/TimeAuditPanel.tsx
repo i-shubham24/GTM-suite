@@ -4,15 +4,24 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Clock, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import type { TimeAuditEntry, TimeAuditSummary, TimeAuditTask } from "@/lib/types";
-import GlassSelect from "./GlassSelect";
+import {
+  Avatar,
+  Button,
+  DataTable,
+  EmptyState,
+  FOCUS_RING,
+  IconCircleButton,
+  MOTION,
+  Panel,
+  StatusPill,
+  TextField,
+  FIELD_SURFACE,
+} from "@/components/ui";
 
 interface TimeAuditPanelProps {
   entityId: string;
   onNotify?: (kind: "ok" | "err", text: string) => void;
 }
-
-const inputClass =
-  "rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none";
 
 function todayIso(): string {
   const d = new Date();
@@ -103,191 +112,194 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
   };
 
   return (
-    <div className="space-y-5">
-      <div className="glass-shell rounded-[26px] p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold text-base text-slate-900 dark:text-slate-100">Time Audit</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Each teammate logs GTM work for 5 working days; this replaces the estimates.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void load()}
-          className="h-8 px-3 rounded-full icon-orb text-[11px] font-semibold inline-flex items-center gap-1"
-        >
-          <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </button>
-      </div>
+    <div className="space-y-6">
+      <Panel
+        title="Time audit"
+        subtitle="Each teammate logs GTM work for 5 working days; this replaces the estimates."
+        actions={
+          <IconCircleButton
+            icon={RefreshCw}
+            label={loading ? "Refreshing time audit" : "Refresh time audit"}
+            disabled={loading}
+            onClick={() => void load()}
+            className={loading ? "[&_svg]:animate-spin" : undefined}
+          />
+        }
+      >
+        {error && (
+          <div
+            role="alert"
+            className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-coral)] bg-[var(--gtm-glass)] p-4 text-sm text-[var(--gtm-ink)]"
+          >
+            {error}
+          </div>
+        )}
+      </Panel>
 
-      {error && (
-        <div className="rounded-2xl bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs px-4 py-3">{error}</div>
-      )}
-
-      <form onSubmit={submit} className="glass-shell rounded-[26px] p-5 space-y-3">
-        <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Log time</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-          <input
+      <Panel title="Log time" subtitle="Record time spent on a task for this client.">
+        <form onSubmit={submit} className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-6">
+          <TextField
+            className="xl:col-span-1"
             required
+            label="Teammate"
             value={teammate}
             onChange={(e) => setTeammate(e.target.value)}
             placeholder="Teammate name"
-            className={`sm:col-span-3 ${inputClass}`}
           />
-          <div className="sm:col-span-4">
-            <GlassSelect value={taskKey} onChange={setTaskKey} options={taskOptions} ariaLabel="Task" />
-          </div>
-          <input
+          <label className="space-y-1.5 text-xs text-[var(--gtm-muted)] xl:col-span-2">
+            <span className="block px-1 font-medium">Task</span>
+            <select
+              value={taskKey}
+              onChange={(e) => setTaskKey(e.target.value)}
+              aria-label="Task"
+              className={`${FIELD_SURFACE} h-12 rounded-full px-5 ${MOTION} ${FOCUS_RING}`}
+            >
+              {taskOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <TextField
             type="number"
             min={1}
             max={1440}
+            label="Minutes"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
-            placeholder="Minutes"
-            aria-label="Minutes"
-            className={`sm:col-span-2 ${inputClass}`}
           />
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            aria-label="Date"
-            className={`sm:col-span-3 ${inputClass}`}
-          />
-          <input
+          <TextField type="date" label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <TextField
+            label="Tool used"
             value={toolUsed}
             onChange={(e) => setToolUsed(e.target.value)}
-            placeholder="Tool used (e.g. Gmail, LinkedIn)"
-            className={`sm:col-span-4 ${inputClass}`}
+            placeholder="e.g. Gmail, LinkedIn"
           />
-          <input
+          <TextField
+            className="sm:col-span-2 xl:col-span-4"
+            label="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Note (optional)"
-            className={`sm:col-span-6 ${inputClass}`}
+            placeholder="Optional"
           />
-          <button
-            type="submit"
-            disabled={saving || !taskKey}
-            className="sm:col-span-2 h-9 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 px-3 disabled:opacity-60"
-          >
-            <Clock className="h-3.5 w-3.5" /> {saving ? "Saving..." : "Log time"}
-          </button>
-        </div>
-      </form>
+          <Button type="submit" disabled={saving || !taskKey} icon={Clock} className="sm:col-span-2 xl:col-span-2">
+            {saving ? "Saving..." : "Log time"}
+          </Button>
+        </form>
+      </Panel>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        <div className="glass-shell rounded-[26px] p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Hours per week by task</h3>
-            {summary && (
-              <span className="text-[11px] font-semibold px-3 py-1 rounded-full icon-orb text-slate-700 dark:text-slate-200">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Panel
+          title="Hours per week by task"
+          actions={
+            summary ? (
+              <StatusPill tone="neutral">
                 {fmtHours(summary.total_hours_per_week)} h/week · {summary.entries} entries · {fmtHours(summary.weeks_covered)} weeks
-              </span>
-            )}
-          </div>
+              </StatusPill>
+            ) : undefined
+          }
+        >
           {!summary || summary.by_task.length === 0 ? (
-            <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              No time logged yet. Estimates are used until real entries come in.
-            </div>
+            <EmptyState
+              icon={Clock}
+              title="No time logged yet"
+              description="Estimates are used until real entries come in."
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
-                    <th className="py-2 pr-3 font-semibold">Task</th>
-                    <th className="py-2 pr-3 font-semibold text-right">Logged h/week</th>
-                    <th className="py-2 pr-3 font-semibold text-right">Estimate</th>
-                    <th className="py-2 font-semibold text-right">Entries</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.by_task.map((row) => (
-                    <tr key={row.task_key} className="border-t border-slate-200/60 dark:border-white/10">
-                      <td className="py-2 pr-3 text-slate-800 dark:text-slate-200">{row.label}</td>
-                      <td className="py-2 pr-3 text-right font-semibold text-slate-900 dark:text-slate-100">
-                        {fmtHours(row.hours_per_week)}
-                      </td>
-                      <td className="py-2 pr-3 text-right text-slate-500 dark:text-slate-400">
-                        {fmtHours(row.estimate_hours_per_week)}
-                      </td>
-                      <td className="py-2 text-right text-slate-500 dark:text-slate-400">{row.entries}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              caption="Hours per week by task"
+              rows={summary.by_task}
+              getRowId={(row) => row.task_key}
+              columns={[
+                { key: "label", header: "Task" },
+                {
+                  key: "hours",
+                  header: "Logged h/week",
+                  className: "text-right font-semibold",
+                  render: (row) => fmtHours(row.hours_per_week),
+                },
+                {
+                  key: "estimate",
+                  header: "Estimate",
+                  className: "text-right",
+                  render: (row) => fmtHours(row.estimate_hours_per_week),
+                },
+                { key: "entries", header: "Entries", className: "text-right" },
+              ]}
+            />
           )}
-        </div>
+        </Panel>
 
-        <div className="glass-shell rounded-[26px] p-5 space-y-3">
-          <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Hours per week by person</h3>
+        <Panel title="Hours per week by person">
           {!summary || summary.by_person.length === 0 ? (
-            <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              Nobody has logged time yet.
-            </div>
+            <EmptyState
+              icon={Clock}
+              title="Nobody has logged time yet"
+              description="Time totals will appear after teammates add entries."
+            />
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {summary.by_person.map((p) => (
-                <div key={p.teammate} className="rounded-2xl glass-card p-3 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{p.teammate}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {p.top_tasks.length === 0
-                        ? "No tasks yet"
-                        : p.top_tasks
-                            .map((t) => `${taskLabel[t.task_key] ?? t.task_key} (${fmtHours(t.hours_per_week)} h)`)
-                            .join(", ")}
-                    </p>
+                <div
+                  key={p.teammate}
+                  className="flex items-start justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <Avatar name={p.teammate} size="md" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--gtm-ink)]">{p.teammate}</p>
+                      <p className="mt-1 text-xs text-[var(--gtm-muted)]">
+                        {p.top_tasks.length === 0
+                          ? "No tasks yet"
+                          : p.top_tasks
+                              .map((t) => `${taskLabel[t.task_key] ?? t.task_key} (${fmtHours(t.hours_per_week)} h)`)
+                              .join(", ")}
+                      </p>
+                    </div>
                   </div>
-                  <span className="shrink-0 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    {fmtHours(p.hours_per_week)} h/week
-                  </span>
+                  <StatusPill tone="neutral" size="sm">{fmtHours(p.hours_per_week)} h/week</StatusPill>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </Panel>
       </div>
 
-      <div className="glass-shell rounded-[26px] p-5 space-y-3">
-        <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Latest entries</h3>
+      <Panel title="Latest entries" subtitle="Showing the 50 most recent entries.">
         {entries.length === 0 ? (
-          <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No entries yet.
-          </div>
+          <EmptyState
+            icon={Clock}
+            title="No entries yet"
+            description="New time logs will appear here."
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
-                  <th className="py-2 pr-3 font-semibold">Date</th>
-                  <th className="py-2 pr-3 font-semibold">Teammate</th>
-                  <th className="py-2 pr-3 font-semibold">Task</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Minutes</th>
-                  <th className="py-2 pr-3 font-semibold">Tool</th>
-                  <th className="py-2 font-semibold">Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.slice(0, 50).map((row) => (
-                  <tr key={row.id} className="border-t border-slate-200/60 dark:border-white/10">
-                    <td className="py-2 pr-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.date}</td>
-                    <td className="py-2 pr-3 text-slate-800 dark:text-slate-200">{row.teammate}</td>
-                    <td className="py-2 pr-3 text-slate-800 dark:text-slate-200">
-                      {row.task_label || taskLabel[row.task_key] || row.task_key}
-                    </td>
-                    <td className="py-2 pr-3 text-right font-semibold text-slate-900 dark:text-slate-100">{row.minutes}</td>
-                    <td className="py-2 pr-3 text-slate-500 dark:text-slate-400">{row.tool_used || "-"}</td>
-                    <td className="py-2 text-slate-500 dark:text-slate-400">{row.note || "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Latest time audit entries"
+            rows={entries.slice(0, 50)}
+            getRowId={(row) => String(row.id)}
+            columns={[
+              { key: "date", header: "Date" },
+              {
+                key: "teammate",
+                header: "Teammate",
+                render: (row) => (
+                  <span className="inline-flex items-center gap-2">
+                    <Avatar name={row.teammate} size="sm" />
+                    {row.teammate}
+                  </span>
+                ),
+              },
+              {
+                key: "task",
+                header: "Task",
+                render: (row) => row.task_label || taskLabel[row.task_key] || row.task_key,
+              },
+              { key: "minutes", header: "Minutes", className: "text-right font-semibold" },
+              { key: "tool", header: "Tool", render: (row) => row.tool_used || "-" },
+              { key: "note", header: "Note", render: (row) => row.note || "-" },
+            ]}
+          />
         )}
-      </div>
+      </Panel>
     </div>
   );
 }
