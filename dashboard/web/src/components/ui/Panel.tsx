@@ -37,14 +37,15 @@ export default function Panel({
     <section
       aria-labelledby={title ? headingId : undefined}
       className={cx(
-        "glass-shell relative rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)]",
+        "glass-shell relative min-w-0 max-w-full rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)]",
         dense ? "p-5" : "p-5 sm:p-7",
         className,
       )}
     >
       {hasHeader && (
         <header className="mb-5 flex flex-wrap items-center gap-4 sm:mb-6">
-          <div className="min-w-0 flex-1">
+          {/* Title keeps at least ~18rem; when the centre/actions do not fit beside it they wrap below. */}
+          <div className="min-w-0 flex-[1_1_18rem]">
             {title && (
               <Heading id={headingId} className="text-lg font-semibold tracking-tight">
                 {title}
@@ -52,8 +53,8 @@ export default function Panel({
             )}
             {subtitle && <p className="mt-0.5 text-sm text-[var(--gtm-muted)]">{subtitle}</p>}
           </div>
-          {center && <div className="order-last w-full sm:order-none sm:w-auto">{center}</div>}
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {center && <div className="order-last w-full min-w-0 max-w-full overflow-x-auto sm:order-none sm:w-auto">{center}</div>}
+          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={bodyClassName}>{children}</div>

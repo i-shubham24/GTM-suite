@@ -25,6 +25,7 @@ export default function Card({
   return (
     <div
       className={cx(
+        "min-w-0",
         compact ? "rounded-[20px]" : "rounded-[var(--gtm-radius-card,24px)]",
         selected ? "bg-[var(--gtm-obsidian)] text-white dark:text-slate-950 shadow-lg" : "glass-card text-[var(--gtm-ink)]",
         PAD[padding],

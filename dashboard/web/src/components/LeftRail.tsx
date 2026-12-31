@@ -20,7 +20,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { NAV_DOMAINS, type DomainId } from "@/lib/navigation";
-import BrandLogo from "./BrandLogo";
 
 export type NavTabId = DomainId;
 
@@ -59,7 +58,6 @@ export default function LeftRail({
   onToggleTheme,
   expanded,
   onToggleExpanded,
-  activeClientName,
 }: LeftRailProps) {
   const labelMotion = `whitespace-nowrap transition-[opacity,transform] duration-[320ms] ios-spring ${
     expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"
@@ -84,20 +82,8 @@ export default function LeftRail({
         }`}
       >
         <div className="h-full w-full p-2 flex flex-col justify-between gap-2">
-          {/* Fixed-anchor Top Brand & Rotating Chevron */}
+          {/* Top: expand / collapse toggle (branding lives in the top bar and browser tab) */}
           <div className="space-y-1.5 shrink-0">
-            <div className="h-10 w-full flex items-center gap-2.5 px-0.5 overflow-hidden">
-              <div className="w-9 h-9 shrink-0 flex items-center justify-center">
-                <BrandLogo brand="gtm_suite" size={32} label="Humble Solutions & AssignXperts" />
-              </div>
-              <div className={`leading-tight min-w-0 ${labelMotion}`}>
-                <span className="font-bold text-xs tracking-tight block">GTM: Go To Market</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
-                  {activeClientName || "Multi-Client Suite"}
-                </span>
-              </div>
-            </div>
-
             <button
               type="button"
               onClick={onToggleExpanded}
@@ -151,7 +137,7 @@ export default function LeftRail({
                   {badge > 0 && domain.id === "inbox" && !expanded && (
                     <span
                       aria-label={`${badge} pending approvals`}
-                      className="pointer-events-none absolute -top-1 -right-0.5 h-[18px] min-w-[18px] px-1 rounded-full bg-[#e17066] text-white text-[10px] leading-none font-bold flex items-center justify-center shadow-sm ring-2 ring-[#eef0fa] dark:ring-slate-950 z-10"
+                      className="pointer-events-none absolute top-0 right-0.5 h-[18px] min-w-[18px] px-1 rounded-full bg-[#e17066] text-white text-[10px] leading-none font-bold flex items-center justify-center shadow-sm ring-2 ring-[#eef0fa] dark:ring-slate-950 z-10"
                     >
                       {badge}
                     </span>

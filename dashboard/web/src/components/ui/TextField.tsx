@@ -40,7 +40,7 @@ export default function TextField(props: TextFieldProps | TextAreaFieldProps) {
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={cx("space-y-1.5", className)}>
+    <div className={cx("relative space-y-1.5", className)}>
       <label htmlFor={id} className={cx("block px-1 text-xs font-medium text-[var(--gtm-muted)]", hideLabel && "sr-only")}>
         {label}
       </label>

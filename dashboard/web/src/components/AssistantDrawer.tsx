@@ -12,6 +12,8 @@ import {
   type PendingAction,
 } from "./assistant/agentApi";
 
+import AssistantOrb from "./assistant/AssistantOrb";
+
 export type { AgentCommandResponse, AgentStepExecution, NavigationHint, PendingAction } from "./assistant/agentApi";
 
 export interface AssistantDrawerProps {
@@ -542,13 +544,10 @@ export default function AssistantDrawer({
         </section>
       )}
 
-      <IconCircleButton
-        icon={open ? X : Sparkles}
-        label={open ? "Close assistant" : "Open assistant"}
-        variant="solid"
-        size="lg"
-        badgeDot={history.some((e) => e.pending && e.pendingState === "open")}
-        className="h-14 w-14 shadow-xl"
+      <AssistantOrb
+        open={open}
+        active={busy || listening}
+        attention={history.some((e) => e.pending && e.pendingState === "open")}
         onClick={() => setOpen((v) => !v)}
       />
     </div>

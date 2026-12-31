@@ -13,6 +13,21 @@ from core.config import get_settings
 from core.db.connection import init_db
 
 
+@pytest.fixture(autouse=True)
+def _never_read_local_env(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Tests never read the developer's .env, so real API keys there are never used or billed.
+
+    A test that needs a key or live mode sets it itself with monkeypatch.setenv.
+    """
+    from core.config import Settings
+
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.setenv("LLM_MODE", "mock")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture()
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Session, None, None]:
     db_file = tmp_path / "test_gtm.db"
