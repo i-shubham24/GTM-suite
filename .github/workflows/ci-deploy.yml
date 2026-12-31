@@ -17,9 +17,9 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev]" pypdf
       - name: Run pytest suite
-        run: pytest -v
+        run: pytest -q -p no:cacheprovider
 
   build-nextjs-frontend:
     runs-on: ubuntu-latest
@@ -33,10 +33,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: dashboard/web/package-lock.json
-      - name: Install and typecheck/build Next.js
+      - name: Install, typecheck, and build Next.js
         run: |
           npm ci
-          npm run lint
+          npx tsc --noEmit
           npm run build
 
   deploy-oracle-vm:
