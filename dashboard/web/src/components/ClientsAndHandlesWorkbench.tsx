@@ -7,14 +7,25 @@ import {
   FolderKanban,
   Plus,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
   Users,
 } from "lucide-react";
 import type { ClientHandleItem, ClientSettingsItem, EntityProfile } from "@/lib/types";
 import { api } from "@/lib/api";
-import BrandLogo from "./BrandLogo";
-import GlassSelect from "./GlassSelect";
+import {
+  Avatar,
+  Button,
+  DataTable,
+  EmptyState,
+  IconCircleButton,
+  Panel,
+  StatusPill,
+  TextField,
+  FIELD_SURFACE,
+  FOCUS_RING,
+  MOTION,
+  type DataColumn,
+} from "@/components/ui";
 
 interface ClientsAndHandlesWorkbenchProps {
   mode: "projects" | "settings";
@@ -179,137 +190,80 @@ export default function ClientsAndHandlesWorkbench({
 
   if (mode === "settings") {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 glass-shell rounded-[26px] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-10 w-10 rounded-full icon-orb flex items-center justify-center text-indigo-600 dark:text-indigo-300">
-                <SlidersHorizontal className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-base text-slate-900 dark:text-slate-100">
-                  Tool Settings for {activeEntity?.name ?? activeClientId}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Changes apply ONLY to this client workspace without affecting your other clients.
-                </p>
-              </div>
-            </div>
-            <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
-              Isolated Scope: {activeClientId}
-            </span>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <Panel
+          className="xl:col-span-7"
+          title={`Tool Settings for ${activeEntity?.name ?? activeClientId}`}
+          subtitle="Changes apply ONLY to this client workspace without affecting your other clients."
+          actions={<StatusPill tone="neutral">Isolated Scope: {activeClientId}</StatusPill>}
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <TextField
+              type="number"
+              label="Min Buyer Score (1 to 10)"
+              min={1}
+              max={10}
+              value={minIntent}
+              hint="AI skips threads below this score."
+              onChange={(e) => setMinIntent(Math.max(1, Math.min(10, Number(e.target.value) || 7)))}
+            />
+            <TextField
+              type="number"
+              label="Daily Auto-Post Limit"
+              min={1}
+              max={25}
+              value={dailyCap}
+              hint="Keeps accounts safe from spam locks."
+              onChange={(e) => setDailyCap(Math.max(1, Math.min(25, Number(e.target.value) || 5)))}
+            />
+            <TextField
+              type="number"
+              label="Reply Gap (Minutes)"
+              min={5}
+              max={180}
+              value={cooldownMins}
+              hint="Minimum wait between auto posts."
+              onChange={(e) => setCooldownMins(Math.max(5, Math.min(180, Number(e.target.value) || 30)))}
+            />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="rounded-2xl glass-card p-3.5 space-y-1.5 block">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-                Min Buyer Score (1 to 10)
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                value={minIntent}
-                onChange={(e) => setMinIntent(Math.max(1, Math.min(10, Number(e.target.value) || 7)))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none"
-              />
-              <span className="text-[10px] text-slate-500 block">AI skips threads below this score.</span>
-            </label>
-
-            <label className="rounded-2xl glass-card p-3.5 space-y-1.5 block">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-                Daily Auto-Post Limit
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={25}
-                value={dailyCap}
-                onChange={(e) => setDailyCap(Math.max(1, Math.min(25, Number(e.target.value) || 5)))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none"
-              />
-              <span className="text-[10px] text-slate-500 block">Keeps accounts safe from spam locks.</span>
-            </label>
-
-            <label className="rounded-2xl glass-card p-3.5 space-y-1.5 block">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-                Reply Gap (Minutes)
-              </span>
-              <input
-                type="number"
-                min={5}
-                max={180}
-                value={cooldownMins}
-                onChange={(e) => setCooldownMins(Math.max(5, Math.min(180, Number(e.target.value) || 30)))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100 focus:outline-none"
-              />
-              <span className="text-[10px] text-slate-500 block">Minimum wait between auto posts.</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
+              aria-pressed={workerEnabled}
               onClick={() => setWorkerEnabled((v) => !v)}
-              className="rounded-2xl glass-card p-4 flex items-center justify-between text-left hover:brightness-105"
+              className={`flex items-center justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 text-left hover:bg-[var(--gtm-glass-strong)] ${MOTION} ${FOCUS_RING}`}
             >
-              <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Background Auto-Finder Worker
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Check feeds every 15 minutes for this client
-                </p>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-[11px] font-bold ${
-                  workerEnabled
-                    ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                    : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                }`}
-              >
-                {workerEnabled ? "ON" : "OFF"}
+              <span>
+                <span className="block text-sm font-semibold text-[var(--gtm-ink)]">Background Auto-Finder Worker</span>
+                <span className="mt-1 block text-xs text-[var(--gtm-muted)]">Check feeds every 15 minutes for this client</span>
               </span>
+              <StatusPill tone={workerEnabled ? "done" : "neutral"}>{workerEnabled ? "On" : "Off"}</StatusPill>
             </button>
 
             <button
               type="button"
+              aria-pressed={requireRegion}
               onClick={() => setRequireRegion((v) => !v)}
-              className="rounded-2xl glass-card p-4 flex items-center justify-between text-left hover:brightness-105"
+              className={`flex items-center justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 text-left hover:bg-[var(--gtm-glass-strong)] ${MOTION} ${FOCUS_RING}`}
             >
-              <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Strict Target Region Filter
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span>
+                <span className="block text-sm font-semibold text-[var(--gtm-ink)]">Strict Target Region Filter</span>
+                <span className="mt-1 block text-xs text-[var(--gtm-muted)]">
                   Only queue buyers matching {activeEntity?.target_regions.join(", ") || "target geos"}
-                </p>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-[11px] font-bold ${
-                  requireRegion
-                    ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-                    : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                }`}
-              >
-                {requireRegion ? "STRICT" : "GLOBAL"}
+                </span>
               </span>
+              <StatusPill tone={requireRegion ? "done" : "neutral"}>{requireRegion ? "Strict" : "Global"}</StatusPill>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onOpenKnowledgeBase(activeClientId)}
-              className="h-10 px-4 rounded-full icon-orb text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <Button variant="secondary" icon={ExternalLink} onClick={() => onOpenKnowledgeBase(activeClientId)}>
               Edit Full Brand Voice &amp; YAML
-            </button>
-
-            <button
-              type="button"
+            </Button>
+            <Button
               disabled={busy}
+              icon={ShieldCheck}
               onClick={() =>
                 onSaveSettings({
                   min_intent_score: minIntent,
@@ -319,185 +273,161 @@ export default function ClientsAndHandlesWorkbench({
                   require_target_region: requireRegion,
                 })
               }
-              className="h-10 px-5 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
               Save Settings for {activeEntity?.name ?? "Client"}
-            </button>
+            </Button>
           </div>
-        </div>
+        </Panel>
 
-        <div className="lg:col-span-5 glass-shell rounded-[26px] p-5 sm:p-6 space-y-4">
-          <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
-            Active Client Brand Strategy &amp; Voice
-          </h3>
+        <Panel
+          className="xl:col-span-5"
+          title="Active Client Brand Strategy &amp; Voice"
+          subtitle={activeEntity?.name ?? activeClientId}
+        >
           {activeEntity ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {offerCheck && (
                 <div
                   className={`rounded-2xl p-3.5 border text-xs space-y-1.5 ${
                     offerCheck.ready_for_live
-                      ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-200"
-                      : "bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-200"
+                      ? "border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] text-[var(--gtm-ink)]"
+                      : "border-[var(--gtm-coral)] bg-[var(--gtm-glass)] text-[var(--gtm-ink)]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">
-                      Offer Check: {offerCheck.ready_for_live ? "Ready for Live" : "Needs Details"}
-                    </span>
-                    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold bg-white/70 dark:bg-black/30">
+                    <StatusPill tone={offerCheck.ready_for_live ? "done" : "waiting"}>
+                      {offerCheck.ready_for_live ? "Ready for live" : "Needs details"}
+                    </StatusPill>
+                    <span className="rounded-full border border-[var(--gtm-hairline)] px-3 py-1 text-[11px] font-semibold text-[var(--gtm-muted)]">
                       {Number(offerCheck.checks?.top_10_faq_count ?? 0)} FAQs
                     </span>
                   </div>
                   {offerCheck.missing.length > 0 && (
-                    <p className="text-[11px] opacity-90">{offerCheck.missing.join(" · ")}</p>
+                    <p className="text-xs text-[var(--gtm-muted)]">{offerCheck.missing.join(" · ")}</p>
                   )}
                   {offerCheck.warnings.length > 0 && (
-                    <p className="text-[11px] opacity-90">{offerCheck.warnings.join(" · ")}</p>
+                    <p className="text-xs text-[var(--gtm-muted)]">{offerCheck.warnings.join(" · ")}</p>
                   )}
                 </div>
               )}
-              <div className="rounded-2xl glass-card p-3.5 space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
-                  Positioning
-                </p>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{activeEntity.name}</p>
-                <p className="text-xs text-slate-600 dark:text-slate-300">{activeEntity.tagline || "Custom GTM workspace"}</p>
+              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">Positioning</p>
+                <p className="mt-2 text-base font-semibold text-[var(--gtm-ink)]">{activeEntity.name}</p>
+                <p className="mt-1 text-sm text-[var(--gtm-muted)]">{activeEntity.tagline || "Custom GTM workspace"}</p>
               </div>
-              <div className="rounded-2xl glass-card p-3.5 space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
                   Target Markets &amp; Services ({activeEntity.service_lines.length})
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {activeEntity.target_regions.map((geo) => (
-                    <span
-                      key={geo}
-                      className="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium"
-                    >
-                      {geo}
-                    </span>
+                    <StatusPill key={geo} tone="neutral" size="sm">{geo}</StatusPill>
                   ))}
                 </div>
-                <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1 pt-1">
+                <ul className="mt-3 space-y-2 text-sm text-[var(--gtm-muted)]">
                   {activeEntity.service_lines.map((s) => (
                     <li key={s.id} className="truncate">
-                      · <strong className="text-slate-900 dark:text-slate-100">{s.name}</strong> ({s.billing_model})
+                      <strong className="text-[var(--gtm-ink)]">{s.name}</strong> ({s.billing_model})
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-2xl glass-card p-3.5 space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
                   AI Reply &amp; Content Voice
                 </p>
-                <p className="text-xs text-slate-700 dark:text-slate-200">
+                <p className="mt-3 text-sm text-[var(--gtm-ink)]">
                   Tone: {activeEntity.brand_voice?.tone || "Helpful, practical, non-spammy"}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="mt-1 text-sm text-[var(--gtm-muted)]">
                   CTA Style: {activeEntity.brand_voice?.cta_style || "Invite conversation calmly"}
                 </p>
               </div>
             </div>
           ) : null}
-        </div>
+        </Panel>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      {/* Top Client Projects Header & Creation Form */}
-      <div className="glass-shell rounded-[26px] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-full icon-orb flex items-center justify-center text-indigo-600 dark:text-indigo-300">
-              <FolderKanban className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="font-semibold text-base text-slate-900 dark:text-slate-100">
-                Client Workspaces (100% Isolated Projects)
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Switch projects anytime just like an SEO dashboard. Every client keeps its own handles, leads, scripts, and AI data.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
+    <div className="space-y-6">
+      <Panel
+        title="Client workspaces"
+        subtitle="Every client keeps its own handles, leads, scripts, and AI data."
+        actions={
+          <IconCircleButton
+            icon={Plus}
+            label={showCreateForm ? "Close client form" : "Add new client"}
+            variant="solid"
             onClick={() => setShowCreateForm((v) => !v)}
-            className="h-10 px-4 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {showCreateForm ? "Close Form" : "Add New Client"}
-          </button>
-        </div>
-
+          />
+        }
+      >
         {showCreateForm && (
-          <form onSubmit={submitNewClient} className="rounded-2xl glass-card p-4 sm:p-5 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <input
+          <form onSubmit={submitNewClient} className="mb-6 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <TextField
                 required
+                label="Client name"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                placeholder="Client Name (e.g. Acme Clinic UK)"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
+                placeholder="e.g. Acme Clinic UK"
               />
-              <input
+              <TextField
+                label="Main service"
                 value={clientService}
                 onChange={(e) => setClientService(e.target.value)}
-                placeholder="Main Service (e.g. Shopify Speed + SEO)"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
+                placeholder="e.g. Shopify Speed + SEO"
               />
-              <input
+              <TextField
+                label="Website"
                 value={clientWebsite}
                 onChange={(e) => setClientWebsite(e.target.value)}
-                placeholder="Website (https://client.com)"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
+                placeholder="https://client.com"
               />
-              <input
+              <TextField
+                className="sm:col-span-2"
+                label="Short description"
                 value={clientTagline}
                 onChange={(e) => setClientTagline(e.target.value)}
-                placeholder="Short Description (who they help & promise)"
-                className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
+                placeholder="Who they help and the promise"
               />
-              <input
+              <TextField
+                label="Brand voice tone"
                 value={clientTone}
                 onChange={(e) => setClientTone(e.target.value)}
-                placeholder="Brand Voice Tone"
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
+                placeholder="Helpful, peer-to-peer, practical, non-spammy"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Optional Starter Handle:
-              </span>
-              <GlassSelect
-                value={starterPlatform}
-                onChange={setStarterPlatform}
-                options={PLATFORM_OPTIONS}
-                className="w-40"
-                ariaLabel="Starter handle platform"
-              />
-              <input
+            <div className="mt-5 grid grid-cols-1 items-end gap-4 md:grid-cols-[1fr_2fr_auto]">
+              <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
+                <span className="block px-1 font-medium">Starter handle platform</span>
+                <select
+                  value={starterPlatform}
+                  onChange={(e) => setStarterPlatform(e.target.value)}
+                  aria-label="Starter handle platform"
+                  className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
+                >
+                  {PLATFORM_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <TextField
+                label="Optional starter handle"
                 value={starterHandle}
                 onChange={(e) => setStarterHandle(e.target.value)}
                 placeholder="@clienthandle or profile URL"
-                className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="h-9 px-4 rounded-full bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-500"
-              >
-                Create &amp; Switch Workspace
-              </button>
+              <Button type="submit" disabled={busy} className="mb-0.5">
+                Create and switch workspace
+              </Button>
             </div>
           </form>
         )}
 
-        {/* Client Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {entities.map((ent) => {
             const isSelected = ent.id === activeClientId;
             const isBuiltin = ent.id === "humble_solutions" || ent.id === "assignxperts";
@@ -505,159 +435,160 @@ export default function ClientsAndHandlesWorkbench({
             return (
               <div
                 key={ent.id}
-                className={`rounded-[22px] p-4 flex flex-col justify-between gap-3 transition-all ${
-                  isSelected
-                    ? "glass-card ring-2 ring-[#0d0e12] dark:ring-white shadow-md"
-                    : "glass-card opacity-90 hover:opacity-100"
+                className={`flex flex-col justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border p-5 transition ${
+                  isSelected ? "border-[var(--gtm-ink)] bg-[var(--gtm-glass-strong)]" : "border-[var(--gtm-hairline)] bg-[var(--gtm-glass)]"
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
-                        {ent.name}
-                      </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {ent.website_url || `${ent.id}.yaml`}
-                      </p>
+                <div className="flex items-start gap-3">
+                  <Avatar name={ent.name} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{ent.name}</h3>
+                      <StatusPill tone={isSelected ? "done" : "neutral"} size="sm">{handleCount} handles</StatusPill>
                     </div>
-                    <span className="shrink-0 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
-                      {handleCount} handles
-                    </span>
+                    <p className="mt-1 truncate text-xs text-[var(--gtm-muted)]">{ent.website_url || `${ent.id}.yaml`}</p>
+                    <p className="mt-2 line-clamp-2 text-sm text-[var(--gtm-muted)]">
+                      {ent.tagline || "Isolated multi-pillar GTM workspace"}
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                    {ent.tagline || "Isolated multi-pillar GTM workspace"}
-                  </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    variant={isSelected ? "primary" : "secondary"}
+                    size="sm"
+                    icon={isSelected ? CheckCircle2 : Users}
                     onClick={() => onSelectClient(ent.id)}
-                    className={`h-8 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 ${
-                      isSelected
-                        ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950"
-                        : "icon-orb text-slate-800 dark:text-slate-200 hover:brightness-105"
-                    }`}
                   >
-                    {isSelected ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
-                    {isSelected ? "Active Client" : "Switch Workspace"}
-                  </button>
+                    {isSelected ? "Active client" : "Switch workspace"}
+                  </Button>
 
                   {!isBuiltin && (
-                    <button
-                      type="button"
+                    <IconCircleButton
                       disabled={busy}
+                      icon={Trash2}
+                      label={`Delete ${ent.name} workspace`}
                       onClick={() => onDeleteClient(ent.id)}
-                      title="Delete custom client workspace"
-                      className="h-8 w-8 rounded-full icon-orb inline-flex items-center justify-center text-rose-600 dark:text-rose-400 hover:brightness-105"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    />
                   )}
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+        {entities.length === 0 && (
+          <EmptyState
+            icon={FolderKanban}
+            title="No client workspaces yet"
+            description="Add a client workspace to manage its channels and settings."
+            action={{ label: "Add new client", onClick: () => setShowCreateForm(true) }}
+          />
+        )}
+      </Panel>
 
-      {/* Handles Manager for Active Client */}
-      <div className="glass-shell rounded-[26px] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-semibold text-base text-slate-900 dark:text-slate-100">
-              Handles &amp; Channels for {activeEntity?.name ?? activeClientId}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Manage all social, community, freelance, and outbound handles owned by this client only.
-            </p>
-          </div>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full icon-orb text-slate-700 dark:text-slate-200">
-            {activeHandles.length} Connected
-          </span>
-        </div>
-
-        <form onSubmit={submitNewHandle} className="rounded-2xl glass-card p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-          <div className="sm:col-span-3">
-            <GlassSelect
+      <Panel
+        title={`Handles and channels for ${activeEntity?.name ?? activeClientId}`}
+        subtitle="Manage social, community, freelance, and outbound handles owned by this client."
+        actions={<StatusPill tone={activeHandles.length > 0 ? "done" : "neutral"}>{activeHandles.length} connected</StatusPill>}
+      >
+        <form onSubmit={submitNewHandle} className="mb-6 grid grid-cols-1 items-end gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 md:grid-cols-2 xl:grid-cols-5">
+          <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
+            <span className="block px-1 font-medium">Platform</span>
+            <select
               value={handlePlatform}
-              onChange={setHandlePlatform}
-              options={PLATFORM_OPTIONS}
-              ariaLabel="Handle platform"
-            />
-          </div>
-          <input
+              onChange={(e) => setHandlePlatform(e.target.value)}
+              aria-label="Handle platform"
+              className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
+            >
+              {PLATFORM_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <TextField
+            label="Account label"
             value={handleLabel}
             onChange={(e) => setHandleLabel(e.target.value)}
-            placeholder="Label (e.g. Founder LinkedIn)"
-            className="sm:col-span-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
+            placeholder="e.g. Founder LinkedIn"
           />
-          <input
+          <TextField
             required
+            label="Handle or URL"
             value={handleUrl}
             onChange={(e) => setHandleUrl(e.target.value)}
             placeholder="@handle or channel URL"
-            className="sm:col-span-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none"
           />
-          <div className="sm:col-span-2">
-            <GlassSelect
+          <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
+            <span className="block px-1 font-medium">Publishing mode</span>
+            <select
               value={handleMode}
-              onChange={setHandleMode}
-              options={PUBLISH_MODE_OPTIONS}
-              menuAlign="right"
-              ariaLabel="Publishing mode"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="sm:col-span-1 h-9 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center justify-center px-3"
-          >
-            Add
-          </button>
+              onChange={(e) => setHandleMode(e.target.value)}
+              aria-label="Publishing mode"
+              className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
+            >
+              {PUBLISH_MODE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" disabled={busy}>Add handle</Button>
         </form>
 
         {activeHandles.length === 0 ? (
-          <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No handles added yet for {activeEntity?.name ?? activeClientId}. Add your first handle above so scripts and queues stay mapped cleanly.
-          </div>
+          <EmptyState
+            icon={Users}
+            title="No handles added yet"
+            description={`Add the first handle for ${activeEntity?.name ?? activeClientId} so scripts and queues stay mapped cleanly.`}
+          />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {activeHandles.map((h) => (
-              <div key={h.id} className="rounded-2xl glass-card p-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <BrandLogo brand={h.platform} size={28} label={h.platform} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                      {h.account_label}
-                    </p>
-                    <p className="text-[11px] text-indigo-600 dark:text-indigo-300 truncate font-medium">
-                      {h.handle_or_url}
-                    </p>
-                    <span className="inline-block mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                      {h.publish_mode === "copy_only"
-                        ? "Safe 1-Click Copy"
-                        : h.publish_mode === "postiz_queue"
-                          ? "Postiz Schedule"
-                          : "OAuth Auto-Post"}
+          <DataTable
+            caption="Client handles and publishing modes"
+            rows={activeHandles}
+            getRowId={(h) => String(h.id)}
+            columns={[
+              {
+                key: "account",
+                header: "Account",
+                render: (h) => (
+                  <div className="flex items-center gap-3">
+                    <Avatar name={h.platform} size="md" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-[var(--gtm-ink)]">{h.account_label}</span>
+                      <span className="block truncate text-xs text-[var(--gtm-muted)]">{h.handle_or_url}</span>
                     </span>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onRemoveHandle(h.id)}
-                  title="Remove handle"
-                  className="h-8 w-8 shrink-0 rounded-full icon-orb inline-flex items-center justify-center text-slate-500 hover:text-rose-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
+                ),
+              },
+              {
+                key: "publish_mode",
+                header: "Publishing mode",
+                render: (h) => (
+                  <StatusPill tone="neutral" size="sm">
+                    {h.publish_mode === "copy_only"
+                      ? "Safe 1-click copy"
+                      : h.publish_mode === "postiz_queue"
+                        ? "Postiz schedule"
+                        : "OAuth auto-post"}
+                  </StatusPill>
+                ),
+              },
+              {
+                key: "action",
+                header: "",
+                className: "text-right",
+                render: (h) => (
+                  <IconCircleButton
+                    disabled={busy}
+                    icon={Trash2}
+                    label={`Remove ${h.account_label}`}
+                    onClick={() => onRemoveHandle(h.id)}
+                  />
+                ),
+              },
+            ] satisfies DataColumn<ClientHandleItem>[]}
+          />
         )}
-      </div>
+      </Panel>
     </div>
   );
 }

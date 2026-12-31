@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, OctagonX, Pause, Play, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  OctagonX,
+  Pause,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import type {
   AccuracyDashboard,
@@ -11,15 +20,22 @@ import type {
   ControlsState,
   SpotCheckItem,
 } from "@/lib/types";
-import GlassSelect from "./GlassSelect";
+import {
+  Avatar,
+  Button,
+  DataTable,
+  EmptyState,
+  IconCircleButton,
+  Panel,
+  StatusPill,
+  TextField,
+  FIELD_SURFACE,
+} from "@/components/ui";
 
 interface AutomationAccuracyPanelProps {
   entityId: string;
   onNotify?: (kind: "ok" | "err", text: string) => void;
 }
-
-const inputClass =
-  "rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none";
 
 const LEVEL_OPTIONS = [
   { value: "L1", label: "L1 Prepare only" },
@@ -108,108 +124,99 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
   const paused = new Set(controls?.paused_workflows ?? []);
 
   return (
-    <div className="space-y-5">
-      <div className="glass-shell rounded-[26px] p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold text-base text-slate-900 dark:text-slate-100">Automation &amp; AI Accuracy</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Control what the tool may do on its own, and see how often it gets things right.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void load()}
-          className="h-8 px-3 rounded-full icon-orb text-[11px] font-semibold inline-flex items-center gap-1"
-        >
-          <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </button>
-      </div>
-
-      {error && (
-        <div className="rounded-2xl bg-rose-500/10 text-rose-700 dark:text-rose-300 text-xs px-4 py-3">{error}</div>
-      )}
-
-      {/* a) Kill switch */}
-      <div
-        className={`glass-shell rounded-[26px] p-5 space-y-4 ${
-          stopped ? "ring-2 ring-rose-500/60" : ""
-        }`}
+    <div className="space-y-6">
+      <Panel
+        title="Automation & AI Accuracy"
+        subtitle="Control what the tool may do on its own, and see how often it gets things right."
+        actions={
+          <IconCircleButton
+            icon={RefreshCw}
+            label={loading ? "Refreshing automation data" : "Refresh automation data"}
+            disabled={loading}
+            onClick={() => void load()}
+          />
+        }
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Stop all sending</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              One switch that stops every message, post and email from going out, for all clients.
-            </p>
-            {stopped && (
-              <p className="mt-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                Sending is stopped{controls?.stop_set_by ? ` by ${controls.stop_set_by}` : ""}
-                {controls?.stop_reason ? `: ${controls.stop_reason}` : "."}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              value={stopReason}
-              onChange={(e) => setStopReason(e.target.value)}
-              placeholder={stopped ? "Reason for resuming (optional)" : "Reason (e.g. wrong pricing in drafts)"}
-              className={`w-64 ${inputClass}`}
-            />
-            {stopped ? (
-              <button
-                type="button"
-                disabled={working}
-                onClick={() =>
-                  void run(async () => {
-                    await api.setStopAllSending(false, stopReason.trim());
-                    setStopReason("");
-                    onNotify?.("ok", "Sending resumed.");
-                    await load();
-                  })
-                }
-                className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
-              >
-                <Play className="h-4 w-4" /> Resume sending
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={working}
-                onClick={() =>
-                  void run(async () => {
-                    await api.setStopAllSending(true, stopReason.trim());
-                    setStopReason("");
-                    onNotify?.("ok", "All sending stopped.");
-                    await load();
-                  })
-                }
-                className="h-10 px-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
-              >
-                <OctagonX className="h-4 w-4" /> Stop all sending
-              </button>
-            )}
-          </div>
+        {error && <StatusPill tone="danger">{error}</StatusPill>}
+      </Panel>
+
+      <Panel
+        title="Stop all sending"
+        subtitle="One switch that stops every message, post and email going out, for all clients."
+        actions={<StatusPill tone={stopped ? "waiting" : "done"}>{stopped ? "Stopped" : "Running"}</StatusPill>}
+      >
+        {stopped && (
+          <p className="mb-4 text-sm text-[var(--gtm-muted)]">
+            Sending is stopped{controls?.stop_set_by ? ` by ${controls.stop_set_by}` : ""}
+            {controls?.stop_reason ? `: ${controls.stop_reason}` : "."}
+          </p>
+        )}
+        <div className="flex flex-wrap items-end gap-3">
+          <TextField
+            className="min-w-[220px] flex-1"
+            label={stopped ? "Reason for resuming" : "Reason"}
+            hint={stopped ? "Optional" : "e.g. wrong pricing in drafts"}
+            value={stopReason}
+            onChange={(e) => setStopReason(e.target.value)}
+          />
+          {stopped ? (
+            <Button
+              variant="primary"
+              disabled={working}
+              icon={Play}
+              onClick={() =>
+                void run(async () => {
+                  await api.setStopAllSending(false, stopReason.trim());
+                  setStopReason("");
+                  onNotify?.("ok", "Sending resumed.");
+                  await load();
+                })
+              }
+            >
+              Resume sending
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              disabled={working}
+              icon={OctagonX}
+              onClick={() =>
+                void run(async () => {
+                  await api.setStopAllSending(true, stopReason.trim());
+                  setStopReason("");
+                  onNotify?.("ok", "All sending stopped.");
+                  await load();
+                })
+              }
+            >
+              Stop all sending
+            </Button>
+          )}
         </div>
 
-        <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 space-y-2">
-          <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+        <div className="mt-6 border-t border-[var(--gtm-hairline)] pt-5">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
             Pause single workflows for this client
           </p>
           {!controls || controls.workflows.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">No workflows found.</p>
+            <EmptyState title="No workflows found" description="Workflow controls will appear when available." />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {controls.workflows.map((wf) => {
                 const isPaused = paused.has(wf);
                 return (
-                  <div key={wf} className="rounded-2xl glass-card px-3 py-2 flex items-center justify-between gap-2">
-                    <span className="text-xs text-slate-800 dark:text-slate-200 truncate" title={wf}>
+                  <div
+                    key={wf}
+                    className="flex items-center justify-between gap-3 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4"
+                  >
+                    <span className="truncate text-sm font-medium text-[var(--gtm-ink)]" title={wf}>
                       {humanize(wf)}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant={isPaused ? "primary" : "secondary"}
                       disabled={working}
+                      icon={isPaused ? Play : Pause}
                       onClick={() =>
                         void run(async () => {
                           await api.setWorkflowPaused({
@@ -222,57 +229,97 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
                           await load();
                         })
                       }
-                      className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 ${
-                        isPaused
-                          ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
-                          : "icon-orb text-slate-700 dark:text-slate-200"
-                      }`}
                     >
-                      {isPaused ? (
-                        <>
-                          <Play className="h-3 w-3" /> Resume
-                        </>
-                      ) : (
-                        <>
-                          <Pause className="h-3 w-3" /> Pause
-                        </>
-                      )}
-                    </button>
+                      {isPaused ? "Resume" : "Pause"}
+                    </Button>
                   </div>
                 );
               })}
             </div>
           )}
         </div>
-      </div>
+      </Panel>
 
-      {/* b) Automation levels */}
-      <div className="glass-shell rounded-[26px] p-5 space-y-3">
-        <div>
-          <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Automation level per task</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            L1: tool prepares, a person acts on the platform. L2: one tap approve. L3: tool acts alone, 10% weekly spot-check.
-          </p>
-        </div>
+      <Panel
+        title="Automation level per task"
+        subtitle="L1: tool prepares, a person acts. L2: one tap approve. L3: tool acts alone, with a 10% weekly spot-check."
+      >
         {levels.length === 0 ? (
-          <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No tasks found.
-          </div>
+          <EmptyState title="No tasks found" description="Automation levels will appear when tasks are available." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
-                  <th className="py-2 pr-3 font-semibold">Task</th>
-                  <th className="py-2 pr-3 font-semibold">Owner</th>
-                  <th className="py-2 pr-3 font-semibold">Level</th>
-                  <th className="py-2 pr-3 font-semibold">Min. confidence</th>
-                  <th className="py-2 pr-3 font-semibold">Target</th>
-                  <th className="py-2 font-semibold"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {levels.map((row) => {
+          <DataTable
+            caption="Automation level and confidence target by task"
+            rows={levels}
+            getRowId={(row) => row.task_key}
+            columns={[
+              {
+                key: "task",
+                header: "Task",
+                render: (row) => (
+                  <span className="flex items-start gap-3">
+                    <Avatar name={row.owner || row.label} size="sm" />
+                    <span>
+                      <span className="block text-sm font-medium text-[var(--gtm-ink)]">{row.label}</span>
+                      {row.note && <span className="mt-1 block text-xs text-[var(--gtm-muted)]">{row.note}</span>}
+                    </span>
+                  </span>
+                ),
+              },
+              { key: "owner", header: "Owner" },
+              {
+                key: "level",
+                header: "Level",
+                render: (row) => {
+                  const draft = drafts[row.task_key] ?? {
+                    level: row.level,
+                    threshold: String(row.confidence_threshold ?? ""),
+                  };
+                  return (
+                    <select
+                      value={draft.level}
+                      onChange={(e) =>
+                        setDrafts({ ...drafts, [row.task_key]: { ...draft, level: e.target.value as AutomationLevel } })
+                      }
+                      aria-label={`Automation level for ${row.label}`}
+                      className={`${FIELD_SURFACE} min-w-40 rounded-full px-4 py-2`}
+                    >
+                      {LEVEL_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  );
+                },
+              },
+              {
+                key: "confidence",
+                header: "Min. confidence",
+                render: (row) => {
+                  const draft = drafts[row.task_key] ?? {
+                    level: row.level,
+                    threshold: String(row.confidence_threshold ?? ""),
+                  };
+                  return (
+                    <TextField
+                      label={`Minimum confidence for ${row.label}`}
+                      hideLabel
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={draft.threshold}
+                      onChange={(e) =>
+                        setDrafts({ ...drafts, [row.task_key]: { ...draft, threshold: e.target.value } })
+                      }
+                    />
+                  );
+                },
+              },
+              { key: "target", header: "Target", render: (row) => <StatusPill tone="neutral" size="sm">{row.target_level}</StatusPill> },
+              {
+                key: "save",
+                header: "",
+                className: "text-right",
+                render: (row) => {
                   const draft = drafts[row.task_key] ?? {
                     level: row.level,
                     threshold: String(row.confidence_threshold ?? ""),
@@ -280,87 +327,47 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
                   const changed =
                     draft.level !== row.level || draft.threshold !== String(row.confidence_threshold ?? "");
                   return (
-                    <tr key={row.task_key} className="border-t border-slate-200/60 dark:border-white/10 align-middle">
-                      <td className="py-2 pr-3">
-                        <p className="text-slate-800 dark:text-slate-200">{row.label}</p>
-                        {row.note && <p className="text-[11px] text-slate-400">{row.note}</p>}
-                      </td>
-                      <td className="py-2 pr-3 text-slate-500 dark:text-slate-400">{row.owner}</td>
-                      <td className="py-2 pr-3 min-w-[170px]">
-                        <GlassSelect
-                          value={draft.level}
-                          onChange={(v) =>
-                            setDrafts({ ...drafts, [row.task_key]: { ...draft, level: v as AutomationLevel } })
-                          }
-                          options={LEVEL_OPTIONS}
-                          ariaLabel={`Automation level for ${row.label}`}
-                        />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <input
-                          type="number"
-                          min={0}
-                          max={1}
-                          step={0.05}
-                          value={draft.threshold}
-                          onChange={(e) =>
-                            setDrafts({ ...drafts, [row.task_key]: { ...draft, threshold: e.target.value } })
-                          }
-                          aria-label={`Minimum confidence for ${row.label}`}
-                          className={`w-20 ${inputClass}`}
-                        />
-                      </td>
-                      <td className="py-2 pr-3 text-slate-500 dark:text-slate-400">{row.target_level}</td>
-                      <td className="py-2 text-right">
-                        <button
-                          type="button"
-                          disabled={working || !changed}
-                          onClick={() =>
-                            void run(async () => {
-                              const t = parseFloat(draft.threshold);
-                              await api.setAutomationLevel({
-                                entity_id: entityId,
-                                task_key: row.task_key,
-                                level: draft.level,
-                                confidence_threshold: Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : undefined,
-                              });
-                              onNotify?.("ok", `${row.label}: saved as ${draft.level}.`);
-                              await load();
-                            })
-                          }
-                          className="h-8 px-4 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-[11px] font-semibold disabled:opacity-40"
-                        >
-                          Save
-                        </button>
-                      </td>
-                    </tr>
+                    <Button
+                      size="sm"
+                      disabled={working || !changed}
+                      onClick={() =>
+                        void run(async () => {
+                          const t = parseFloat(draft.threshold);
+                          await api.setAutomationLevel({
+                            entity_id: entityId,
+                            task_key: row.task_key,
+                            level: draft.level,
+                            confidence_threshold: Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : undefined,
+                          });
+                          onNotify?.("ok", `${row.label}: saved as ${draft.level}.`);
+                          await load();
+                        })
+                      }
+                    >
+                      Save
+                    </Button>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+            ]}
+          />
         )}
-      </div>
+      </Panel>
 
-      {/* c) AI accuracy */}
-      <div className="glass-shell rounded-[26px] p-5 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">AI Accuracy</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              How each helper scores on its test set, how often drafts are approved without edits, and spot-check mistakes.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="rounded-2xl glass-card px-4 py-2 text-right">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Hours saved this week</p>
-              <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">
+      <Panel
+        title="AI Accuracy"
+        subtitle="How each helper scores on its test set, how often drafts are approved without edits, and spot-check mistakes."
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-4 py-2 text-center">
+              <span className="block text-[11px] text-[var(--gtm-muted)]">Hours saved this week</span>
+              <span className="block text-lg font-semibold text-[var(--gtm-ink)]">
                 {accuracy ? accuracy.hours_saved_this_week.toFixed(1) : "0.0"}
-              </p>
+              </span>
             </div>
-            <button
-              type="button"
+            <Button
               disabled={working}
+              icon={ShieldCheck}
               onClick={() =>
                 void run(async () => {
                   const res = await api.runAccuracyEval(entityId);
@@ -373,97 +380,100 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
                   await load();
                 })
               }
-              className="h-10 px-4 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
             >
-              <ShieldCheck className="h-4 w-4" /> {working ? "Working..." : "Run accuracy check"}
-            </button>
+              {working ? "Working..." : "Run accuracy check"}
+            </Button>
           </div>
-        </div>
+        }
+      >
         {!accuracy || accuracy.helpers.length === 0 ? (
-          <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            Nothing measured yet. Run the accuracy check to score each helper.
-          </div>
+          <EmptyState
+            icon={ShieldCheck}
+            title="Nothing measured yet"
+            description="Run the accuracy check to score each helper."
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
-                  <th className="py-2 pr-3 font-semibold">Task</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Test accuracy</th>
-                  <th className="py-2 pr-3 font-semibold">Test set used</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Approved without edits</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Spot-check mistakes</th>
-                  <th className="py-2 pr-3 font-semibold">Level</th>
-                  <th className="py-2 font-semibold text-right">Hours saved</th>
-                </tr>
-              </thead>
-              <tbody>
-                {accuracy.helpers.map((h) => (
-                  <tr key={`${h.helper}-${h.task_key}`} className="border-t border-slate-200/60 dark:border-white/10">
-                    <td className="py-2 pr-3">
-                      <p className="text-slate-800 dark:text-slate-200">{h.task_label || h.task_key}</p>
-                      <p className="text-[11px] text-slate-400">{humanize(h.helper)}</p>
-                    </td>
-                    <td className="py-2 pr-3 text-right">
-                      <span className={h.holdout_accuracy === null ? "text-slate-400" : "font-semibold text-slate-900 dark:text-slate-100"}>
-                        {pct(h.holdout_accuracy)}
-                      </span>
-                      {h.holdout_count > 0 && <span className="text-[11px] text-slate-400"> ({h.holdout_count})</span>}
-                    </td>
-                    <td className="py-2 pr-3 text-slate-500 dark:text-slate-400">{h.eval_set || "not measured yet"}</td>
-                    <td className="py-2 pr-3 text-right">
-                      <span className={h.approve_without_edit_rate === null ? "text-slate-400" : "text-slate-900 dark:text-slate-100"}>
-                        {pct(h.approve_without_edit_rate)}
-                      </span>
-                      {h.decided_count > 0 && <span className="text-[11px] text-slate-400"> ({h.decided_count})</span>}
-                    </td>
-                    <td className="py-2 pr-3 text-right">
-                      <span className={h.spot_check_error_rate === null ? "text-slate-400" : "text-slate-900 dark:text-slate-100"}>
-                        {pct(h.spot_check_error_rate)}
-                      </span>
-                      {h.spot_checks > 0 && <span className="text-[11px] text-slate-400"> ({h.spot_checks})</span>}
-                    </td>
-                    <td className="py-2 pr-3">
-                      <span className="px-2 py-0.5 rounded-full icon-orb text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                        {h.level}
-                      </span>
-                    </td>
-                    <td className="py-2 text-right font-semibold text-slate-900 dark:text-slate-100">
-                      {(h.hours_saved_this_week ?? 0).toFixed(1)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Accuracy and approval metrics by helper"
+            rows={accuracy.helpers}
+            getRowId={(row) => `${row.helper}-${row.task_key}`}
+            columns={[
+              {
+                key: "task",
+                header: "Task",
+                render: (row) => (
+                  <span className="flex items-start gap-3">
+                    <Avatar name={humanize(row.helper)} size="sm" />
+                    <span>
+                      <span className="block text-sm font-medium text-[var(--gtm-ink)]">{row.task_label || row.task_key}</span>
+                      <span className="mt-1 block text-xs text-[var(--gtm-muted)]">{humanize(row.helper)}</span>
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "accuracy",
+                header: "Test accuracy",
+                className: "text-right",
+                render: (row) => (
+                  <span>
+                    <StatusPill tone={row.holdout_accuracy === null ? "neutral" : "done"} size="sm">
+                      {pct(row.holdout_accuracy)}
+                    </StatusPill>
+                    {row.holdout_count > 0 && <span className="ml-1 text-xs text-[var(--gtm-muted)]">({row.holdout_count})</span>}
+                  </span>
+                ),
+              },
+              { key: "set", header: "Test set used", render: (row) => row.eval_set || "not measured yet" },
+              {
+                key: "approved",
+                header: "Approved without edits",
+                className: "text-right",
+                render: (row) => (
+                  <span>
+                    {pct(row.approve_without_edit_rate)}
+                    {row.decided_count > 0 && <span className="ml-1 text-xs text-[var(--gtm-muted)]">({row.decided_count})</span>}
+                  </span>
+                ),
+              },
+              {
+                key: "mistakes",
+                header: "Spot-check mistakes",
+                className: "text-right",
+                render: (row) => (
+                  <span>
+                    {pct(row.spot_check_error_rate)}
+                    {row.spot_checks > 0 && <span className="ml-1 text-xs text-[var(--gtm-muted)]">({row.spot_checks})</span>}
+                  </span>
+                ),
+              },
+              { key: "level", header: "Level", render: (row) => <StatusPill tone="neutral" size="sm">{row.level}</StatusPill> },
+              {
+                key: "hours",
+                header: "Hours saved",
+                className: "text-right font-semibold",
+                render: (row) => (row.hours_saved_this_week ?? 0).toFixed(1),
+              },
+            ]}
+          />
         )}
-      </div>
+      </Panel>
 
-      {/* d) Weekly spot-check */}
-      <div className="glass-shell rounded-[26px] p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Weekly spot-check</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              A sample of what the tool sent on its own. Mark each one as correct or a mistake.
-            </p>
-          </div>
-          <span className="text-xs font-semibold px-3 py-1 rounded-full icon-orb text-slate-700 dark:text-slate-200">
-            {spotChecks.length} waiting
-          </span>
-        </div>
+      <Panel
+        title="Weekly spot-check"
+        subtitle="Review a sample of what the tool sent on its own. Mark each one as correct or a mistake."
+        actions={<StatusPill tone={spotChecks.length > 0 ? "waiting" : "done"}>{spotChecks.length} waiting</StatusPill>}
+      >
         {demotedNotice && (
-          <div className="rounded-2xl bg-amber-500/15 text-amber-800 dark:text-amber-200 text-xs px-4 py-3 flex items-start gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+          <div className="mb-4 flex items-start gap-3 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-coral)] bg-[var(--gtm-glass)] p-4 text-sm text-[var(--gtm-ink)]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--gtm-coral)]" />
             <span>{demotedNotice}</span>
           </div>
         )}
         {spotChecks.length === 0 ? (
-          <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            Nothing to check right now.
-          </div>
+          <EmptyState title="Nothing to check right now" description="Pending spot-checks will appear here." />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {spotChecks.map((sc) => {
               const decide = (result: "ok" | "error") =>
                 void run(async () => {
@@ -483,89 +493,77 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
                   await load();
                 });
               return (
-                <div key={sc.id} className="rounded-2xl glass-card p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        {sc.title || sc.task_label}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
+                <div
+                  key={sc.id}
+                  className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5"
+                >
+                  <div className="flex items-start gap-3">
+                    <Avatar name={sc.task_label || sc.task_key} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-[var(--gtm-ink)]">{sc.title || sc.task_label}</p>
+                      <p className="mt-1 text-xs text-[var(--gtm-muted)]">
                         {sc.task_label || sc.task_key}
                         {sc.week_label ? ` · ${sc.week_label}` : ""}
                       </p>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-48 overflow-y-auto">
+                  <p className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-[var(--gtm-ink)]">
                     {sc.text}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <input
+                  <div className="mt-4 flex flex-wrap items-end gap-3">
+                    <TextField
+                      className="min-w-[180px] flex-1"
+                      label={`Review note for ${sc.title || sc.task_label}`}
+                      hideLabel
                       value={spotNotes[sc.id] ?? ""}
                       onChange={(e) => setSpotNotes({ ...spotNotes, [sc.id]: e.target.value })}
                       placeholder="What was wrong? (optional)"
-                      className={`flex-1 min-w-[180px] ${inputClass}`}
                     />
-                    <button
-                      type="button"
-                      disabled={working}
-                      onClick={() => decide("ok")}
-                      className="h-9 px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Correct
-                    </button>
-                    <button
-                      type="button"
-                      disabled={working}
-                      onClick={() => decide("error")}
-                      className="h-9 px-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
-                    >
-                      <XCircle className="h-3.5 w-3.5" /> Mistake
-                    </button>
+                    <Button variant="secondary" disabled={working} icon={CheckCircle2} onClick={() => decide("ok")}>
+                      Correct
+                    </Button>
+                    <Button variant="secondary" disabled={working} icon={XCircle} onClick={() => decide("error")}>
+                      Mistake
+                    </Button>
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </div>
+      </Panel>
 
-      {/* e) Alerts */}
-      <div className="glass-shell rounded-[26px] p-5 space-y-3">
-        <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Recent alerts</h3>
+      <Panel title="Recent alerts">
         {alerts.length === 0 ? (
-          <div className="rounded-2xl glass-card p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            No alerts.
-          </div>
+          <EmptyState title="No alerts" description="Service and workflow alerts will appear here." />
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {alerts.map((al) => {
               const sev = (al.severity || "").toLowerCase();
-              const tone =
-                sev === "critical" || sev === "error" || sev === "high"
-                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                  : sev === "warning" || sev === "warn" || sev === "medium"
-                    ? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
-                    : "icon-orb text-slate-700 dark:text-slate-200";
+              const tone: "danger" | "waiting" | "neutral" = ["critical", "error", "high"].includes(sev)
+                ? "danger"
+                : ["warning", "warn", "medium"].includes(sev)
+                  ? "waiting"
+                  : "neutral";
               return (
-                <div key={al.id} className="rounded-2xl glass-card p-3 flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${tone}`}>
-                        {humanize(al.kind)}
-                      </span>
-                      {al.delivered_via && (
-                        <span className="text-[10px] text-slate-400">sent via {al.delivered_via}</span>
-                      )}
+                <div
+                  key={al.id}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <StatusPill tone={tone}>{humanize(al.kind)}</StatusPill>
+                    <div className="min-w-0">
+                      <p className="text-sm text-[var(--gtm-ink)]">{al.message}</p>
+                      {al.delivered_via && <p className="mt-1 text-xs text-[var(--gtm-muted)]">Sent via {al.delivered_via}</p>}
                     </div>
-                    <p className="text-xs text-slate-800 dark:text-slate-200">{al.message}</p>
                   </div>
-                  <span className="shrink-0 text-[11px] text-slate-400 whitespace-nowrap">{fmtTime(al.created_at)}</span>
+                  <time className="shrink-0 text-xs text-[var(--gtm-muted)]">{fmtTime(al.created_at)}</time>
                 </div>
               );
             })}
           </div>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }
