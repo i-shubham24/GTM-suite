@@ -3,8 +3,8 @@ name: Humble Solutions
 parent_entity: Humble Solutions
 product_name: Tech & Growth Agency Services
 tagline: Full-stack development, reliable Tech AMC, white-label agency outsourcing, and ROI-driven SEO/SMM/Performance Marketing.
-website_url: https://humblesolutions.example.com  # [REPLACE WITH REAL URL]
-portfolio_url: https://humblesolutions.example.com/portfolio  # [REPLACE WITH REAL PORTFOLIO URL]
+website_url: https://www.humblesolutions.in/
+portfolio_url: https://portfolio.humblesolutions.in/
 calendar_url: ""  # Sprint 0: paste the real booking link (writers never invent one)
 sender_names: []  # Sprint 0: names writers may sign with, e.g. ["Asha", "Ravi"]
 target_regions:
