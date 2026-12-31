@@ -14,13 +14,29 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from core.ai.runner import HelperRunner
-from core.db.models import DraftRecord, FindRecord, InboxItemRecord, OpportunityRecord, OutcomeRecord, SendRecord
+from core.db.models import (
+    DraftRecord,
+    FindRecord,
+    InboxItemRecord,
+    OpportunityRecord,
+    OutcomeRecord,
+    SendRecord,
+)
 from core.models.scope import require_client_id, scoped_select, verify_client_record
 from core.workflow.engine import WorkflowEngine, validate_transition
-from pillar1_listings.jobs_flow.common import OWNER, PILLAR, TASK_PROPOSAL, WORKFLOW, clean_copy, iso, platform_label, utcnow
+from pillar1_listings.jobs_flow.common import (
+    OWNER,
+    PILLAR,
+    TASK_PROPOSAL,
+    WORKFLOW,
+    clean_copy,
+    iso,
+    platform_label,
+    utcnow,
+)
 
 MAX_WORDS = 180
-AMC_RE = re.compile(r"\b(amc|monthly|maintenance|retainer|ongoing support|support plan|care plan)\b", re.I)
+AMC_RE = re.compile(r"\b(amc|monthly|maintenance|retainer|ongoing support|support plan|care plan)\b", re.IGNORECASE)
 _PRICE_STRIP = re.compile(r"\(?\s*(?:US\$|USD\s?|[$€£₹])\s?\d[\d,]*(?:\.\d+)?\s?[kK]?(?:\s*(?:\+|-|to)\s*(?:US\$|USD\s?|[$€£₹])?\s?\d[\d,]*(?:\.\d+)?\s?[kK]?)*(?:\s*/\s*(?:mo|month|hr|hour))?\s*\)?")
 
 TRACK_STATUSES: tuple[str, ...] = ("submitted", "viewed", "replied", "interview", "hired", "lost")
@@ -344,7 +360,7 @@ def mark_submitted(db: Session, client_id: str, inbox_id: int, proposal_url: str
     cid = require_client_id(client_id)
     item, opp, find = item_parts(db, cid, inbox_id)
     url = (proposal_url or "").strip()
-    if not re.match(r"^https?://", url, re.I):
+    if not re.match(r"^https?://", url, re.IGNORECASE):
         raise ValueError("Paste the full link to your submitted proposal (it starts with https://).")
     prior = db.scalars(scoped_select(SendRecord, cid, SendRecord.inbox_item_id == item.id, SendRecord.live_url != "").order_by(SendRecord.id.desc())).first()
     if prior is not None:

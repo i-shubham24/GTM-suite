@@ -38,7 +38,7 @@ _TRAPS: dict[str, tuple[str, ...]] = {
     "out_of_scope": (r"\billustrator\b", r"\blogo (design|illustration)\b", r"\bon-site technician\b", r"\bcable installer\b", r"\bvoice ?over\b", r"\btranslation\b"),
 }
 # A contract role at an agency-friendly company is not an employment trap ("contract, open to external agency").
-_CONTRACT_RESCUE = re.compile(r"\b(contract role|open to (an )?external agency|open to agencies|contract basis|freelance contract)\b", re.I)
+_CONTRACT_RESCUE = re.compile(r"\b(contract role|open to (an )?external agency|open to agencies|contract basis|freelance contract)\b", re.IGNORECASE)
 
 TRAP_REASONS: dict[str, str] = {
     "employment": "Full-time, W2 or payroll employment, not a freelance project.",

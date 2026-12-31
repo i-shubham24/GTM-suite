@@ -136,7 +136,7 @@ def handle_callback(
         return {"ok": False, "answer": "Not a Communities button.", "payload": None}
     kind, inbox_id = m.group(1), int(m.group(2))
     cid = _client_for_item(db, inbox_id, client_id)
-    item, _opp, find = _item_and_parts(db, cid, inbox_id)
+    _item, _opp, find = _item_and_parts(db, cid, inbox_id)
 
     if kind == "cmp":
         text = f"Paste the link to your live comment for:\n<b>{html.escape(find.title[:150])}</b>\n{MARK_POSTED_TAG}{inbox_id}"
