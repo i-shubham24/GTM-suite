@@ -126,7 +126,7 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onTotalChange,
         <EmptyState
           icon={Search}
           title={total === 0 ? "No threads found yet" : "Nothing in this view"}
-          description={total === 0 ? "Add a watchlist and run the Finder. In practice mode you will see recorded sample threads." : "Try another filter, or run the Finder again."}
+          description={total === 0 ? "Add a watchlist and run the Finder. Until web search is connected, you will see recorded sample threads." : "Try another filter, or run the Finder again."}
           steps={total === 0 ? ["Add a watchlist with buyer phrases", "Add the communities to search", "Press 'Find threads now' at the top"] : undefined}
           action={total === 0 ? { label: "Set up watchlists", onClick: onSetup } : undefined}
         />

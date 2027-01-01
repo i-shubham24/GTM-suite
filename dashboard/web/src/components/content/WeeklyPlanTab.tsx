@@ -35,11 +35,18 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
     try {
       const res = await contentApi.weeklyPlan(clientId);
       setPlan(res);
-      if (res.focus && !focus) setFocus(res.focus);
+      // Prefill only an empty box; typing (or clearing) the focus never triggers a reload.
+      if (res.focus) setFocus((prev) => prev || res.focus || "");
     } catch (e) {
       setError(errorText(e));
     }
-  }, [clientId, focus]);
+  }, [clientId]);
+
+  // A new client starts with its own focus, not the previous client's.
+  useEffect(() => {
+    setFocus("");
+    setPlan(null);
+  }, [clientId]);
 
   useEffect(() => {
     void load();
@@ -66,7 +73,7 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
         tone: "done",
       });
       if (res.warnings?.length) {
-        toast({ title: "Note", message: res.warnings[0], tone: "waiting" });
+        toast({ title: res.ai_mode === "real" ? "Note" : "Template used, not AI", message: res.warnings[0], tone: "waiting" });
       }
       onChanged();
     } catch (e) {
@@ -131,6 +138,15 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
           </div>
 
           {error && <Notice tone="warning">{error}</Notice>}
+          {plan?.warnings?.length ? (
+            <Notice tone="warning">
+              {plan.warnings.map((w) => (
+                <span key={w} className="block">
+                  {w}
+                </span>
+              ))}
+            </Notice>
+          ) : null}
 
           {plan?.items?.length ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--gtm-muted)]">
@@ -171,6 +187,11 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
                           <StatusPill tone="neutral" size="sm">
                             {item.platform_label} · {item.format}
                           </StatusPill>
+                          {item.source === "template" && plan.ai_mode === "real" && (
+                            <StatusPill tone="waiting" size="sm">
+                              Template
+                            </StatusPill>
+                          )}
                         </div>
                         <p className="mt-0.5 text-sm font-medium text-[var(--gtm-ink)]">{item.topic}</p>
                       </div>

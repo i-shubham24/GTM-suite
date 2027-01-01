@@ -373,6 +373,8 @@ def add_practice_competitors(db: Session, client_id: str) -> list[dict[str, Any]
     return added
 
 
+OEMBED_MAX_LOOKUPS = 10
+
 _SUGGEST_SITES: dict[str, list[str]] = {
     "youtube": ["youtube.com"],
     "x": ["x.com"],
@@ -416,11 +418,7 @@ def _extract_handle_and_url(platform: str, url: str, title: str, snippet: str = 
         m2 = re.search(r"(https?://(?:www\.)?youtube\.com/channel/(UC[0-9A-Za-z_-]{22}))", u)
         if m2:
             return m2.group(2), m2.group(1)
-        if "/watch" in u or "/shorts/" in u:
-            h, auth_url, _ = _resolve_youtube_oembed(u)
-            if h:
-                return h, auth_url
-        return "", ""
+        return "", ""  # watch/shorts links are resolved in parallel by suggest_competitors
     if platform == "x":
         m = re.search(r"https?://(?:www\.)?(?:x|twitter)\.com/([A-Za-z0-9_]{2,30})(?:/|$)", u)
         if m and m.group(1).lower() not in ("home", "explore", "search", "i", "intent"):
@@ -463,8 +461,8 @@ def suggest_competitors(
     limit: int = 8,
 ) -> dict[str, Any]:
     """Discover real competitor channels/creators for this client via Web Search API (or practice fallback)."""
-    from core.knowledge_base import KnowledgeBase
     from pillars.communities.communities.search import resolve_backend, search_real
+    from pillars.content.studio.common import client_brief
     from pillars.communities.communities.watchlists import SearchQuery
 
     cid = require_client_id(client_id)
@@ -474,19 +472,11 @@ def suggest_competitors(
         for c in list_competitors(db, cid)
         if c.get("platform") == plat
     }
-    try:
-        ent = KnowledgeBase().get_entity(cid)
-        svc_kws = [s.name for s in (ent.service_lines or [])[:3] if s.name]
-    except Exception:
-        svc_kws = []
-
+    brief = client_brief(cid)
     raw_topic = (topic or "").strip()
-    queries = [raw_topic] if raw_topic else (svc_kws[:2] or ["freelance agency growth", "product engineering"])
+    queries = [raw_topic] if raw_topic else (brief["services"][:2] or [brief["tagline"] or brief["brand"]])
     if plat == "youtube":
-        base_q = queries[0]
-        queries = [f"{base_q} youtube channel", f"{base_q}"]
-    elif plat in ("x", "linkedin", "instagram", "tiktok"):
-        queries = [f"{q}" for q in queries]
+        queries = [f"{queries[0]} youtube channel", queries[0]]
 
     backend = resolve_backend(db, cid)
     warnings: list[str] = []
@@ -499,31 +489,47 @@ def suggest_competitors(
             if plat == "linkedin"
             else [f"site:{d}" for d in _SUGGEST_SITES.get(plat, ["youtube.com"])]
         )
+        hits: list[Any] = []
         for q_text in queries:
             sq = SearchQuery(q=q_text, keyword=q_text, sites=domains, freshness_days=365)
-            hits, w = search_real(backend, sq, limit=12)
+            found, w = search_real(backend, sq, limit=12)
             warnings.extend(w)
-            for h in hits:
-                handle, prof_url = _extract_handle_and_url(plat, h.url, h.title, h.snippet)
-                if not handle or handle.lower() in seen_handles:
-                    continue
-                seen_handles.add(handle.lower())
-                suggestions.append({
-                    "platform": plat,
-                    "platform_label": platform_label(plat),
-                    "profile_handle": handle,
-                    "profile_url": prof_url,
-                    "title": h.title[:120],
-                    "notes": (h.snippet or h.title)[:180],
-                    "origin": "live",
-                })
-                if len(suggestions) >= limit:
-                    break
+            hits.extend(found)
+        resolved: dict[str, tuple[str, str]] = {}
+        if plat == "youtube":
+            watch_urls = list(dict.fromkeys(h.url for h in hits if ("/watch" in h.url or "/shorts/" in h.url)))[:OEMBED_MAX_LOOKUPS]
+            if watch_urls:
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    for url, (h_name, auth_url, _n) in zip(watch_urls, pool.map(_resolve_youtube_oembed, watch_urls), strict=True):
+                        if h_name:
+                            resolved[url] = (h_name, auth_url)
+        for h in hits:
+            handle, prof_url = resolved.get(h.url) or _extract_handle_and_url(plat, h.url, h.title, h.snippet)
+            if not handle or handle.lower() in seen_handles:
+                continue
+            seen_handles.add(handle.lower())
+            suggestions.append({
+                "platform": plat,
+                "platform_label": platform_label(plat),
+                "profile_handle": handle,
+                "profile_url": prof_url,
+                "title": h.title[:120],
+                "notes": (h.snippet or h.title)[:180],
+                "origin": "live",
+            })
             if len(suggestions) >= limit:
                 break
         return {"mode": "real", "platform": plat, "suggestions": suggestions, "warnings": warnings}
 
-    # Practice fallback when Web Search API is not connected
+    # Practice fallback when Web Search API is not connected. Sample channels exist only for YouTube;
+    # for other platforms return nothing rather than YouTube channels under the wrong platform.
+    if plat != "youtube":
+        warnings.append(
+            f"Web search is not connected, so {platform_label(plat)} creators cannot be found. Add a Tavily key in Settings > Connections."
+        )
+        return {"mode": "practice", "platform": plat, "suggestions": [], "warnings": warnings}
     from core.connectors.practice.client import PracticeConnector
 
     res = PracticeConnector("youtube").fetch(client_id=cid, params={"limit": 20})
@@ -543,5 +549,5 @@ def suggest_competitors(
         })
         if len(suggestions) >= limit:
             break
-    warnings.append("Web Search API is in practice mode; showing recorded sample channel suggestions.")
+    warnings.append("Web search is not connected, so these are recorded sample channels, not live results. Add a Tavily key in Settings > Connections.")
     return {"mode": "practice", "platform": plat, "suggestions": suggestions, "warnings": warnings}

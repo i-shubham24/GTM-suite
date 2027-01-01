@@ -27,6 +27,7 @@ import {
   EmptyState,
   IconCircleButton,
   Panel,
+  SelectField,
   StatusPill,
   TextField,
   FIELD_SURFACE,
@@ -275,18 +276,16 @@ export default function AutomationAccuracyPanel({ entityId, onNotify }: Automati
                     threshold: String(row.confidence_threshold ?? ""),
                   };
                   return (
-                    <select
+                    <SelectField
+                      label={`Automation level for ${row.label}`}
+                      hideLabel
                       value={draft.level}
-                      onChange={(e) =>
-                        setDrafts({ ...drafts, [row.task_key]: { ...draft, level: e.target.value as AutomationLevel } })
+                      onChange={(v) =>
+                        setDrafts({ ...drafts, [row.task_key]: { ...draft, level: v as AutomationLevel } })
                       }
-                      aria-label={`Automation level for ${row.label}`}
-                      className={`${FIELD_SURFACE} min-w-40 rounded-full px-4 py-2`}
-                    >
-                      {LEVEL_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
+                      options={LEVEL_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+                      className="min-w-40"
+                    />
                   );
                 },
               },

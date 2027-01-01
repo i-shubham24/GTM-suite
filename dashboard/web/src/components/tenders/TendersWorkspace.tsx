@@ -200,7 +200,7 @@ export default function TendersWorkspace({ clientId, initialTab }: TendersWorksp
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {gemPractice && <StatusPill tone="waiting" size="sm">Practice GeM bids</StatusPill>}
+            {gemPractice && <StatusPill tone="waiting" size="sm">GeM feed not connected</StatusPill>}
             <StatusPill tone="neutral" size="sm">Submitting: by hand on GeM</StatusPill>
             <Button size="sm" variant="secondary" icon={Settings2} onClick={() => setShowSettings((v) => !v)}>
               Settings

@@ -23,6 +23,7 @@ tiers:
       - results_reader
       - weekly_report
       - daily_planner
+      - trend_angles
 
   writer:
     provider: claude
@@ -43,6 +44,11 @@ tiers:
       - call_summary
       - objection_library
       - case_study_writer
+      - weekly_planner
+      - post_writer
+    max_output_tokens_by_helper:
+      weekly_planner: 5000
+      post_writer: 1600
 
   thinker:
     provider: claude

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BadgeDollarSign, Banknote, RefreshCw } from "lucide-react";
-import { Button, DataTable, EmptyState, Panel, PillTabs, StatusPill, TextField, type DataColumn } from "@/components/ui";
+import { Button, DataTable, EmptyState, Panel, PillTabs, SelectField, StatusPill, TextField, type DataColumn } from "@/components/ui";
 import { errorText, Notice, TruthChips, type PushToast } from "../jobs/shared";
 import moneyApi, { usd, type CommissionRow, type DealOption, type Ledger } from "./moneyApi";
 
@@ -12,9 +12,6 @@ interface Props {
   refreshKey: number;
   onChanged: () => void;
 }
-
-const SELECT_CLASS =
-  "w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4 py-2.5 text-sm text-[var(--gtm-ink)]";
 
 function statusTone(s: CommissionRow["status"]): "done" | "waiting" | "neutral" {
   if (s === "Paid") return "done";
@@ -152,26 +149,24 @@ export default function CommissionsTab({ clientId, toast, refreshKey, onChanged 
       <div className="space-y-5">
         <Panel as="h3" title="Mark cash received" subtitle="Logs the payment on the deal and frees its matching commissions for payout." dense>
           <div className="space-y-3">
-            <label className="block text-xs font-semibold text-[var(--gtm-muted)]">
-              Deal
-              <select className={`${SELECT_CLASS} mt-1`} value={cashDeal} onChange={(e) => setCashDeal(e.target.value)}>
-                <option value="">Pick a won deal</option>
-                {deals
-                  .filter((d) => d.stage === "Won")
-                  .map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.company} ({usd(d.deal_value)} + {usd(d.mrr)}/mo)
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="block text-xs font-semibold text-[var(--gtm-muted)]">
-              Payment for
-              <select className={`${SELECT_CLASS} mt-1`} value={cashKind} onChange={(e) => setCashKind(e.target.value as "one_time" | "monthly")}>
-                <option value="one_time">One-time invoice</option>
-                <option value="monthly">Monthly invoice</option>
-              </select>
-            </label>
+            <SelectField
+              label="Deal"
+              value={cashDeal}
+              onChange={setCashDeal}
+              placeholder="Pick a won deal"
+              options={deals
+                .filter((d) => d.stage === "Won")
+                .map((d) => ({ value: String(d.id), label: `${d.company} (${usd(d.deal_value)} + ${usd(d.mrr)}/mo)` }))}
+            />
+            <SelectField
+              label="Payment for"
+              value={cashKind}
+              onChange={(v) => setCashKind(v as "one_time" | "monthly")}
+              options={[
+                { value: "one_time", label: "One-time invoice" },
+                { value: "monthly", label: "Monthly invoice" },
+              ]}
+            />
             {cashKind === "monthly" && <TextField label="Month" type="month" value={cashPeriod} onChange={(e) => setCashPeriod(e.target.value)} />}
             <TextField label="Amount received (USD)" type="number" min={0} value={cashAmount} onChange={(e) => setCashAmount(e.target.value)} />
             <Button

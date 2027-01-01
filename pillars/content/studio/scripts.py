@@ -118,6 +118,7 @@ def script_dict(d: DraftRecord) -> dict[str, Any]:
         "id": d.id,
         "topic_id": c.get("topic_id"),
         "topic": c.get("topic", ""),
+        "warnings": c.get("warnings", []),
         "channel": c.get("channel", "youtube"),
         "channel_label": platform_label(c.get("channel", "youtube")),
         "format_type": c.get("format_type", "short_video"),
@@ -147,7 +148,9 @@ def write_script(db: Session, client_id: str, topic_id: int, *, channel: str = "
     clean_evidence = [
         re.sub(r"\s*\(\d+(?:\.\d+)?x\s+median\)", "", str(e.get("text", ""))).strip()
         for e in evidence
-        if e.get("kind") != "keyword_demand" and str(e.get("text", "")).strip()
+        # Drop only the internal "Search demand estimate" scores; live web evidence (Tavily snippets,
+        # also tagged keyword_demand) is real context the script and the fact check need.
+        if str(e.get("text", "")).strip() and not (e.get("kind") == "keyword_demand" and e.get("origin") != "live")
     ]
     _facts, service = _profile(cid)
     opp = _ensure_opportunity(db, cid, topic)
@@ -188,26 +191,20 @@ def write_script(db: Session, client_id: str, topic_id: int, *, channel: str = "
                 st, en = idx * 10, (idx + 1) * 10
         beats.append({"start": st, "end": en, "role": role, "text": txt, "visual": vis})
 
-    if ai_mode == "real" and beats:
-        # script_writer often returns beats without an explicit 3-hook list; complete the 3 hooks cleanly.
-        topic_short = clean_copy(topic.topic).rstrip("?.! ")
-        candidates = hooks + [
-            beats[0]["text"],
-            f"Why {topic_short[0].lower() + topic_short[1:] if len(topic_short) > 1 else topic_short} breaks down for growing teams",
-            f"Stop guessing on {topic_short.lower()[:70]}: try this 3-step fix",
-        ]
-        dedup: list[str] = []
-        for h in candidates:
-            hc = clean_copy(h)
-            if hc and hc not in dedup:
-                dedup.append(hc)
-            if len(dedup) == 3:
-                break
-        hooks = dedup
+    if ai_mode == "real" and beats and len(hooks) < 3:
+        # Only real AI lines: the opening beat is a spoken hook too. Never pad with template hooks
+        # in a script labelled as real AI.
+        for h in [beats[0]["text"]]:
+            if h and h not in hooks:
+                hooks.append(h)
+        if len(hooks) < 3:
+            warnings.append(f"AI gave {len(hooks)} hook(s) instead of 3; use Rewrite to get more options.")
 
-    if len(hooks) < 3 or not beats:
+    if not hooks or not beats or (ai_mode != "real" and len(hooks) < 3):
+        if ai_mode == "real":
+            warnings.append("AI answer had no usable beats; this script is the template, not AI.")
         hooks, beats = practice_script(topic.topic, evidence, service, fmt)
-        ai_mode = "practice" if ai_mode != "real" or not items else ai_mode
+        ai_mode = "practice"
     scores, best, _hm = score_hooks(db, cid, hooks, prefer_real=prefer_real)
     if best and best in hooks:
         hooks = [best] + [h for h in hooks if h != best]

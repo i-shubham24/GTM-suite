@@ -28,6 +28,7 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
   const [filter, setFilter] = useState<"all" | "picked" | "suggested" | "used" | "skipped">("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [trendWarnings, setTrendWarnings] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newChannel, setNewChannel] = useState("youtube");
@@ -91,9 +92,10 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
     try {
       const res = await contentApi.discoverTrending(clientId, { niche: trendNiche.trim(), limit: 6 });
       setTopics(res.topics);
+      setTrendWarnings(res.warnings ?? []);
       toast({
         title: `Found ${res.added_count} trending topic(s)`,
-        message: res.mode === "real" ? "Live web search added fresh ideas." : res.warnings[0] || "Practice topics added.",
+        message: res.warnings[0] || "Live web search added fresh ideas.",
         tone: res.mode === "real" ? "done" : "waiting",
       });
       onChanged();
@@ -180,6 +182,15 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
       }
     >
       {error && <Notice tone="warning">{error}</Notice>}
+      {trendWarnings.length > 0 && (
+        <Notice tone="warning">
+          {trendWarnings.map((w) => (
+            <span key={w} className="block">
+              {w}
+            </span>
+          ))}
+        </Notice>
+      )}
 
       <div className="mb-4 flex flex-wrap items-end gap-2 rounded-[22px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
         <div className="min-w-[220px] flex-1">

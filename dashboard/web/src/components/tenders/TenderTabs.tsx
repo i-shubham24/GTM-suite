@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ClipboardList, FileText, Gavel, Plus, Search, Trophy, Upload } from "lucide-react";
-import { Button, Card, EmptyState, ModalForm, StatusPill, TextField, cx, type StatusTone } from "@/components/ui";
-import { copyToClipboard, errorText, Notice, ScorePill, SELECT_CLASS, TruthChips, type PushToast } from "@/components/jobs/shared";
+import { Button, Card, EmptyState, ModalForm, SelectField, StatusPill, TextField, cx, type StatusTone } from "@/components/ui";
+import { copyToClipboard, errorText, Notice, ScorePill, TruthChips, type PushToast } from "@/components/jobs/shared";
 import tendersApi, { deadlineText, inr, type Bid, type BidView, type PricingBucket, type RuleStatus, type VaultDocument } from "./tendersApi";
 
 export interface TabProps {
@@ -142,12 +142,15 @@ export function FoundBidsTab({ clientId, toast, refreshKey, onChanged, skipReaso
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="tender-view">Show</label>
-        <select id="tender-view" className={cx(SELECT_CLASS, "w-auto")} value={view} onChange={(e) => setView(e.target.value as BidView)}>
-          {views.map((v) => (
-            <option key={v.id} value={v.id}>{v.label}</option>
-          ))}
-        </select>
+        <SelectField
+          label="Show"
+          value={view}
+          onChange={(v) => setView(v as BidView)}
+          hideLabel
+          compact
+          className="w-48 !space-y-0"
+          options={views.map((v) => ({ value: v.id, label: v.label }))}
+        />
         <Button size="sm" variant="secondary" icon={Plus} onClick={() => setAddOpen(true)}>Add a bid by hand</Button>
       </div>
       {error && <Notice tone="warning">{error}</Notice>}
@@ -212,12 +215,12 @@ export function FoundBidsTab({ clientId, toast, refreshKey, onChanged, skipReaso
           if (bid) void act(bid, () => tendersApi.skipBid(clientId, bid.find_id, skipReason), "Bid skipped");
         }}
       >
-        <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="skip-reason">Reason</label>
-        <select id="skip-reason" className={SELECT_CLASS} value={skipReason} onChange={(e) => setSkipReason(e.target.value)}>
-          {skipReasons.map((r) => (
-            <option key={r} value={r}>{r}</option>
-          ))}
-        </select>
+        <SelectField
+          label="Reason"
+          value={skipReason}
+          onChange={setSkipReason}
+          options={skipReasons.map((r) => ({ value: r, label: r }))}
+        />
       </ModalForm>
 
       <ModalForm
@@ -350,12 +353,12 @@ export function EligibilityTab({ clientId, toast, refreshKey, onChanged }: TabPr
           </ul>
           <div className="grid gap-2 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="vault-type">Type</label>
-              <select id="vault-type" className={SELECT_CLASS} value={doc.doc_type} onChange={(e) => setDoc({ ...doc, doc_type: e.target.value })}>
-                {["turnover", "experience", "work_order", "msme", "startup_india", "gst", "pan", "iso", "oem", "other"].map((t) => (
-                  <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
-                ))}
-              </select>
+              <SelectField
+                label="Type"
+                value={doc.doc_type}
+                onChange={(v) => setDoc({ ...doc, doc_type: v })}
+                options={["turnover", "experience", "work_order", "msme", "startup_india", "gst", "pan", "iso", "oem", "other"].map((t) => ({ value: t, label: t.replace(/_/g, " ") }))}
+              />
             </div>
             <TextField label="Name" placeholder="CA turnover certificate FY24" value={doc.label} onChange={(e) => setDoc({ ...doc, label: e.target.value })} />
             <TextField label="Turnover (Rs, optional)" inputMode="numeric" value={doc.turnover_inr} onChange={(e) => setDoc({ ...doc, turnover_inr: e.target.value })} />
@@ -656,12 +659,16 @@ export function ResultsTab({ clientId, toast, refreshKey, onChanged }: TabProps)
       </ul>
       <ModalForm open={resFor !== null} onClose={() => setResFor(null)} title="Bid result" submitLabel="Save result" onSubmit={() => void save()}>
         <div className="space-y-3">
-          <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="result-kind">Result</label>
-          <select id="result-kind" className={SELECT_CLASS} value={form.result} onChange={(e) => setForm({ ...form, result: e.target.value })}>
-            <option value="won">Won</option>
-            <option value="lost">Lost</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          <SelectField
+            label="Result"
+            value={form.result}
+            onChange={(v) => setForm({ ...form, result: v })}
+            options={[
+              { value: "won", label: "Won" },
+              { value: "lost", label: "Lost" },
+              { value: "cancelled", label: "Cancelled" },
+            ]}
+          />
           <TextField label="L1 price (Rs)" inputMode="numeric" value={form.l1_price_inr} onChange={(e) => setForm({ ...form, l1_price_inr: e.target.value })} />
           <TextField label="Winner" value={form.winner} onChange={(e) => setForm({ ...form, winner: e.target.value })} />
           <TextField label="Our price (Rs)" inputMode="numeric" value={form.our_price_inr} onChange={(e) => setForm({ ...form, our_price_inr: e.target.value })} />

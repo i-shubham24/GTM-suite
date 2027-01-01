@@ -37,6 +37,9 @@ HELPER_SPECS: list[dict] = [
     {"name": "weekly_report", "pillar": "deals", "tier": "fast_cheap", "schema_kind": "generic", "desc": "Summarize Monday pipeline, MRR change, time to first reply, and top pillar from DB metrics only."},
     {"name": "case_study_writer", "pillar": "content", "tier": "writer", "schema_kind": "generic", "desc": "Write verified Problem -> Solution -> Result case study strictly from Won Deal DB numbers."},
     {"name": "daily_planner", "pillar": "shared", "tier": "fast_cheap", "schema_kind": "generic", "desc": "Organize prioritized Today task list (max 15 items) matching real Inbox & Deal items."},
+    {"name": "weekly_planner", "pillar": "content", "tier": "writer", "schema_kind": "generic", "desc": "Plan a 7-day multi-platform uploading plan with hooks, captions, image prompts and video prompts from the client profile and live trends."},
+    {"name": "post_writer", "pillar": "content", "tier": "writer", "schema_kind": "generic", "desc": "Write platform-native LinkedIn posts, X threads, Facebook posts and carousel slides grounded in the Business Profile."},
+    {"name": "trend_angles", "pillar": "content", "tier": "fast_cheap", "schema_kind": "generic", "desc": "Turn live web search results into specific, client-relevant content topic angles with evidence."},
     {"name": "assistant", "pillar": "shared", "tier": "thinker", "schema_kind": "generic", "desc": "Map user chat/voice intent onto standard dashboard actions, asking confirmation before external sends."},
 ]
 

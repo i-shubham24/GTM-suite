@@ -11,9 +11,10 @@ import {
   Panel,
   StatusPill,
   TextField,
+  SelectField,
 } from "@/components/ui";
 import outboundApi, { type Campaign, type CampaignQueueItem, type IcpTarget } from "./outboundApi";
-import { errorText, Notice, ScorePill, SELECT_CLASS, TruthChips, type PushToast } from "./shared";
+import { errorText, Notice, ScorePill, TruthChips, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -417,19 +418,15 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
             onChange={(e) => setCampForm({ ...campForm, name: e.target.value })}
             placeholder="Q1 Operations Leaders"
           />
-          <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-            Target ICP (optional)
-            <select
-              className={`${SELECT_CLASS} mt-1.5`}
-              value={campForm.icp_id}
-              onChange={(e) => setCampForm({ ...campForm, icp_id: e.target.value })}
-            >
-              <option value="">Any qualified lead</option>
-              {icps.map((i) => (
-                <option key={i.id} value={i.id}>{i.name}</option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="Target ICP (optional)"
+            value={campForm.icp_id}
+            onChange={(v) => setCampForm({ ...campForm, icp_id: v })}
+            options={[
+              { value: "", label: "Any qualified lead" },
+              ...icps.map((i) => ({ value: String(i.id), label: i.name })),
+            ]}
+          />
           <TextField
             label="Warmed Sending Domain"
             value={campForm.sending_domain}

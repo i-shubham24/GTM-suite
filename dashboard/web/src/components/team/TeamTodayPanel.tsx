@@ -11,6 +11,7 @@ import {
   Panel,
   PillNav,
   RowCard,
+  SelectField,
   StatusPill,
   TaskCard,
   ToastViewport,
@@ -534,21 +535,13 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
         </div>
 
         <div className="space-y-1.5">
-          <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]" htmlFor="team-role">
-            Role
-          </label>
-          <select
+          <SelectField
             id="team-role"
-            className={FIELD_CLASS}
+            label="Role"
             value={formRole}
-            onChange={(e) => setFormRole(e.target.value)}
-          >
-            {roles.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+            onChange={setFormRole}
+            options={roles.map((r) => ({ value: r.value, label: r.label }))}
+          />
         </div>
 
         <div className="space-y-1.5">

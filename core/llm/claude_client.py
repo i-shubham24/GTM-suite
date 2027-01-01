@@ -57,8 +57,7 @@ class ClaudeClient:
         tool_schema = _inline_schema(schema.model_json_schema())
 
         schema_note = (
-            f"\n\nYou MUST return complete valid JSON with ALL required fields matching the {tool_name} schema "
-            f"(either by calling the {tool_name} tool with EVERY required field populated, or returning a single JSON object)."
+            f"\n\nReturn your answer by calling the {tool_name} tool once, with every field filled in."
         )
         effective_system = system_prompt + schema_note
         system_payload: str | list[dict] = (
@@ -84,11 +83,17 @@ class ClaudeClient:
                             "input_schema": tool_schema,
                         }
                     ],
+                    # Forcing the tool keeps answers inside the schema instead of free text.
+                    "tool_choice": {"type": "tool", "name": tool_name},
                 }
                 if supports_temp:
                     kwargs["temperature"] = temperature
                 message = self._client.messages.create(**kwargs)
                 latency_ms = int((time.perf_counter() - started) * 1000)
+                if getattr(message, "stop_reason", "") == "max_tokens":
+                    raise RuntimeError(
+                        f"answer was cut off at {max_output_tokens} output tokens; raise max_output_tokens for this helper"
+                    )
 
                 payload_dict: dict | None = None
                 text_chunks: list[str] = []

@@ -128,8 +128,11 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
       setActiveScriptId(created.id);
       setEditing(false);
       toast({
-        title: created.status === "blocked" ? "Script created (claim flagged)" : "Script ready",
-        message: created.status === "blocked" ? created.blocked_reason : "3 hooks scored and fact check passed.",
+        title: created.status === "blocked" ? "Script created (claim flagged)" : created.ai_mode === "real" ? "Script ready" : "Template script, not AI",
+        message:
+          created.status === "blocked"
+            ? created.blocked_reason
+            : created.warnings?.[0] || "Hooks scored and fact check passed.",
         tone: created.status === "blocked" ? "waiting" : "done",
       });
       await load();
@@ -191,7 +194,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
       });
       setPreviewJob(job);
       toast({
-        title: job.rendered ? "Video rendered" : job.status === "blocked" ? "Build blocked" : "Build finished in practice mode",
+        title: job.rendered ? "Video rendered" : job.status === "blocked" ? "Build blocked" : "Video plan saved (not rendered)",
         message: job.blocked_reason || (job.publishable ? "Ready to publish." : job.publish_blockers[0] ?? "Props JSON saved."),
         tone: job.publishable ? "done" : "waiting",
       });
@@ -355,6 +358,15 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
             />
           ) : (
             <div className="space-y-5">
+              {activeScript.warnings?.length ? (
+                <Notice tone="warning">
+                  {activeScript.warnings.map((w) => (
+                    <span key={w} className="block">
+                      {w}
+                    </span>
+                  ))}
+                </Notice>
+              ) : null}
               {activeScript.status === "blocked" && (
                 <Notice tone="warning">
                   <div className="flex items-start gap-2">

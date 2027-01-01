@@ -265,7 +265,7 @@ export default function ApprovalInboxSplit({
 
                         <div className="flex flex-wrap gap-1.5">
                           <StatusPill tone="neutral" size="sm">Origin: {item.origin || "manual"}</StatusPill>
-                          <StatusPill tone="neutral" size="sm">AI mode: {item.ai_mode || "practice"}</StatusPill>
+                          <StatusPill tone={item.ai_mode === "real" ? "neutral" : "waiting"} size="sm">{item.ai_mode === "real" ? "AI draft" : "Template draft"}</StatusPill>
                           <StatusPill tone="neutral" size="sm">Send mode: {item.send_mode || "not_sent"}</StatusPill>
                         </div>
 

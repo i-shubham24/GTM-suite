@@ -93,7 +93,7 @@ export default function ReportsTab({ clientId, toast, refreshKey }: Props) {
                     {r.week}
                   </button>
                   {r.sample_only ? (
-                    <StatusPill tone="waiting" size="sm">Practice sample</StatusPill>
+                    <StatusPill tone="waiting" size="sm">Sample</StatusPill>
                   ) : (
                     <StatusPill tone={r.sent_to.length ? "done" : "neutral"} size="sm">
                       {r.sent_to.length ? `Sent to ${r.sent_to.length}` : "Not sent"}

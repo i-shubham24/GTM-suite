@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Mail, Radar, Search } from "lucide-react";
+import { Radar, Search } from "lucide-react";
 import {
   Button,
   PillTabs,
@@ -50,7 +50,6 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
   const [overview, setOverview] = useState<JobsOverview | null>(null);
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(false);
-  const [practiceBusy, setPracticeBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const { toasts, push, dismiss } = useToasts(5000);
 
@@ -88,23 +87,6 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
       push({ title: "Job scan failed", message: errorText(e), tone: "waiting" });
     } finally {
       setScanning(false);
-    }
-  };
-
-  const runPracticeAlerts = async () => {
-    setPracticeBusy(true);
-    try {
-      const res = await jobsApi.practiceAlerts(clientId);
-      push({
-        title: "Practice alert emails checked",
-        message: res.summary,
-        tone: res.status === "completed" ? "done" : "waiting",
-      });
-      refresh();
-    } catch (e) {
-      push({ title: "Practice alerts failed", message: errorText(e), tone: "waiting" });
-    } finally {
-      setPracticeBusy(false);
     }
   };
 
@@ -250,12 +232,9 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {overview?.sources.freelancer.mode === "practice" && (
-              <StatusPill tone="waiting" size="sm">Practice Freelancer feed</StatusPill>
+              <StatusPill tone="waiting" size="sm">Freelancer not connected</StatusPill>
             )}
             <StatusPill tone="neutral" size="sm">Submitting: by hand only</StatusPill>
-            <Button size="sm" variant="secondary" icon={Mail} disabled={practiceBusy || overview?.controls.paused} onClick={() => void runPracticeAlerts()}>
-              {practiceBusy ? "Loading alerts..." : "Practice alert emails"}
-            </Button>
             <Button icon={scanning ? Radar : Search} disabled={scanning || overview?.controls.paused} onClick={() => void runScan()}>
               {scanning ? "Scanning..." : "Scan jobs now"}
             </Button>

@@ -283,6 +283,39 @@ def add_topic(db: Session, client_id: str, title: str, *, channel: str = "youtub
     return topic_dict(row)
 
 
+def _trend_row(cid: str, week: str, *, topic: str, channel: str, score: float, url: str, evidence_text: str,
+               origin: str, ai_mode: str, keyword_mode: str) -> ContentTrend:
+    return ContentTrend(
+        entity_id=cid,
+        channel=channel,
+        topic=topic[:256],
+        outlier_score=score,
+        source_url=url[:1024],
+        metadata_json={
+            "status": "suggested",
+            "week": week,
+            "evidence": [{"kind": "keyword_demand" if origin == "live" else "operator_note", "text": evidence_text[:240], "url": url, "origin": origin}],
+            "origin": origin,
+            "ai_mode": ai_mode,
+            "keyword_mode": keyword_mode,
+            "learned_bonus": 0.0,
+            "performance": [],
+        },
+    )
+
+
+def _host_platform(url: str) -> str:
+    if "youtube.com" in url:
+        return "youtube"
+    if "x.com" in url or "twitter.com" in url:
+        return "x"
+    if "instagram.com" in url:
+        return "instagram"
+    if "facebook.com" in url:
+        return "facebook"
+    return "linkedin"
+
+
 def discover_trending_topics(
     db: Session,
     client_id: str,
@@ -291,23 +324,23 @@ def discover_trending_topics(
     limit: int = 6,
     prefer_real: bool = True,
 ) -> dict[str, Any]:
-    """Find live trending topics for this client via Web Search API and save as suggested topics."""
-    from core.knowledge_base import KnowledgeBase
+    """Find live trending topics for this client and save them as this week's suggested topics.
+
+    Web search (Tavily/Brave) finds what is being discussed; the trend_angles helper turns those
+    results into post ideas this client can speak to. Every fallback says so in `warnings`.
+    """
     from pillars.communities.communities.search import resolve_backend, search_real
     from pillars.communities.communities.watchlists import SearchQuery
+    from pillars.content.studio.common import client_brief
 
     cid = require_client_id(client_id)
     week = week_label()
-    try:
-        ent = KnowledgeBase().get_entity(cid)
-        svc_names = [s.name for s in (ent.service_lines or [])[:2] if s.name]
-        brand = ent.name
-    except Exception:
-        svc_names = []
-        brand = cid
-
+    brief = client_brief(cid)
     raw_niche = (niche or "").strip()
-    queries = [f"{raw_niche} trends challenges discussions"] if raw_niche else [f"{s} hiring bottlenecks trends" for s in (svc_names or ["freelance engineering product delivery"])]
+    if raw_niche:
+        queries = [f"{raw_niche} trends challenges discussions"]
+    else:
+        queries = [f"{s} challenges trends" for s in brief["services"][:2]] or [f"{brief['tagline'] or brief['brand']} trends"]
 
     existing_titles = {
         t.topic.strip().lower()
@@ -320,74 +353,79 @@ def discover_trending_topics(
     mode = "practice"
     backend = resolve_backend(db, cid) if prefer_real else None
 
+    def _add(row: ContentTrend) -> bool:
+        if not row.topic or len(row.topic) < 12 or row.topic.lower() in existing_titles:
+            return False
+        existing_titles.add(row.topic.lower())
+        db.add(row)
+        db.flush()
+        added.append(topic_dict(row))
+        return len(added) >= limit
+
     if backend and backend.mode == "real":
         mode = "real"
+        hits: list[Any] = []
+        seen_urls: set[str] = set()
         for q_text in queries:
-            sq = SearchQuery(q=q_text, keyword=q_text, sites=[], freshness_days=30)
-            hits, w = search_real(backend, sq, limit=max(6, limit))
+            found, w = search_real(backend, SearchQuery(q=q_text, keyword=q_text, sites=[], freshness_days=30), limit=max(8, limit * 2))
             warnings.extend(w)
+            for h in found:
+                if h.url not in seen_urls:
+                    seen_urls.add(h.url)
+                    hits.append(h)
+        hits = hits[:16]
+        if not hits:
+            warnings.append("Web search returned no results for this niche; try a broader niche.")
+        angles: list[dict[str, Any]] = []
+        ai_mode = "none"
+        if hits:
+            out, ai_mode, w = HelperRunner(db, cid).run_with_meta(
+                "trend_angles",
+                {
+                    "title": raw_niche or ", ".join(brief["services"][:2]) or brief["brand"],
+                    "niche": raw_niche or ", ".join(brief["services"][:2]),
+                    "limit": limit,
+                    "results": [{"n": i, "title": h.title, "snippet": (h.snippet or "")[:300], "url": h.url} for i, h in enumerate(hits)],
+                },
+                prefer_real=prefer_real,
+            )
+            warnings.extend(w)
+            if ai_mode == "real":
+                angles = [a for a in (out.get("items") or []) if isinstance(a, dict) and str(a.get("topic") or "").strip()]
+                if not angles:
+                    warnings.append("AI found no usable angles in the search results; showing the raw result titles.")
+        full = False
+        for a in angles:
+            idx = int(a.get("source_index") or 0)
+            h = hits[idx] if 0 <= idx < len(hits) else hits[0]
+            plat = str(a.get("platform") or "").lower().strip()
+            full = _add(_trend_row(
+                cid, week, topic=_topic_title(clean_copy(str(a["topic"]))), channel=plat if plat in ("linkedin", "x", "instagram", "facebook", "youtube") else _host_platform(h.url),
+                score=8.6, url=h.url, evidence_text=clean_copy(str(a.get("why_now") or h.snippet or h.title)),
+                origin="live", ai_mode="real", keyword_mode=f"live ({backend.detail}) + AI angle",
+            ))
+            if full:
+                break
+        if not angles:
             for h in hits:
                 title = _topic_title(re.sub(r"\s*[-|].*$", "", h.title or "").strip() or (h.snippet or "")[:120])
-                if not title or len(title) < 12 or title.lower() in existing_titles:
-                    continue
-                existing_titles.add(title.lower())
-                host_plat = "youtube" if "youtube.com" in h.url else "linkedin" if "linkedin.com" in h.url else "x" if ("x.com" in h.url or "twitter.com" in h.url) else "linkedin"
-                row = ContentTrend(
-                    entity_id=cid,
-                    channel=host_plat,
-                    topic=title[:256],
-                    outlier_score=8.2,
-                    source_url=h.url[:1024],
-                    metadata_json={
-                        "status": "suggested",
-                        "week": week,
-                        "evidence": [{"kind": "keyword_demand", "text": clean_copy(h.snippet or h.title)[:240], "url": h.url, "origin": "live"}],
-                        "origin": "live",
-                        "ai_mode": "none",
-                        "keyword_mode": f"live ({backend.detail})",
-                        "learned_bonus": 0.0,
-                        "performance": [],
-                    },
-                )
-                db.add(row)
-                db.flush()
-                added.append(topic_dict(row))
-                if len(added) >= limit:
+                full = _add(_trend_row(
+                    cid, week, topic=title, channel=_host_platform(h.url), score=8.2, url=h.url,
+                    evidence_text=clean_copy(h.snippet or h.title), origin="live", ai_mode="none", keyword_mode=f"live ({backend.detail})",
+                ))
+                if full:
                     break
-            if len(added) >= limit:
-                break
     else:
-        warnings.append("Web Search API is in practice mode; generated sample trending topics from your profile.")
-        seeds = [
-            f"Why {brand} teams switch from agency retainers to managed sprints",
-            f"How startups avoid freelance delivery bottlenecks in {svc_names[0] if svc_names else 'product builds'}",
-            "Supervisor-led execution vs open marketplaces: real speed & quality tradeoffs",
-        ]
-        for s in seeds[:limit]:
-            title = _topic_title(s)
-            if title.lower() in existing_titles:
-                continue
-            existing_titles.add(title.lower())
-            row = ContentTrend(
-                entity_id=cid,
-                channel="linkedin",
-                topic=title[:256],
-                outlier_score=7.4,
-                source_url="",
-                metadata_json={
-                    "status": "suggested",
-                    "week": week,
-                    "evidence": [{"kind": "operator_note", "text": "Profile-derived trend angle (connect Web Search API for live web trends)", "origin": "sample"}],
-                    "origin": "sample",
-                    "ai_mode": "none",
-                    "keyword_mode": "practice estimate",
-                    "learned_bonus": 0.0,
-                    "performance": [],
-                },
-            )
-            db.add(row)
-            db.flush()
-            added.append(topic_dict(row))
+        warnings.append("Web search is not connected, so these topics come from your Business Profile, not the live web. Add a Tavily key in Settings > Connections.")
+        seeds = [f"What slows down {p.rstrip('.').lower()}" for p in brief["pains"][:3]]
+        seeds += [f"What to check before buying {s}" for s in brief["services"][:3]]
+        for seed in (seeds or [f"How {brief['brand']} keeps delivery on track"]):
+            if _add(_trend_row(
+                cid, week, topic=_topic_title(seed), channel="linkedin", score=7.4, url="",
+                evidence_text="From your Business Profile (connect web search for live trends)", origin="sample",
+                ai_mode="none", keyword_mode="profile",
+            )):
+                break
 
     return {
         "week": week,

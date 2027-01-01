@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { FIELD_SURFACE } from "./TextField";
 import { cx, FOCUS_RING, MOTION } from "./utils";
@@ -50,6 +51,26 @@ export default function SelectField({
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const [listStyle, setListStyle] = useState<CSSProperties>({});
+
+  // The list renders in a portal at a fixed position, so scrolling tables and modals
+  // (overflow: auto/hidden) can never clip it. It opens upward when there is no room below.
+  const place = useCallback(() => {
+    const r = triggerRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const maxH = 256;
+    const gap = 6;
+    const below = window.innerHeight - r.bottom - gap - 8;
+    const openUp = below < Math.min(maxH, 160) && r.top > below;
+    const height = Math.max(120, Math.min(maxH, openUp ? r.top - gap - 8 : below));
+    setListStyle({
+      position: "fixed",
+      left: r.left,
+      width: Math.max(r.width, 192),
+      maxHeight: height,
+      ...(openUp ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
+    });
+  }, []);
 
   const selectedIndex = options.findIndex((o) => o.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : null;
@@ -72,15 +93,31 @@ export default function SelectField({
     closeList();
   };
 
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
+
   useEffect(() => {
     if (!open) return;
     listRef.current?.focus();
     const onDoc = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!wrapRef.current?.contains(t) && !listRef.current?.contains(t)) setOpen(false);
+    };
+    // Follow the trigger when the page or a scroll container moves; ignore the list's own scrolling.
+    const onMove = (e: Event) => {
+      if (listRef.current && e.target instanceof Node && listRef.current.contains(e.target)) return;
+      place();
     };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  }, [open, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -96,7 +133,8 @@ export default function SelectField({
   };
 
   const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" || e.key === "Tab") {
+      // preventDefault tells ModalForm the list handled Esc; Tab returns focus to the trigger.
       e.preventDefault();
       closeList();
     } else if (e.key === "ArrowDown") {
@@ -155,7 +193,9 @@ export default function SelectField({
         />
       </button>
 
-      {open && (
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
         <ul
           ref={listRef}
           id={listId}
@@ -163,7 +203,8 @@ export default function SelectField({
           tabIndex={-1}
           aria-labelledby={label ? labelId : undefined}
           onKeyDown={onListKey}
-          className="gtm-ui-drop-in gtm-ui-backdrop absolute left-0 right-0 z-50 mt-1.5 max-h-64 min-w-[12rem] overflow-y-auto rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-1.5 shadow-2xl focus:outline-none"
+          style={listStyle}
+          className="gtm-ui-drop-in gtm-ui-backdrop z-[90] overflow-y-auto rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-1.5 shadow-2xl focus:outline-none"
         >
           {options.map((opt, idx) => {
             const isSelected = opt.value === value;
@@ -193,8 +234,9 @@ export default function SelectField({
               </li>
             );
           })}
-        </ul>
-      )}
+        </ul>,
+          document.body,
+        )}
     </div>
   );
 }

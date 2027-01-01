@@ -28,6 +28,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
   const [suggestions, setSuggestions] = useState<CompetitorSuggestion[]>([]);
   const [suggestMode, setSuggestMode] = useState("");
   const [suggesting, setSuggesting] = useState(false);
+  const [suggestWarnings, setSuggestWarnings] = useState<string[]>([]);
 
   const [addOpen, setAddOpen] = useState(false);
   const [platform, setPlatform] = useState("youtube");
@@ -79,6 +80,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
       const res = await contentApi.suggestCompetitors(clientId, { platform: suggestPlatform, topic: suggestTopic.trim(), limit: 8 });
       setSuggestions(res.suggestions);
       setSuggestMode(res.mode);
+      setSuggestWarnings(res.warnings ?? []);
       if (res.suggestions.length === 0) {
         toast({ title: "No new channels found", message: res.warnings[0] || "Try a broader keyword.", tone: "waiting" });
       }
@@ -133,6 +135,15 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
               <p className="text-xs font-semibold text-[var(--gtm-ink)]">Discover competitor channels automatically</p>
               {suggestMode && <StatusPill tone={suggestMode === "real" ? "done" : "waiting"} size="sm">{suggestMode === "real" ? "Live search" : "Sample"}</StatusPill>}
             </div>
+            {suggestWarnings.length > 0 && (
+              <Notice tone="warning">
+                {suggestWarnings.map((w) => (
+                  <span key={w} className="block">
+                    {w}
+                  </span>
+                ))}
+              </Notice>
+            )}
             <div className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
               <SelectField
                 label="Platform"

@@ -9,13 +9,11 @@ import {
   Button,
   DataTable,
   EmptyState,
-  FOCUS_RING,
   IconCircleButton,
-  MOTION,
   Panel,
+  SelectField,
   StatusPill,
   TextField,
-  FIELD_SURFACE,
 } from "@/components/ui";
 
 interface TimeAuditPanelProps {
@@ -146,19 +144,13 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
             onChange={(e) => setTeammate(e.target.value)}
             placeholder="Teammate name"
           />
-          <label className="space-y-1.5 text-xs text-[var(--gtm-muted)] xl:col-span-2">
-            <span className="block px-1 font-medium">Task</span>
-            <select
-              value={taskKey}
-              onChange={(e) => setTaskKey(e.target.value)}
-              aria-label="Task"
-              className={`${FIELD_SURFACE} h-12 rounded-full px-5 ${MOTION} ${FOCUS_RING}`}
-            >
-              {taskOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            className="xl:col-span-2"
+            label="Task"
+            value={taskKey}
+            onChange={setTaskKey}
+            options={taskOptions.map((option) => ({ value: option.value, label: option.label }))}
+          />
           <TextField
             type="number"
             min={1}

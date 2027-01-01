@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Sparkles } from "lucide-react";
-import { Button, ModalForm, PillTabs, StatusPill, TextField, FIELD_SURFACE } from "@/components/ui";
+import { Button, ModalForm, PillTabs, StatusPill, TextField, SelectField } from "@/components/ui";
 
 interface ClientSetupWizardModalProps {
   busy: boolean;
@@ -137,20 +137,17 @@ export default function ClientSetupWizardModal({
         {step === 3 && (
           <div className="space-y-4">
             <p className="text-sm text-[var(--gtm-muted)]">Connect the first channel account for this workspace:</p>
-            <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
-              <span className="block px-1 font-medium">Primary channel</span>
-              <select
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                aria-label="Wizard primary channel"
-                className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
-              >
-                <option value="linkedin">LinkedIn</option>
-                <option value="youtube">YouTube</option>
-                <option value="upwork">Upwork</option>
-                <option value="email">Outbound Email</option>
-              </select>
-            </label>
+            <SelectField
+              label="Primary channel"
+              value={platform}
+              onChange={setPlatform}
+              options={[
+                { value: "linkedin", label: "LinkedIn" },
+                { value: "youtube", label: "YouTube" },
+                { value: "upwork", label: "Upwork" },
+                { value: "email", label: "Outbound Email" },
+              ]}
+            />
             <TextField
               label="Handle or URL"
               value={handle}

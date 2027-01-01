@@ -221,6 +221,7 @@ class HelperRunner:
         tier_cfg = tiers.get(tier_name, {})
         provider = str(tier_cfg.get("provider", "gemini"))
         model_id = _resolve_model_for_tier(tier_name, tier_cfg)
+        max_tokens_override = (tier_cfg.get("max_output_tokens_by_helper") or {}).get(helper_name)
 
         settings = get_settings()
         within_budget, alert_90, spent_mo, cap_mo = self._monthly_budget_status()
@@ -241,6 +242,13 @@ class HelperRunner:
             target_service = "claude" if provider == "claude" else "gemini"
             health = check_connection_health(self.db, client_id=self.client_id, service=target_service)
             use_real = bool(health.healthy and health.mode == "real")
+            if not use_real:
+                label = "Claude" if target_service == "claude" else "Gemini"
+                why = "set to Practice" if health.mode != "real" else (health.detail or health.status or "live check failed")
+                warnings.append(
+                    f"{label} is not live for this client ({why}); this is a template answer, not AI. "
+                    "Open Settings > Connections to fix it."
+                )
 
         ai_mode = "practice"
         used_model = "practice-rules-v2"
@@ -263,7 +271,7 @@ class HelperRunner:
                         user_prompt=user_prompt,
                         schema=schema_cls,
                         temperature=float(tier_cfg.get("temperature", 0.3)),
-                        max_output_tokens=int(tier_cfg.get("max_output_tokens", 1600)),
+                        max_output_tokens=int(max_tokens_override or tier_cfg.get("max_output_tokens", 1600)),
                     )
                 else:
                     api_key = self._resolve_provider_key("gemini", "GEMINI_API_KEY")
@@ -274,7 +282,7 @@ class HelperRunner:
                         user_prompt=user_prompt,
                         schema=schema_cls,
                         temperature=float(tier_cfg.get("temperature", 0.1)),
-                        max_output_tokens=int(tier_cfg.get("max_output_tokens", 1024)),
+                        max_output_tokens=int(max_tokens_override or tier_cfg.get("max_output_tokens", 1024)),
                         fallback_model=tier_cfg.get("fallback_model"),
                         fallback_models=tier_cfg.get("fallback_models"),
                     )

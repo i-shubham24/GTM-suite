@@ -94,6 +94,7 @@ def post_toggle_connection(payload: ConnectionToggleIn, db: Session = Depends(ge
 def post_check_connection(payload: ConnectionCheckIn, db: Session = Depends(get_db)) -> dict[str, Any]:
     try:
         health = check_connection_health(db, client_id=payload.entity_id, service=payload.service)
+        db.commit()
         return health.model_dump()
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

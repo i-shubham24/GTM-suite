@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Copy, ExternalLink, FileText, PhoneCall, Sparkles } from "lucide-react";
-import { Button, EmptyState, Panel, StatusPill, TextField } from "@/components/ui";
+import { Button, EmptyState, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
 import inboundApi, {
   type CallSummaryCreateResult,
   type CallSummaryRecord,
   type DealBriefOption,
   type PreCallBriefRecord,
 } from "./inboundApi";
-import { Notice, SELECT_CLASS, copyToClipboard, errorText, timeAgo, type PushToast } from "./shared";
+import { Notice, copyToClipboard, errorText, timeAgo, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -113,21 +113,16 @@ export default function CallsAndBriefsTab({ clientId, toast, refreshKey, onChang
             }
           >
             <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Deal for brief or summary</label>
-                <select
-                  className={SELECT_CLASS}
-                  value={selectedDealId || ""}
-                  onChange={(e) => setSelectedDealId(Number(e.target.value))}
-                >
-                  {deals.length === 0 && <option value="">No deals yet</option>}
-                  {deals.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.company_name || `Deal #${d.id}`} ({d.stage})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                label="Deal for brief or summary"
+                value={selectedDealId ? String(selectedDealId) : ""}
+                onChange={(v) => setSelectedDealId(Number(v))}
+                placeholder={deals.length === 0 ? "No deals yet" : undefined}
+                options={deals.map((d) => ({
+                  value: String(d.id),
+                  label: `${d.company_name || `Deal #${d.id}`} (${d.stage})`,
+                }))}
+              />
 
               {briefs.length === 0 ? (
                 <EmptyState
@@ -227,17 +222,15 @@ export default function CallsAndBriefsTab({ clientId, toast, refreshKey, onChang
           >
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Notes source</label>
-                  <select
-                    className={SELECT_CLASS}
-                    value={noteSource}
-                    onChange={(e) => setNoteSource(e.target.value as "transcript" | "meet_doc")}
-                  >
-                    <option value="transcript">Call transcript</option>
-                    <option value="meet_doc">Google Meet notes</option>
-                  </select>
-                </div>
+                <SelectField
+                  label="Notes source"
+                  value={noteSource}
+                  onChange={(v) => setNoteSource(v as "transcript" | "meet_doc")}
+                  options={[
+                    { value: "transcript", label: "Call transcript" },
+                    { value: "meet_doc", label: "Google Meet notes" },
+                  ]}
+                />
                 <div className="flex items-end">
                   <Button
                     icon={PhoneCall}

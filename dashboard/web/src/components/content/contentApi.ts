@@ -165,6 +165,7 @@ export interface FactCheckResult {
 
 export interface ContentScript {
   id: number;
+  warnings?: string[];
   topic_id: number | null;
   topic: string;
   channel: string;
@@ -219,6 +220,7 @@ export interface VideoBuild {
 }
 
 export interface WrittenPost {
+  warnings?: string[];
   id: number;
   kind: string;
   platform: string;
@@ -339,6 +341,8 @@ export interface WeeklyPlanItem {
   caption: string;
   image_prompt: string;
   video_prompt: string;
+  /** "template" when AI did not fill this day (the plan's warnings say why). */
+  source?: "ai" | "template";
 }
 
 export interface WeeklyPlanResponse {

@@ -153,3 +153,30 @@ def resume_content_posting(db: Session, client_id: str, *, reason: str = "", set
         row.updated_at = utcnow()
         db.flush()
     return was_paused
+
+
+def client_brief(client_id: str) -> dict[str, Any]:
+    """This client's own brand, services and ICP pains, for defaults and fallbacks.
+
+    Shared content code must never hardcode one client's brands or angles; everything
+    client-specific comes from that client's Business Profile.
+    """
+    brief: dict[str, Any] = {"brand": client_id, "tagline": "", "services": [], "pains": []}
+    try:
+        from core.knowledge_base import KnowledgeBase
+
+        ent = KnowledgeBase().get_entity(client_id)
+    except Exception:  # noqa: BLE001 - a missing profile falls back to neutral wording
+        return brief
+    brief["brand"] = ent.name or client_id
+    brief["tagline"] = ent.tagline or ""
+    brief["services"] = [s.name for s in (ent.service_lines or []) if s.name]
+    brief["pains"] = [p for icp in (ent.icps or []) for p in (icp.pain_points or []) if p]
+    return brief
+
+
+def default_focus(client_id: str) -> str:
+    b = client_brief(client_id)
+    if b["services"]:
+        return f"{b['brand']}: {', '.join(b['services'][:2])}"
+    return b["tagline"] or b["brand"]

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Plus, Save, Trash2 } from "lucide-react";
-import { Button, Card, Panel, StatusPill, TextField, ToastViewport, useToasts } from "@/components/ui";
+import { Button, Card, Panel, StatusPill, TextField, ToastViewport, useToasts, SelectField } from "@/components/ui";
 import {
   profileApi,
   type BusinessProfile,
@@ -296,21 +296,13 @@ function ProofStep({ value, services, onChange }: { value: CaseStudy[]; services
         <Card key={c.id || i} padding="md">
           <div className="grid gap-3 md:grid-cols-2">
             <TextField label="Title" value={c.title} onChange={(e) => set(i, { title: e.target.value })} />
-            <label className="space-y-1.5">
-              <span className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Service</span>
-              <select
-                className="h-11 w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4 text-sm"
-                value={c.service_line}
-                onChange={(e) => set(i, { service_line: e.target.value })}
-              >
-                <option value="">Pick a service</option>
-                {services.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              label="Service"
+              value={c.service_line}
+              onChange={(v) => set(i, { service_line: v })}
+              placeholder="Pick a service"
+              options={services.map((s) => ({ value: s.id, label: s.name }))}
+            />
             <TextField label="Client type" placeholder="e.g. UK e-commerce brand" value={c.client_archetype} onChange={(e) => set(i, { client_archetype: e.target.value })} />
             <TextField label="Result with a number" placeholder="e.g. load time 4.5s to 1.8s" value={c.outcome_metric} onChange={(e) => set(i, { outcome_metric: e.target.value })} />
             <TextField multiline rows={2} label="Problem" value={c.problem} onChange={(e) => set(i, { problem: e.target.value })} />
@@ -394,17 +386,15 @@ function RulesStep({ value, onChange }: { value: ProfileSections["rules"]; onCha
           onChange={(e) => set("tone_rules", e.target.value.split("\n").map((x) => x.trim()).filter(Boolean))}
         />
       </div>
-      <label className="space-y-1.5">
-        <span className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Links in replies</span>
-        <select
-          className="h-11 w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4 text-sm"
-          value={value.link_policy}
-          onChange={(e) => set("link_policy", e.target.value)}
-        >
-          <option value="no_unsolicited_links">Only when the buyer asks</option>
-          <option value="allowed">Allowed when helpful</option>
-        </select>
-      </label>
+      <SelectField
+        label="Links in replies"
+        value={value.link_policy}
+        onChange={(v) => set("link_policy", v)}
+        options={[
+          { value: "no_unsolicited_links", label: "Only when the buyer asks" },
+          { value: "allowed", label: "Allowed when helpful" },
+        ]}
+      />
       <TextField label="How replies end (call to action)" value={value.cta_style} onChange={(e) => set("cta_style", e.target.value)} />
     </div>
   );

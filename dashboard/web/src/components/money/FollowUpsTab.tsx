@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BellRing, CalendarClock, Mail, Search } from "lucide-react";
-import { Button, EmptyState, Panel, PillTabs, StatusPill, TextField } from "@/components/ui";
+import { Button, EmptyState, Panel, PillTabs, SelectField, StatusPill, TextField } from "@/components/ui";
 import { errorText, Notice, TruthChips, type PushToast } from "../jobs/shared";
 import moneyApi, { usd, type DealOption, type FollowUp, type FollowUpsResponse, type MoneyRules } from "./moneyApi";
 
@@ -12,9 +12,6 @@ interface Props {
   refreshKey: number;
   onChanged: () => void;
 }
-
-const SELECT_CLASS =
-  "w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4 py-2.5 text-sm text-[var(--gtm-ink)]";
 
 export default function FollowUpsTab({ clientId, toast, refreshKey, onChanged }: Props) {
   const [status, setStatus] = useState<"open" | "done" | "all">("open");
@@ -196,17 +193,16 @@ export default function FollowUpsTab({ clientId, toast, refreshKey, onChanged }:
       <div className="space-y-5">
         <Panel as="h3" title="AMC renewal dates" subtitle="Set the renewal date on a won deal. Without one, monthly deals renew 12 months after the win." dense>
           <div className="space-y-3">
-            <label className="block text-xs font-semibold text-[var(--gtm-muted)]">
-              Won deal
-              <select className={`${SELECT_CLASS} mt-1`} value={renewDeal} onChange={(e) => setRenewDeal(e.target.value)}>
-                <option value="">Pick a deal</option>
-                {wonDeals.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.company} {d.amc_renewal_date ? `(renews ${d.amc_renewal_date.slice(0, 10)})` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              label="Won deal"
+              value={renewDeal}
+              onChange={setRenewDeal}
+              placeholder="Pick a deal"
+              options={wonDeals.map((d) => ({
+                value: String(d.id),
+                label: `${d.company} ${d.amc_renewal_date ? `(renews ${d.amc_renewal_date.slice(0, 10)})` : ""}`,
+              }))}
+            />
             <TextField label="Renewal date" type="date" value={renewDate} onChange={(e) => setRenewDate(e.target.value)} />
             <Button size="sm" icon={CalendarClock} disabled={busy === "renewal"} onClick={() => void saveRenewal()}>
               Save renewal date

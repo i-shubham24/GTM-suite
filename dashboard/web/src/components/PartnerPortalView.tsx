@@ -21,6 +21,7 @@ import {
   DataTable,
   IconCircleButton,
   Panel,
+  SelectField,
   StatusPill,
   TextField,
   type DataColumn,
@@ -326,37 +327,29 @@ export default function PartnerPortalView() {
                   onChange={(e) => setLeadForm({ ...leadForm, contact_email: e.target.value })}
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block space-y-1.5">
-                    <span className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">
-                      Service interest
-                    </span>
-                    <select
-                      value={leadForm.service_interest}
-                      onChange={(e) => setLeadForm({ ...leadForm, service_interest: e.target.value })}
-                      className="h-12 w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-5 text-sm text-[var(--gtm-ink)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gtm-periwinkle)]"
-                    >
-                      <option value="Tech AMC & Maintenance Retainer">Tech AMC &amp; Maintenance Retainer</option>
-                      <option value="Website / App Build">Website / App Build</option>
-                      <option value="White-Label Overflow Pod">White-Label Overflow Pod</option>
-                      <option value="SEO & Performance Retainer">SEO &amp; Performance Retainer</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1.5">
-                    <span className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">
-                      Client region
-                    </span>
-                    <select
-                      value={leadForm.region}
-                      onChange={(e) => setLeadForm({ ...leadForm, region: e.target.value })}
-                      className="h-12 w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-5 text-sm text-[var(--gtm-ink)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gtm-periwinkle)]"
-                    >
-                      <option value="US">US</option>
-                      <option value="CA">CA</option>
-                      <option value="UK">UK</option>
-                      <option value="EU">EU</option>
-                      <option value="AU">AU</option>
-                    </select>
-                  </label>
+                  <SelectField
+                    label="Service interest"
+                    value={leadForm.service_interest}
+                    onChange={(v) => setLeadForm({ ...leadForm, service_interest: v })}
+                    options={[
+                      { value: "Tech AMC & Maintenance Retainer", label: "Tech AMC & Maintenance Retainer" },
+                      { value: "Website / App Build", label: "Website / App Build" },
+                      { value: "White-Label Overflow Pod", label: "White-Label Overflow Pod" },
+                      { value: "SEO & Performance Retainer", label: "SEO & Performance Retainer" },
+                    ]}
+                  />
+                  <SelectField
+                    label="Client region"
+                    value={leadForm.region}
+                    onChange={(v) => setLeadForm({ ...leadForm, region: v })}
+                    options={[
+                      { value: "US", label: "US" },
+                      { value: "CA", label: "CA" },
+                      { value: "UK", label: "UK" },
+                      { value: "EU", label: "EU" },
+                      { value: "AU", label: "AU" },
+                    ]}
+                  />
                 </div>
                 <div className="flex justify-end pt-1">
                   <Button type="submit" icon={Send}>

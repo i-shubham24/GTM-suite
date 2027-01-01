@@ -282,7 +282,9 @@ def check_connection_health(db: Session, *, client_id: str, service: str) -> Con
         row.health_status = health.status
         row.health_detail = health.detail
         row.last_checked_at = row.last_checked_at or utcnow()
-    db.commit()
+    # flush, not commit: callers are often mid-way through their own work (drafts, plans)
+    # and commit it together with this health update, or roll it all back on error.
+    db.flush()
     return health
 
 

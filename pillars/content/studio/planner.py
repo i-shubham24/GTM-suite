@@ -4,88 +4,70 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from core.ai.runner import HelperRunner, _load_routing_tiers, _resolve_model_for_tier
-from core.config import get_settings
-from core.connectors.registry import check_connection_health
-from core.db.models import AICallRecord, ContentTrend, DraftRecord, FindRecord, OpportunityRecord
-from core.knowledge_base import KnowledgeBase
-from core.llm.claude_client import ClaudeClient
+from core.ai.runner import HelperRunner
+from core.db.models import ContentTrend, DraftRecord, FindRecord, OpportunityRecord
 from core.models.scope import require_client_id, scoped_select
-from pillars.content.studio.common import PILLAR, clean_copy, iso, platform_label, utcnow
+from pillars.content.studio.common import PILLAR, clean_copy, client_brief, default_focus, iso, platform_label
 from pillars.content.studio.topics import week_label
 
 DAYS: tuple[str, ...] = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-DEFAULT_PLAN_SLOTS: tuple[tuple[str, str, str], ...] = (
-    ("Monday", "linkedin", "Story + Checklist Post"),
-    ("Tuesday", "x", "3-Part Thread"),
-    ("Wednesday", "instagram", "Reel / Carousel"),
-    ("Thursday", "youtube", "Short Video (55s)"),
-    ("Friday", "facebook", "Community Value Post"),
-    ("Saturday", "x", "Quick Contrarian Take"),
-    ("Sunday", "linkedin", "Weekly Lesson / Case Breakdown"),
-)
+ALL_PLATFORMS: tuple[str, ...] = ("linkedin", "x", "instagram", "youtube", "facebook")
+# Formats per platform, used in turn when a platform appears more than once in the week.
+PLATFORM_FORMATS: dict[str, tuple[str, ...]] = {
+    "linkedin": ("Story + Checklist Post", "Weekly Lesson / Case Breakdown"),
+    "x": ("3-Part Thread", "Quick Contrarian Take"),
+    "instagram": ("Reel / Carousel", "Carousel"),
+    "youtube": ("Short Video (55s)", "Short Video (30s)"),
+    "facebook": ("Community Value Post", "Discussion Question Post"),
+}
 
 
-class PlanDaySchema(BaseModel):
-    day: str
-    platform: str
-    format: str
-    topic: str
-    hook: str
-    caption: str
-    image_prompt: str
-    video_prompt: str
+def plan_slots(platforms: list[str] | None) -> list[dict[str, str]]:
+    """Seven (day, platform, format) slots that only use the chosen platforms, spread evenly."""
+    chosen = [p for p in ALL_PLATFORMS if p in {x.lower().strip() for x in (platforms or [])}] or list(ALL_PLATFORMS)
+    seen: dict[str, int] = {}
+    slots: list[dict[str, str]] = []
+    for idx, day in enumerate(DAYS):
+        plat = chosen[idx % len(chosen)]
+        n = seen.get(plat, 0)
+        seen[plat] = n + 1
+        fmts = PLATFORM_FORMATS[plat]
+        slots.append({"day": day, "platform": plat, "format": fmts[n % len(fmts)]})
+    return slots
 
 
-class WeeklyPlanSchema(BaseModel):
-    theme: str = Field(description="Short 5-10 word weekly theme")
-    items: list[PlanDaySchema] = Field(min_length=5, description="7 daily items for Monday through Sunday")
+def _template_item(slot: dict[str, str], topic: str) -> dict[str, str]:
+    subj = topic.rstrip("?.! ")
+    return {
+        **slot,
+        "topic": topic,
+        "hook": f"Most teams get this wrong: {subj[:1].lower() + subj[1:]}.",
+        "caption": (
+            f"Most teams get this wrong: {subj[:1].lower() + subj[1:]}.\n\n"
+            "The quick fix works for a week, then the same bottleneck returns.\n"
+            "Write the scope down, check proof first, and give it one clear owner.\n\n"
+            "Comment 'checklist' if you want the template we use."
+        ),
+        "image_prompt": (
+            f"Clean minimalist editorial graphic showing a 3-step workflow diagram about '{subj}', soft light background, "
+            "dark readable typography, one accent colour, modern SaaS style, 4:5 aspect ratio, no small text"
+        ),
+        "video_prompt": (
+            f"9:16 vertical short: 0-3s presenter to camera stating the problem of '{subj}'; 3-20s screen recording of a "
+            "3-step checklist with bold captions; 20-30s presenter with a soft follow CTA; natural light, quick cuts"
+        ),
+    }
 
 
-def _practice_plan(cid: str, topics: list[str], focus: str) -> WeeklyPlanSchema:
-    try:
-        ent = KnowledgeBase().get_entity(cid)
-        brand = ent.name
-        offer = ent.service_lines[0].name if ent.service_lines else "our core service"
-    except Exception:
-        brand = cid
-        offer = "our core service"
-
-    seed_topics = topics or [
-        f"How {brand} eliminates project delivery delays",
-        f"What to check before hiring for {offer}",
-        f"Common mistakes teams make with {offer}",
-    ]
-    items: list[PlanDaySchema] = []
-    for idx, (day, plat, fmt) in enumerate(DEFAULT_PLAN_SLOTS):
-        t = seed_topics[idx % len(seed_topics)]
-        subj = t.rstrip("?.! ")
-        focus_note = f" (angle: {focus})" if focus else ""
-        items.append(
-            PlanDaySchema(
-                day=day,
-                platform=plat,
-                format=fmt,
-                topic=clean_copy(t),
-                hook=clean_copy(f"Most teams miss this on {subj.lower()}{focus_note}."),
-                caption=clean_copy(
-                    f"Most teams miss this on {subj.lower()}.\n\n"
-                    "The quick fix works for a week, then the same bottleneck returns.\n"
-                    "Document the scope, verify proof first, and track one clear owner.\n\n"
-                    "Comment 'checklist' if you want the exact template we use."
-                ),
-                image_prompt=clean_copy(
-                    f"Clean minimalist editorial graphic on soft lavender-white card background showing a 3-step workflow diagram for '{subj}', crisp dark obsidian typography, subtle periwinkle accent lines, modern SaaS aesthetic, 4:5 aspect ratio, no gibberish text"
-                ),
-                video_prompt=clean_copy(
-                    f"9:16 vertical short-form video, founder speaking to camera in bright modern workspace for 3s hook on '{subj}', cut to clean screen recording of a 3-step checklist with bold readable captions, smooth pacing, natural lighting"
-                ),
-            )
-        )
-    return WeeklyPlanSchema(theme=focus or f"{brand} Weekly Content Plan", items=items)
+def _template_topics(cid: str, topics: list[str]) -> list[str]:
+    if topics:
+        return topics
+    b = client_brief(cid)
+    out = [f"What slows down {p.rstrip('.').lower()}" for p in b["pains"][:3]]
+    out += [f"What to check before buying {s}" for s in b["services"][:3]]
+    return out or [f"How {b['brand']} keeps delivery on track"]
 
 
 def _ensure_plan_opportunity(db: Session, cid: str, week: str) -> OpportunityRecord:
@@ -152,89 +134,55 @@ def generate_weekly_plan(
 ) -> dict[str, Any]:
     cid = require_client_id(client_id)
     week = week_label()
-    trends = db.scalars(
-        scoped_select(ContentTrend, cid).order_by(ContentTrend.outlier_score.desc(), ContentTrend.id.desc()).limit(10)
-    ).all()
-    topic_titles = [t.topic for t in trends if t.topic]
-    target_plats = [p.lower().strip() for p in (platforms or ["x", "linkedin", "instagram", "facebook", "youtube"]) if p]
+    # This week's live and suggested topics only (rejected or old weeks are not plan material).
+    trends = [
+        t for t in db.scalars(
+            scoped_select(ContentTrend, cid).order_by(ContentTrend.outlier_score.desc(), ContentTrend.id.desc()).limit(40)
+        ).all()
+        if t.topic and (t.metadata_json or {}).get("week") == week and (t.metadata_json or {}).get("status", "suggested") != "rejected"
+    ][:8]
+    topic_payload = [
+        {
+            "topic": t.topic,
+            "evidence": [clean_copy(str(e.get("text", "")))[:200] for e in (t.metadata_json or {}).get("evidence", [])[:2] if e.get("text")],
+        }
+        for t in trends
+    ]
+    slots = plan_slots(platforms)
+    used_focus = (focus or "").strip() or default_focus(cid)
 
-    try:
-        profile_text = KnowledgeBase().grounding_text(cid)[:5000]
-    except Exception:
-        profile_text = f"Client: {cid}"
+    out, ai_mode, warnings = HelperRunner(db, cid).run_with_meta(
+        "weekly_planner",
+        {"title": f"Weekly plan {week}", "week": week, "focus": used_focus, "platforms": sorted({s["platform"] for s in slots}),
+         "slots": slots, "topics": topic_payload},
+        prefer_real=prefer_real,
+    )
+    ai_items = [i for i in (out.get("items") or []) if isinstance(i, dict)] if ai_mode == "real" else []
+    if ai_mode == "real" and len(ai_items) < len(slots):
+        warnings.append(f"AI returned {len(ai_items)} of {len(slots)} days; the missing days use the template.")
+    fallback_topics = _template_topics(cid, [t["topic"] for t in topic_payload])
 
-    runner = HelperRunner(db, cid)
-    tiers = _load_routing_tiers()
-    writer_cfg = tiers.get("writer", {})
-    model_id = _resolve_model_for_tier("writer", writer_cfg)
-    settings = get_settings()
-
-    ai_mode = "practice"
-    used_model = "practice-rules-v2"
-    warnings: list[str] = []
-    plan: WeeklyPlanSchema | None = None
-
-    use_real = False
-    if prefer_real and settings.llm_mode != "mock":
-        health = check_connection_health(db, client_id=cid, service="claude")
-        use_real = bool(health.healthy and health.mode == "real")
-
-    if use_real:
-        try:
-            api_key = runner._resolve_provider_key("claude", "ANTHROPIC_API_KEY")
-            client = ClaudeClient(api_key)
-            sys_prompt = (
-                "Return complete JSON matching emit_weeklyplanschema with theme and all 7 items (Monday-Sunday) spread across "
-                f"{', '.join(target_plats)}. Keep each caption crisp (50-100 words), no em dashes, and use ONLY real facts "
-                "from the Business Profile. Every item needs day, platform, format, topic, hook, caption, image_prompt, and video_prompt."
-            )
-            usr_prompt = (
-                f"CLIENT_ID: {cid}\nWEEK: {week}\nFOCUS: {focus or 'AssignX managed execution and DoLancer sprints'}\n"
-                f"PLATFORMS: {', '.join(target_plats)}\n"
-                f"TOP TOPICS: {topic_titles[:6]}\n\n"
-                f"BUSINESS PROFILE:\n{profile_text[:2000]}"
-            )
-            res = client.generate_structured(
-                model=model_id,
-                system_prompt=sys_prompt,
-                user_prompt=usr_prompt,
-                schema=WeeklyPlanSchema,
-                max_output_tokens=4096,
-            )
-            plan = res.parsed
-            if not plan.items:
-                warnings.append("Claude returned 0 plan items; used structured template.")
-            else:
-                ai_mode = "real"
-                used_model = res.meta.model
-                db.add(
-                    AICallRecord(
-                        client_id=cid,
-                        helper_name="weekly_plan",
-                        model=used_model,
-                        ai_mode="real",
-                        input_tokens=res.meta.input_tokens,
-                        output_tokens=res.meta.output_tokens,
-                        cost_usd=round((res.meta.input_tokens / 1e6) * 3.0 + (res.meta.output_tokens / 1e6) * 15.0, 6),
-                        latency_ms=res.meta.latency_ms,
-                        schema_valid=True,
-                    )
-                )
-        except Exception as exc:
-            warnings.append(f"Claude weekly plan failed; used structured template. Error: {str(exc)[:180]}")
-
-    if plan is None or not plan.items:
-        plan = _practice_plan(cid, topic_titles, focus)
-        ai_mode = "practice"
-
-    items_out = []
-    for item in plan.items[:7]:
-        d = item.model_dump()
-        d["platform"] = d["platform"].lower().strip()
+    items_out: list[dict[str, Any]] = []
+    filled_by_ai = 0
+    for idx, slot in enumerate(slots):
+        src = ai_items[idx] if idx < len(ai_items) else None
+        from_ai = bool(src and all(str(src.get(k) or "").strip() for k in ("topic", "hook", "caption")))
+        if from_ai and src is not None:
+            d = {**slot, **{k: str(src.get(k) or "") for k in ("topic", "hook", "caption", "image_prompt", "video_prompt")}}
+            filled_by_ai += 1
+        else:
+            d = _template_item(slot, fallback_topics[idx % len(fallback_topics)])
+        # The slot decides day, platform and format, whatever the model wrote.
+        d.update(slot)
         d["platform_label"] = platform_label(d["platform"])
+        d["source"] = "ai" if from_ai else "template"
         for k in ("topic", "hook", "caption", "image_prompt", "video_prompt"):
             d[k] = clean_copy(str(d.get(k, "")))
         items_out.append(d)
+    if ai_mode == "real" and filled_by_ai == 0:
+        ai_mode = "practice"
+    theme = clean_copy(str(out.get("theme") or "")) if ai_mode == "real" else ""
+    theme = theme or f"{client_brief(cid)['brand']} weekly plan"
 
     opp = _ensure_plan_opportunity(db, cid, week)
     summary_text = "\n\n".join(f"{it['day']} ({it['platform_label']}): {it['topic']}\n{it['caption']}" for it in items_out)
@@ -245,7 +193,7 @@ def generate_weekly_plan(
         kind="weekly_plan",
         text=summary_text,
         versions_json=[summary_text],
-        checks_passed_json={"week": week, "theme": plan.theme, "focus": focus, "items": items_out, "warnings": warnings},
+        checks_passed_json={"week": week, "theme": theme, "focus": focus, "items": items_out, "warnings": warnings},
         ai_mode=ai_mode,
     )
     db.add(draft)
@@ -253,7 +201,7 @@ def generate_weekly_plan(
     return {
         "id": draft.id,
         "week": week,
-        "theme": plan.theme,
+        "theme": theme,
         "focus": focus,
         "ai_mode": ai_mode,
         "items": items_out,

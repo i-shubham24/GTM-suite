@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, KeyRound, RefreshCw, Save, ShieldCheck } from "lucide-react";
-import { Button, ModalForm, Panel, StatusPill, TextField } from "@/components/ui";
+import { Button, ModalForm, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
 import inboundApi, {
   type InboundSettings,
   type InboundSettingsView,
   type ServiceOption,
   type TeamMemberOption,
 } from "./inboundApi";
-import { INQUIRY_LABELS, Notice, SELECT_CLASS, copyToClipboard, errorText, type PushToast } from "./shared";
+import { INQUIRY_LABELS, Notice, copyToClipboard, errorText, type PushToast } from "./shared";
 
 export interface InboundSettingsPanelProps {
   clientId: string;
@@ -245,36 +245,24 @@ export function InboundSettingsPanel({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Default inbound owner</label>
-                <select
-                  className={SELECT_CLASS}
-                  value={form.owner_user_id ?? ""}
-                  onChange={(e) => setForm({ ...form, owner_user_id: e.target.value ? Number(e.target.value) : null })}
-                >
-                  <option value="">Role default (Inbound Ops)</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.team_role})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Backup escalation owner</label>
-                <select
-                  className={SELECT_CLASS}
-                  value={form.backup_user_id ?? ""}
-                  onChange={(e) => setForm({ ...form, backup_user_id: e.target.value ? Number(e.target.value) : null })}
-                >
-                  <option value="">Automatic backup</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.team_role})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                label="Default inbound owner"
+                value={String(form.owner_user_id ?? "")}
+                onChange={(v) => setForm({ ...form, owner_user_id: v ? Number(v) : null })}
+                options={[
+                  { value: "", label: "Role default (Inbound Ops)" },
+                  ...members.map((m) => ({ value: String(m.id), label: `${m.name} (${m.team_role})` })),
+                ]}
+              />
+              <SelectField
+                label="Backup escalation owner"
+                value={String(form.backup_user_id ?? "")}
+                onChange={(v) => setForm({ ...form, backup_user_id: v ? Number(v) : null })}
+                options={[
+                  { value: "", label: "Automatic backup" },
+                  ...members.map((m) => ({ value: String(m.id), label: `${m.name} (${m.team_role})` })),
+                ]}
+              />
             </div>
           </div>
 
@@ -348,23 +336,25 @@ export function InboundSettingsPanel({
                 </div>
                 <div className="space-y-1">
                   <p className="font-semibold text-[var(--gtm-ink)]">Service dropdown</p>
-                  <select className={SELECT_CLASS} disabled value={view.form_options.services[0]?.value ?? ""}>
-                    {view.form_options.services.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
+                  <SelectField
+                    label="Service dropdown preview"
+                    hideLabel
+                    disabled
+                    value={view.form_options.services[0]?.value ?? ""}
+                    onChange={() => {}}
+                    options={view.form_options.services.map((s) => ({ value: s.value, label: s.label }))}
+                  />
                 </div>
                 <div className="space-y-1">
                   <p className="font-semibold text-[var(--gtm-ink)]">What is this about?</p>
-                  <select className={SELECT_CLASS} disabled value="book_a_call">
-                    {Object.entries(INQUIRY_LABELS).map(([k, label]) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  <SelectField
+                    label="What is this about? (preview)"
+                    hideLabel
+                    disabled
+                    value="book_a_call"
+                    onChange={() => {}}
+                    options={Object.entries(INQUIRY_LABELS).map(([k, label]) => ({ value: k, label }))}
+                  />
                 </div>
                 <p className="text-[11px] text-[var(--gtm-muted)]">
                   Endpoint: <code className="break-all">{view.form_url}</code>

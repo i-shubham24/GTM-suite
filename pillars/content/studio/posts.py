@@ -9,15 +9,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from core.ai.runner import HelperRunner, _load_routing_tiers, _resolve_model_for_tier
-from core.config import get_settings
-from core.connectors.registry import check_connection_health
-from core.db.models import AICallRecord, DraftRecord
-from core.knowledge_base import KnowledgeBase
-from core.llm.claude_client import ClaudeClient
+from core.ai.runner import HelperRunner
+from core.db.models import DraftRecord
 from core.models.scope import require_client_id, scoped_select, verify_client_record
 from pillars.content.studio.common import (
     CAROUSEL_MAX_SLIDES,
@@ -40,11 +35,15 @@ from pillars.content.studio.topics import get_topic
 POST_KINDS: dict[str, str] = {"linkedin_post": "linkedin", "x_thread": "x", "carousel": "instagram", "facebook_post": "facebook"}
 
 
-class WrittenPostSchema(BaseModel):
-    blocks: list[str] = Field(min_length=1)
+KIND_GUIDES: dict[str, str] = {
+    "x_thread": "X thread of 3 to 5 blocks, each at most 270 characters. Block 1 is the hook. Last block is a soft CTA.",
+    "linkedin_post": "1 LinkedIn operator post, 900-1400 characters, short scannable lines, one workflow takeaway, soft comment CTA.",
+    "facebook_post": "1 conversational Facebook post, 400-800 characters, warm, ends with an open discussion question.",
+    "carousel": "Exactly 5 carousel slides, each at most 170 characters. Slide 1 title hook, slides 2-4 steps, slide 5 CTA.",
+}
 
 
-def _write_post_with_claude(
+def _write_post_with_ai(
     db: Session,
     cid: str,
     *,
@@ -52,59 +51,36 @@ def _write_post_with_claude(
     platform: str,
     topic_title: str,
     evidence: list[dict[str, Any]],
-) -> tuple[list[str], str]:
-    """Generate platform-native blocks using Claude grounded in the client Business Profile."""
-    settings = get_settings()
-    if settings.llm_mode == "mock":
-        return [], "practice"
-    health = check_connection_health(db, client_id=cid, service="claude")
-    if not (health.healthy and health.mode == "real"):
-        return [], "practice"
-    try:
-        runner = HelperRunner(db, cid)
-        tiers = _load_routing_tiers()
-        writer_cfg = tiers.get("writer", {})
-        model_id = _resolve_model_for_tier("writer", writer_cfg)
-        api_key = runner._resolve_provider_key("claude", "ANTHROPIC_API_KEY")
-        profile_text = KnowledgeBase().grounding_text(cid)[:2400]
-        kind_guide = {
-            "x_thread": "Write an X (Twitter) thread of 3 to 4 crisp blocks (each STRICTLY <= 250 characters). Block 1 is a bold hook. Last block has a soft engagement CTA.",
-            "linkedin_post": "Write 1 punchy LinkedIn founder/operator post (900-1400 chars max) with short scannable lines, concrete workflow takeaway, and a soft comment CTA.",
-            "facebook_post": "Write 1 conversational Facebook group/page post (~400-800 chars) speaking warmly to founders/operators, ending with an open discussion question.",
-            "carousel": "Write 5 short Instagram/LinkedIn Carousel slide texts (each <= 170 characters). Slide 1 is title hook, slides 2-4 are tight steps, slide 5 is CTA.",
-        }[kind]
-        ev_lines = [clean_copy(str(e.get("text", "")))[:200] for e in evidence[:3] if e.get("text")]
-        res = ClaudeClient(api_key).generate_structured(
-            model=model_id,
-            system_prompt=(
-                f"You write high-converting B2B {platform_label(platform)} content. {kind_guide} "
-                "Use ONLY true service details from the Business Profile. Never invent stats, client results, pricing, or fake metrics. Never use em dashes."
-            ),
-            user_prompt=f"CLIENT_ID: {cid}\nTOPIC: {topic_title}\nCONTEXT: {ev_lines}\n\nBUSINESS PROFILE:\n{profile_text}",
-            schema=WrittenPostSchema,
-            max_output_tokens=1400,
-        )
-        blocks = [clean_copy(b) for b in res.parsed.blocks if b and b.strip()]
-        if kind == "x_thread" and len(blocks) == 1:
-            blocks = split_thread(blocks[0])
-        elif kind == "carousel":
-            blocks = blocks[:CAROUSEL_MAX_SLIDES]
-        db.add(
-            AICallRecord(
-                client_id=cid,
-                helper_name=f"post_{kind}",
-                model=res.meta.model,
-                ai_mode="real",
-                input_tokens=res.meta.input_tokens,
-                output_tokens=res.meta.output_tokens,
-                cost_usd=round((res.meta.input_tokens / 1e6) * 3.0 + (res.meta.output_tokens / 1e6) * 15.0, 6),
-                latency_ms=res.meta.latency_ms,
-                schema_valid=True,
-            )
-        )
-        return (blocks, "real") if blocks else ([], "practice")
-    except Exception:
-        return [], "practice"
+    prefer_real: bool,
+) -> tuple[list[str], str, list[str]]:
+    """Platform-native blocks from the post_writer helper. Returns (blocks, ai_mode, warnings).
+
+    Runs through HelperRunner so the monthly/daily budget, the full Business Profile and the
+    approved answers apply, and every failure comes back as a warning instead of silence.
+    """
+    out, ai_mode, warnings = HelperRunner(db, cid).run_with_meta(
+        "post_writer",
+        {
+            "title": topic_title,
+            "topic": topic_title,
+            "kind": kind,
+            "platform": platform,
+            "guide": KIND_GUIDES[kind],
+            "evidence": [clean_copy(str(e.get("text", "")))[:200] for e in evidence[:3] if e.get("text")],
+        },
+        prefer_real=prefer_real,
+    )
+    if ai_mode != "real":
+        return [], "practice", warnings
+    blocks = [clean_copy(str(b)) for b in (out.get("blocks") or []) if str(b).strip()]
+    if kind == "x_thread" and len(blocks) == 1:
+        blocks = split_thread(blocks[0])
+    elif kind == "carousel":
+        blocks = blocks[:CAROUSEL_MAX_SLIDES]
+    if not blocks:
+        warnings.append("AI returned an empty post; used the template instead.")
+        return [], "practice", warnings
+    return blocks, "real", warnings
 
 
 def check_limits(platform: str, blocks: list[str], *, kind: str = "") -> dict[str, Any]:
@@ -193,13 +169,13 @@ def build_written_post(db: Session, client_id: str, *, kind: str, topic_id: int 
     topic_title = topic.topic
     evidence = (topic.metadata_json or {}).get("evidence", [])
     ai_mode = "practice"
+    warnings: list[str] = []
     if blocks:
         made = [clean_copy(b) for b in blocks if b.strip()]
     elif not made:
-        if prefer_real:
-            made, ai_mode = _write_post_with_claude(
-                db, cid, kind=kind, platform=platform, topic_title=topic_title, evidence=evidence
-            )
+        made, ai_mode, warnings = _write_post_with_ai(
+            db, cid, kind=kind, platform=platform, topic_title=topic_title, evidence=evidence, prefer_real=prefer_real
+        )
         if not made:
             made = _blocks_from_topic(topic_title, evidence, kind)
     made = [clean_copy(b) for b in made]
@@ -208,7 +184,7 @@ def build_written_post(db: Session, client_id: str, *, kind: str, topic_id: int 
     opp = _ensure_opportunity(db, cid, topic)
     d = DraftRecord(
         client_id=cid, opportunity_id=opp.id, pillar=PILLAR, kind="post", text="\n\n".join(made), versions_json=["\n\n".join(made)], ai_mode=ai_mode,
-        checks_passed_json={"post_kind": kind, "platform": platform, "topic_id": topic.id, "topic": topic_title, "script_id": script_id, "blocks": made, "limits": limits, "fact_check": fc},
+        checks_passed_json={"post_kind": kind, "platform": platform, "topic_id": topic.id, "topic": topic_title, "script_id": script_id, "blocks": made, "limits": limits, "fact_check": fc, "warnings": warnings},
     )
     db.add(d)
     db.flush()
@@ -244,6 +220,7 @@ def post_dict(d: DraftRecord) -> dict[str, Any]:
         "topic_id": c.get("topic_id"),
         "topic": c.get("topic", ""),
         "blocks": c.get("blocks", []),
+        "warnings": c.get("warnings", []),
         "limits": lim,
         "fact_check": fc,
         "status": "blocked" if not fc.get("passed", False) else ("over_limit" if not lim.get("ok", True) else "ready"),

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Building2, Copy, Handshake, MapPin, MessageCircle, Navigation, Plus, QrCode, Search, Store } from "lucide-react";
-import { Button, Card, EmptyState, ModalForm, StatusPill, TextField, cx, type StatusTone } from "@/components/ui";
-import { copyToClipboard, errorText, Notice, ScorePill, SELECT_CLASS, TruthChips, type PushToast } from "@/components/jobs/shared";
+import { Button, Card, EmptyState, ModalForm, SelectField, StatusPill, TextField, type StatusTone } from "@/components/ui";
+import { copyToClipboard, errorText, Notice, ScorePill, TruthChips, type PushToast } from "@/components/jobs/shared";
 import offlineApi, {
   rupees,
   type Agency,
@@ -149,13 +149,17 @@ export function QrTab({ clientId, toast, refreshKey, onChanged }: TabProps) {
           <TextField label="Campaign name" placeholder="Visiting cards Jan 2027" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField label="Owner (person handing them out)" value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} />
           <TextField label="Landing page (empty = the one in Settings)" placeholder="https://cal.com/..." value={form.landing_url} onChange={(e) => setForm({ ...form, landing_url: e.target.value })} />
-          <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="qr-kind">Printed on</label>
-          <select id="qr-kind" className={SELECT_CLASS} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-            <option value="visiting_card">Visiting card</option>
-            <option value="flyer">Flyer</option>
-            <option value="shop_sticker">Shop sticker</option>
-            <option value="event">Event stand</option>
-          </select>
+          <SelectField
+            label="Printed on"
+            value={form.kind}
+            onChange={(v) => setForm({ ...form, kind: v })}
+            options={[
+              { value: "visiting_card", label: "Visiting card" },
+              { value: "flyer", label: "Flyer" },
+              { value: "shop_sticker", label: "Shop sticker" },
+              { value: "event", label: "Event stand" },
+            ]}
+          />
         </div>
       </ModalForm>
     </div>
@@ -336,14 +340,21 @@ export function VisitsTab({ clientId, toast, refreshKey, onChanged }: TabProps) 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="visit-filter">Show</label>
-        <select id="visit-filter" className={cx(SELECT_CLASS, "w-auto")} value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">All visits</option>
-          <option value="due">Follow-up due</option>
-          <option value="planned">Planned</option>
-          <option value="interested">Interested</option>
-          <option value="follow_up">Follow up</option>
-        </select>
+        <SelectField
+          label="Show"
+          value={filter}
+          onChange={setFilter}
+          hideLabel
+          compact
+          className="w-48 !space-y-0"
+          options={[
+            { value: "all", label: "All visits" },
+            { value: "due", label: "Follow-up due" },
+            { value: "planned", label: "Planned" },
+            { value: "interested", label: "Interested" },
+            { value: "follow_up", label: "Follow up" },
+          ]}
+        />
         <Button size="sm" icon={Plus} onClick={() => setOpen(true)}>Log a walk-in visit</Button>
       </div>
       {data?.counts && (
@@ -367,17 +378,14 @@ export function VisitsTab({ clientId, toast, refreshKey, onChanged }: TabProps) 
               <p className="text-xs text-[var(--gtm-muted)]">{v.area} {v.phone ? `| ${v.phone}` : "| no phone"} {v.follow_up_date ? `| follow up ${v.follow_up_date}` : ""}</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor={`vs-${v.id}`}>Result</label>
-                  <select
-                    id={`vs-${v.id}`}
-                    className={SELECT_CLASS}
+                  <SelectField
+                    label="Result"
                     value={v.status}
-                    onChange={(e) => void save(() => offlineApi.updateVisit(clientId, v.id, { status: e.target.value as VisitStatus }), "Visit updated")}
-                  >
-                    {(data?.statuses ?? []).filter((s) => s !== "won" || v.deal_id).map((s) => (
-                      <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
-                    ))}
-                  </select>
+                    onChange={(value) => void save(() => offlineApi.updateVisit(clientId, v.id, { status: value as VisitStatus }), "Visit updated")}
+                    options={(data?.statuses ?? [])
+                      .filter((s) => s !== "won" || v.deal_id)
+                      .map((s) => ({ value: s, label: s.replace(/_/g, " ") }))}
+                  />
                 </div>
                 <TextField
                   label="Follow-up date"
@@ -415,13 +423,17 @@ export function VisitsTab({ clientId, toast, refreshKey, onChanged }: TabProps) 
           <TextField label="Shop name" value={form.shop_name} onChange={(e) => setForm({ ...form, shop_name: e.target.value })} />
           <TextField label="Area" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
           <TextField label="Phone or WhatsApp" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="new-visit-status">Result</label>
-          <select id="new-visit-status" className={SELECT_CLASS} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as VisitStatus })}>
-            <option value="visited">Visited</option>
-            <option value="interested">Interested</option>
-            <option value="follow_up">Follow up</option>
-            <option value="not_interested">Not interested</option>
-          </select>
+          <SelectField
+            label="Result"
+            value={form.status}
+            onChange={(v) => setForm({ ...form, status: v as VisitStatus })}
+            options={[
+              { value: "visited", label: "Visited" },
+              { value: "interested", label: "Interested" },
+              { value: "follow_up", label: "Follow up" },
+              { value: "not_interested", label: "Not interested" },
+            ]}
+          />
           <TextField label="Follow-up date" type="date" value={form.follow_up_date} onChange={(e) => setForm({ ...form, follow_up_date: e.target.value })} />
           <TextField label="Notes" multiline rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
@@ -482,13 +494,17 @@ export function ReferralsTab({ clientId, toast, refreshKey, onChanged }: TabProp
         <Card padding="md" className="space-y-3">
           <h3 className="text-sm font-semibold text-[var(--gtm-ink)]">New referral code</h3>
           <TextField label="Who is referring" value={codeForm.referrer_name} onChange={(e) => setCodeForm({ ...codeForm, referrer_name: e.target.value })} />
-          <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="ref-kind">Type</label>
-          <select id="ref-kind" className={SELECT_CLASS} value={codeForm.referrer_kind} onChange={(e) => setCodeForm({ ...codeForm, referrer_kind: e.target.value })}>
-            <option value="client">Client</option>
-            <option value="partner">Partner</option>
-            <option value="friend">Friend</option>
-            <option value="team">Team</option>
-          </select>
+          <SelectField
+            label="Type"
+            value={codeForm.referrer_kind}
+            onChange={(v) => setCodeForm({ ...codeForm, referrer_kind: v })}
+            options={[
+              { value: "client", label: "Client" },
+              { value: "partner", label: "Partner" },
+              { value: "friend", label: "Friend" },
+              { value: "team", label: "Team" },
+            ]}
+          />
           <TextField label="Reward in Rs (empty = default)" inputMode="numeric" value={codeForm.reward_inr} onChange={(e) => setCodeForm({ ...codeForm, reward_inr: e.target.value })} />
           <Button size="sm" icon={Plus} disabled={!codeForm.referrer_name.trim()} onClick={() => void run(() => offlineApi.createCode(clientId, { ...codeForm, reward_inr: codeForm.reward_inr ? Number(codeForm.reward_inr) : null }), "Referral code created")}>
             Create code
@@ -496,13 +512,13 @@ export function ReferralsTab({ clientId, toast, refreshKey, onChanged }: TabProp
         </Card>
         <Card padding="md" className="space-y-3">
           <h3 className="text-sm font-semibold text-[var(--gtm-ink)]">Register a referred lead</h3>
-          <label className="block text-xs font-semibold text-[var(--gtm-ink)]" htmlFor="ref-code">Code</label>
-          <select id="ref-code" className={SELECT_CLASS} value={leadForm.code} onChange={(e) => setLeadForm({ ...leadForm, code: e.target.value })}>
-            <option value="">Pick a code</option>
-            {codes.map((c) => (
-              <option key={c.id} value={c.code}>{c.code} ({c.referrer_name})</option>
-            ))}
-          </select>
+          <SelectField
+            label="Code"
+            value={leadForm.code}
+            onChange={(v) => setLeadForm({ ...leadForm, code: v })}
+            placeholder="Pick a code"
+            options={codes.map((c) => ({ value: c.code, label: `${c.code} (${c.referrer_name})` }))}
+          />
           <TextField label="Name" value={leadForm.name} onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })} />
           <TextField label="Company" value={leadForm.company} onChange={(e) => setLeadForm({ ...leadForm, company: e.target.value })} />
           <div className="flex flex-wrap gap-2">

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BookOpenCheck, CheckCircle2, Link2, PenLine } from "lucide-react";
-import { Button, EmptyState, Panel, StatusPill, TextField } from "@/components/ui";
+import { Button, EmptyState, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
 import { errorText, Notice, TruthChips, type PushToast } from "../jobs/shared";
 import moneyApi, { type CaseStudy, type DealOption } from "./moneyApi";
 
@@ -12,9 +12,6 @@ interface Props {
   refreshKey: number;
   onChanged: () => void;
 }
-
-const SELECT_CLASS =
-  "w-full rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4 py-2.5 text-sm text-[var(--gtm-ink)]";
 
 const STATUS_TEXT: Record<CaseStudy["status"], string> = {
   draft: "Draft: needs your OK",
@@ -160,17 +157,13 @@ export default function CaseStudiesTab({ clientId, toast, refreshKey, onChanged 
         )}
       </Panel>
       <Panel as="h3" title="Draft from a won deal" subtitle="For deals won before this was switched on." dense>
-        <label className="block text-xs font-semibold text-[var(--gtm-muted)]">
-          Won deal without a case study
-          <select className={`${SELECT_CLASS} mt-1`} value={pickDeal} onChange={(e) => setPickDeal(e.target.value)}>
-            <option value="">Pick a deal</option>
-            {wonWithout.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.company}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Won deal without a case study"
+          value={pickDeal}
+          onChange={setPickDeal}
+          placeholder="Pick a deal"
+          options={wonWithout.map((d) => ({ value: String(d.id), label: d.company }))}
+        />
         <Button
           className="mt-3"
           size="sm"

@@ -14,12 +14,12 @@ import {
   StatusPill,
   TextField,
   type DataColumn,
+  SelectField,
 } from "@/components/ui";
 import inboundApi, { type InboundLeadItem, type LeadBoardColumn, type ServiceOption } from "./inboundApi";
 import {
   INQUIRY_LABELS,
   Notice,
-  SELECT_CLASS,
   SOURCE_LABELS,
   SlaBadge,
   TierBadge,
@@ -494,27 +494,19 @@ export default function InboundDeskTab({ clientId, toast, refreshKey, onChanged 
             <TextField label="Company (optional)" value={waCompany} onChange={(e) => setWaCompany(e.target.value)} placeholder="NorthStar Retail" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">Service</label>
-              <select className={SELECT_CLASS} value={waService} onChange={(e) => setWaService(e.target.value)}>
-                <option value="">Choose service</option>
-                {services.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="block px-1 text-xs font-medium text-[var(--gtm-muted)]">What is this about?</label>
-              <select className={SELECT_CLASS} value={waInquiry} onChange={(e) => setWaInquiry(e.target.value)}>
-                {Object.entries(INQUIRY_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label="Service"
+              value={waService}
+              onChange={setWaService}
+              placeholder="Choose service"
+              options={services.map((s) => ({ value: s.value, label: s.label }))}
+            />
+            <SelectField
+              label="What is this about?"
+              value={waInquiry}
+              onChange={setWaInquiry}
+              options={Object.entries(INQUIRY_LABELS).map(([k, label]) => ({ value: k, label }))}
+            />
           </div>
           <TextField label="Message" multiline rows={3} value={waMessage} onChange={(e) => setWaMessage(e.target.value)} placeholder="What did they write on WhatsApp?" />
         </div>

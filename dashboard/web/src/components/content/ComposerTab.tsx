@@ -311,9 +311,12 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
       setThread(p.blocks.slice(1));
       setSourceDraftId(p.id);
       toast({
-        title: p.status === "blocked" ? "Post flagged by fact check" : "Written post loaded",
-        message: p.status === "blocked" ? "Edit flagged claims before scheduling." : "Loaded into the composer below.",
-        tone: p.status === "blocked" ? "waiting" : "done",
+        title: p.status === "blocked" ? "Post flagged by fact check" : p.ai_mode === "real" ? "Written post loaded" : "Template post, not AI",
+        message:
+          p.status === "blocked"
+            ? "Edit flagged claims before scheduling."
+            : p.warnings?.[0] || "Loaded into the composer below.",
+        tone: p.status === "blocked" || p.ai_mode !== "real" ? "waiting" : "done",
       });
       await load();
       onChanged();
