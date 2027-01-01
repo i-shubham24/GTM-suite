@@ -21,7 +21,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from core.assistant.confirm import PendingActionError, PendingActionStore, pending_store
+from core.assistant.confirm import DbPendingActionStore, PendingActionError, PendingActionStore, pending_store
 from core.assistant.practice import HELP_TEXT, match_intent
 from core.assistant.tools import (
     AssistantContext,
@@ -137,7 +137,7 @@ def history_messages(history: list[dict[str, Any]] | None) -> list[dict[str, Any
 class ClaudeAgentOrchestrator:
     """Runs one assistant turn for one client and one user."""
 
-    def __init__(self, db: Session, force_mode: str | None = None, store: PendingActionStore | None = None) -> None:
+    def __init__(self, db: Session, force_mode: str | None = None, store: PendingActionStore | DbPendingActionStore | None = None) -> None:
         self.db = db
         self.settings = get_settings()
         self.force_mode = (force_mode or "").strip().lower() or None
@@ -228,7 +228,7 @@ class ClaudeAgentOrchestrator:
             prev = tool.preview(ctx, dict(args))
         except ToolInputError as exc:
             return None, _clean_text(str(exc))
-        action = self.store.create(tool=name, args=args, client_id=ctx.client_id, user=ctx.user, summary=_clean_text(prev.summary), effect=_clean_text(prev.effect), warnings=[_clean_text(w) for w in prev.warnings])
+        action = self.store.create(tool=name, args=args, client_id=ctx.client_id, user=ctx.user, summary=_clean_text(prev.summary), effect=_clean_text(prev.effect), warnings=[_clean_text(w) for w in prev.warnings], db=self.db)
         return PendingActionOut(**action.public()), _clean_text(f"Please confirm: {prev.summary}. {prev.effect}" + (" " + " ".join(prev.warnings) if prev.warnings else ""))
 
     def _run_practice(self, ctx: AssistantContext, text: str) -> AgentCommandResult:
@@ -348,14 +348,14 @@ class ClaudeAgentOrchestrator:
 
     def confirm(self, token: str, entity_id: str, user: str = "operator") -> AgentCommandResult:
         cid = require_client_id(entity_id)
-        action = self.store.consume(token, client_id=cid, user=user or "operator")  # raises PendingActionError
+        action = self.store.consume(token, client_id=cid, user=user or "operator", db=self.db)  # raises PendingActionError
         ctx = AssistantContext(db=self.db, client_id=cid, user=user or "operator")
         res = execute_confirmed(ctx, action.tool, action.args)
         return AgentCommandResult(reply=_clean_text(res.text), mode=self.resolve_mode(cid), steps_executed=[_step(action.tool, res)], navigation_hint=_nav(res))
 
     def cancel(self, token: str, entity_id: str, user: str = "operator") -> AgentCommandResult:
         cid = require_client_id(entity_id)
-        action = self.store.cancel(token, client_id=cid, user=user or "operator")
+        action = self.store.cancel(token, client_id=cid, user=user or "operator", db=self.db)
         return AgentCommandResult(
             reply=_clean_text(f"Cancelled: {action.summary}. Nothing was changed."),
             mode=self.resolve_mode(cid),

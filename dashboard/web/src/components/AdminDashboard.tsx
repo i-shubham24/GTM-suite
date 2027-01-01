@@ -69,6 +69,7 @@ import HitlGovernanceBar from "./HitlGovernanceBar";
 import JourneyBoard from "./JourneyBoard";
 import LeftRail from "./LeftRail";
 import EmptyState from "./ui/EmptyState";
+import BusinessProfileWizard from "./profile/BusinessProfileWizard";
 import MultiChannelStudioModal from "./MultiChannelStudioModal";
 import OfflineAndPortfolioWorkbench from "./OfflineAndPortfolioWorkbench";
 import OfflineWorkspace, { type OfflineTabId } from "./offline/OfflineWorkspace";
@@ -1072,52 +1073,52 @@ export default function AdminDashboard() {
             )}
 
             {domain === "foundation" && subOption === "knowledge" && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-5 space-y-3">
+              <div className="space-y-5">
+                <div className="flex flex-wrap gap-2">
                   {entities.map((ent) => (
-                    <div
+                    <button
                       key={ent.id}
+                      type="button"
                       onClick={() => setSelectedEntity(ent.id)}
-                      className={`cursor-pointer glass-shell rounded-[24px] p-4 space-y-1.5 transition ${
-                        selectedEntity === ent.id ? "ring-2 ring-[#0d0e12] dark:ring-white" : ""
+                      className={`h-9 rounded-full px-4 text-xs font-semibold transition ${
+                        selectedEntity === ent.id
+                          ? "bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950"
+                          : "glass-card text-[var(--gtm-ink)] hover:brightness-105"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-semibold text-sm">{ent.name}</h3>
-                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#8ea9f8]/25 text-indigo-800 dark:text-indigo-200 font-semibold">
-                          {ent.active_pillars.length} pillars
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{ent.tagline}</p>
-                    </div>
+                      {ent.name}
+                    </button>
                   ))}
                 </div>
-                <div className="lg:col-span-7 glass-shell rounded-[26px] p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-sm">
-                      Knowledge Base YAML (<code>config/entities/{selectedEntity}.yaml</code>)
-                    </h3>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        runAction(async () => {
-                          await api.saveEntityYaml(selectedEntity, entityYaml);
-                          notify("ok", `Saved ${selectedEntity}.yaml`);
-                          await loadAll();
-                        })
-                      }
-                      className="h-9 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-4 text-xs font-semibold"
-                    >
-                      Validate & Save YAML
-                    </button>
+                <BusinessProfileWizard key={selectedEntity} clientId={selectedEntity} />
+                <details className="glass-shell rounded-[26px] p-5">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    Advanced: edit the raw profile file (<code>config/entities/{selectedEntity}.yaml</code>)
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <div className="flex justify-end">
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          runAction(async () => {
+                            await api.saveEntityYaml(selectedEntity, entityYaml);
+                            notify("ok", `Saved ${selectedEntity}.yaml`);
+                            await loadAll();
+                          })
+                        }
+                        className="h-9 rounded-full bg-[#0d0e12] text-white dark:bg-white dark:text-slate-950 px-4 text-xs font-semibold"
+                      >
+                        Validate & Save YAML
+                      </button>
+                    </div>
+                    <textarea
+                      rows={20}
+                      value={entityYaml}
+                      onChange={(e) => setEntityYaml(e.target.value)}
+                      className="w-full rounded-2xl glass-card p-3.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none"
+                    />
                   </div>
-                  <textarea
-                    rows={20}
-                    value={entityYaml}
-                    onChange={(e) => setEntityYaml(e.target.value)}
-                    className="w-full rounded-2xl glass-card p-3.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none"
-                  />
-                </div>
+                </details>
               </div>
             )}
           </div>

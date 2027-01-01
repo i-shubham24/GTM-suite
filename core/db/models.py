@@ -765,6 +765,28 @@ class AutomationLevel(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class AssistantPendingAction(Base):
+    """An assistant action waiting for the person's Confirm (single use, 10 minute expiry).
+
+    Stored in the database so a restart or a second API worker does not lose it. Only a SHA-256
+    hash of the token is kept, so a database dump cannot be used to confirm actions.
+    """
+
+    __tablename__ = "assistant_pending_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    args_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    client_id: Mapped[str] = mapped_column(String(64), index=True)
+    user: Mapped[str] = mapped_column(String(128))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    effect: Mapped[str] = mapped_column(Text, default="")
+    warnings_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class ControlFlag(Base):
     """Kill switches: global "stop all sending" (client_id='*') and per-workflow pause."""
 

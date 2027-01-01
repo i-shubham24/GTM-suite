@@ -191,7 +191,13 @@ class HelperRunner:
             f"\n\nDO NOT OFFER: {', '.join(do_not_offer) or 'Anything outside approved services'}\n"
             f"REPLY RULES: {json.dumps(reply_rules, ensure_ascii=False) if reply_rules else 'Never invent pricing, timelines, legal terms, or calendar confirmation.'}"
         )
-        return f"{helper_prompt.strip()}\n\n=== CLIENT BUSINESS PROFILE ===\n{business_block}{rules_block}{examples_block}"
+        try:
+            from core.profile_wizard import prompt_block
+
+            wizard_block = prompt_block(self.db, self.client_id)
+        except Exception:  # noqa: BLE001 - the profile extras are optional
+            wizard_block = ""
+        return f"{helper_prompt.strip()}\n\n=== CLIENT BUSINESS PROFILE ===\n{business_block}{rules_block}{wizard_block}{examples_block}"
 
     def run_with_meta(
         self,

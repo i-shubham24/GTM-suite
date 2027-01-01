@@ -380,6 +380,41 @@ def patch_client_tool_settings(
     }
 
 
+class ProfileSectionIn(BaseModel):
+    data: dict = Field(default_factory=dict)
+
+
+@router.get("/{entity_id}/profile")
+def get_business_profile(entity_id: str, db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict:
+    """Business Profile wizard: all six steps, what is done, and what is still missing."""
+    from core.profile_wizard import ProfileError, get_profile
+
+    try:
+        return get_profile(db, entity_id)
+    except (ProfileError, KeyError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/{entity_id}/profile/{section}")
+def save_business_profile_section(
+    entity_id: str,
+    section: str,
+    payload: ProfileSectionIn,
+    db: Session = Depends(get_db),
+    _user: str = Depends(require_auth),
+) -> dict:
+    """Save one wizard step (validated before the client file is written)."""
+    from pydantic import ValidationError
+
+    from core.profile_wizard import ProfileError, save_section
+
+    try:
+        return save_section(db, entity_id, section, payload.data)
+    except (ProfileError, ValidationError, ValueError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc).splitlines()[0][:300]) from exc
+
+
 @router.get("/{entity_id}/yaml")
 def get_entity_yaml(entity_id: str, _user: str = Depends(require_auth)) -> dict:
     kb = KnowledgeBase()
