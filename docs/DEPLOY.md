@@ -81,6 +81,7 @@ added and its live check passes.
 1. Name it `gtm-suite` and copy the token into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`.
    Use a separate tunnel from the SEO tool so each stack can be restarted on its own.
 2. Public hostname: `gtm.assignx.in` → Service `HTTP` → `caddy:80`.
+3. In Cloudflare **SSL/TLS → Overview**, confirm encryption mode is **Full (Strict)** (same as `seo.assignx.in`).
 
 **Access (login in front of the admin app)** (Zero Trust → Access → Applications → Self-hosted):
 
