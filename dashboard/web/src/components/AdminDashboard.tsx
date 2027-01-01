@@ -225,6 +225,14 @@ export default function AdminDashboard() {
     const def = getDomainDef(nextDomain);
     setDomain(nextDomain);
     setSubOption(nextSub ?? def.subOptions[0].id);
+    if (railExpanded) {
+      setRailExpanded(false);
+      try {
+        window.localStorage.setItem("gtm_left_rail_expanded", "0");
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const notify = (kind: "ok" | "err", text: string) => {
