@@ -21,7 +21,7 @@ def utcnow() -> datetime:
 CONNECTOR_CATALOG: list[dict[str, Any]] = [
     {"service": "claude", "display_name": "Claude API", "category": "ai", "env_vars": ["ANTHROPIC_API_KEY"], "notes": "High-nuance writing & Assistant"},
     {"service": "gemini", "display_name": "Gemini API", "category": "ai", "env_vars": ["GEMINI_API_KEY"], "notes": "Fast scoring, extraction & bulk checks"},
-    {"service": "search_api", "display_name": "Web Search API", "category": "discovery", "env_vars": ["BRAVE_SEARCH_API_KEY"], "notes": "Replaces dead Reddit RSS for community search"},
+    {"service": "search_api", "display_name": "Web Search API", "category": "discovery", "env_vars": ["TAVILY_API_KEY", "BRAVE_SEARCH_API_KEY"], "notes": "Tavily / Brave search for community buyer threads"},
     {"service": "freelancer", "display_name": "Freelancer.com API", "category": "discovery", "env_vars": ["FREELANCER_OAUTH_TOKEN"], "notes": "Official public project search"},
     {"service": "upwork", "display_name": "Upwork Email Alerts / GraphQL", "category": "discovery", "env_vars": ["UPWORK_ALERT_GMAIL_LABEL", "GMAIL_ACCESS_TOKEN"], "notes": "RSS ended Aug 2024; reads saved-search alert emails from a Gmail label (GraphQL later)"},
     {"service": "youtube", "display_name": "YouTube Data API v3", "category": "discovery", "env_vars": ["YOUTUBE_API_KEY"], "notes": "Real channel medians and topic stats"},
@@ -75,7 +75,11 @@ def evaluate_health(row: ConnectionRecord) -> ConnectorHealth:
     """Status from saved state only (no network). Real + keys present is "healthy" ONLY after a recent live test."""
     spec = CATALOG_BY_SERVICE.get(row.service, {})
     req_vars: list[str] = list(spec.get("env_vars", []))
-    missing = [var for var in req_vars if not _resolve_secret(var, row.config_json)]
+    if row.service == "search_api":
+        has_any = any(_resolve_secret(var, row.config_json) for var in req_vars)
+        missing = [] if has_any else ["TAVILY_API_KEY or BRAVE_SEARCH_API_KEY"]
+    else:
+        missing = [var for var in req_vars if not _resolve_secret(var, row.config_json)]
 
     if row.mode == "practice":
         return ConnectorHealth(

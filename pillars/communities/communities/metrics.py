@@ -91,8 +91,10 @@ def board_counts(db: Session, client_id: str, *, now: datetime | None = None) ->
     status_count: dict[str, int] = defaultdict(int)
     for o in opps:
         status_count[o.status] += 1
+    all_finds = db.scalars(scoped_select(FindRecord, cid, FindRecord.pillar == PILLAR)).all()
+    finds_total = len(all_finds)
     finds_today = sum(
-        1 for f in db.scalars(scoped_select(FindRecord, cid, FindRecord.pillar == PILLAR)).all()
+        1 for f in all_finds
         if (as_utc(f.created_at) or cur) >= cur.replace(hour=0, minute=0, second=0, microsecond=0)
     )
     replies_waiting = sum(
@@ -102,7 +104,7 @@ def board_counts(db: Session, client_id: str, *, now: datetime | None = None) ->
     awaiting = sum(1 for t in tracked if len((t.metadata_json or {}).get("checks", [])) < 2)
     edits = sum(1 for d in db.scalars(scoped_select(DraftRecord, cid, DraftRecord.pillar == PILLAR)).all() if len(d.versions_json or []) > 1)
     return {
-        "find": {"count": finds_today, "label": "found today"},
+        "find": {"count": finds_today, "total": finds_total, "label": "found today"},
         "check": {"count": status_count["qualified"], "label": "worth answering, no draft yet", "skipped": status_count["skipped"]},
         "write": {"count": status_count["drafted"], "label": "drafting"},
         "approve": {"count": status_count["in_inbox"] + status_count["approved"], "label": "replies to review or post"},

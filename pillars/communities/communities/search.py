@@ -85,10 +85,22 @@ def _brave(client: Any, key: str, query: SearchQuery, limit: int, now: datetime)
 
 
 def _tavily(client: Any, key: str, query: SearchQuery, limit: int, now: datetime) -> list[SearchHit]:
-    resp = client.post(
-        "https://api.tavily.com/search",
-        json={"api_key": key, "query": query.q, "max_results": min(15, limit), "time_range": query.tavily_time_range, "search_depth": "basic"},
-    )
+    include_domains = [
+        s.removeprefix("site:").strip("/")
+        for s in (query.sites or [])
+        if s and s.startswith("site:")
+    ]
+    clean_query = (query.keyword or query.q or "").strip()
+    payload: dict[str, Any] = {
+        "api_key": key,
+        "query": clean_query,
+        "max_results": min(15, limit),
+        "time_range": query.tavily_time_range,
+        "search_depth": "basic",
+    }
+    if include_domains:
+        payload["include_domains"] = include_domains
+    resp = client.post("https://api.tavily.com/search", json=payload)
     resp.raise_for_status()
     hits: list[SearchHit] = []
     for r in resp.json().get("results", [])[:limit]:

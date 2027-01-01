@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import inspect
 import time
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
@@ -35,31 +36,38 @@ class ClaudeClient:
         tool_name = f"emit_{schema.__name__.lower()}"
         tool_schema = schema.model_json_schema()
 
+        schema_note = (
+            f"\n\nYou MUST return valid JSON matching the {tool_name} schema "
+            f"(either by calling the {tool_name} tool or returning raw JSON)."
+        )
+        effective_system = system_prompt + schema_note
         system_payload: str | list[dict] = (
-            [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
-            if len(system_prompt) >= 512
-            else system_prompt
+            [{"type": "text", "text": effective_system, "cache_control": {"type": "ephemeral"}}]
+            if len(effective_system) >= 512
+            else effective_system
         )
 
+        supports_temp = "temperature" in inspect.signature(self._client.messages.create).parameters
         last_exc: Exception | None = None
         for attempt in range(2):
             started = time.perf_counter()
             try:
-                message = self._client.messages.create(
-                    model=model,
-                    max_tokens=max_output_tokens,
-                    temperature=temperature,
-                    system=system_payload,
-                    messages=[{"role": "user", "content": user_prompt}],
-                    tools=[
+                kwargs: dict[str, Any] = {
+                    "model": model,
+                    "max_tokens": max_output_tokens,
+                    "system": system_payload,
+                    "messages": [{"role": "user", "content": user_prompt}],
+                    "tools": [
                         {
                             "name": tool_name,
                             "description": f"Return the structured {schema.__name__} payload.",
                             "input_schema": tool_schema,
                         }
                     ],
-                    tool_choice={"type": "tool", "name": tool_name},
-                )
+                }
+                if supports_temp:
+                    kwargs["temperature"] = temperature
+                message = self._client.messages.create(**kwargs)
                 latency_ms = int((time.perf_counter() - started) * 1000)
 
                 payload_dict: dict | None = None

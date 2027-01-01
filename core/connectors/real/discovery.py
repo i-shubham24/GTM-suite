@@ -142,15 +142,17 @@ class WebSearchRealConnector(BaseConnector):
     category = "discovery"
 
     def __init__(self, brave_key: str = "", tavily_key: str = "") -> None:
-        if brave_key.strip().startswith("tvly-") and not tavily_key:
+        bk = (brave_key or "").strip()
+        tk = (tavily_key or "").strip()
+        if bk.startswith("tvly-"):
             self.brave_key = ""
-            self.tavily_key = brave_key.strip()
+            self.tavily_key = tk or bk
         else:
-            self.brave_key = brave_key
-            self.tavily_key = tavily_key
+            self.brave_key = bk
+            self.tavily_key = tk
 
     def health(self) -> ConnectorHealth:
-        env = ["BRAVE_SEARCH_API_KEY"]
+        env = ["TAVILY_API_KEY"] if (self.tavily_key and not self.brave_key) else ["BRAVE_SEARCH_API_KEY"]
         if self.brave_key:
             return probe(
                 service=self.service, display_name=self.display_name, category=self.category, env_vars=env,

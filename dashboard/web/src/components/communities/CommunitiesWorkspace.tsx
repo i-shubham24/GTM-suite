@@ -53,6 +53,7 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [threadsTotal, setThreadsTotal] = useState<number | null>(null);
   const { toasts, push, dismiss } = useToasts(5000);
 
   const loadOverview = useCallback(async () => {
@@ -62,6 +63,10 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
     } catch (e) {
       setError(errorText(e));
     }
+  }, [clientId]);
+
+  useEffect(() => {
+    setThreadsTotal(null);
   }, [clientId]);
 
   useEffect(() => {
@@ -84,7 +89,10 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
         tone: res.status === "completed" ? "done" : "waiting",
       });
       refresh();
-      if (res.status === "completed" && Number(res.counts.drafted ?? 0) > 0) setTab("replies");
+      if (res.status === "completed") {
+        if (Number(res.counts.drafted ?? 0) > 0) setTab("replies");
+        else if (Number(res.counts.new_finds ?? 0) > 0 || Number(res.counts.results ?? 0) > 0) setTab("threads");
+      }
     } catch (e) {
       push({ title: "Finder failed", message: errorText(e), tone: "waiting" });
     } finally {
@@ -165,7 +173,7 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
 
   const tabs = [
     { id: "watchlists", label: "Watchlists & Sources", count: overview?.watchlists },
-    { id: "threads", label: "Found Threads", count: b?.check.count },
+    { id: "threads", label: "Found Threads", count: threadsTotal ?? (b?.find as { total?: number } | undefined)?.total ?? b?.find.count },
     { id: "replies", label: "Replies", count: b?.approve.count },
     { id: "tracking", label: "Tracking", count: Number(b?.track.new_replies ?? 0) || undefined },
     { id: "manual", label: "Manual Round" },
@@ -213,8 +221,8 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
       </div>
 
       <div role="tabpanel" id={`cq-panel-${tab}`} aria-labelledby={`cq-tab-${tab}`}>
-        {tab === "watchlists" && <WatchlistsTab clientId={clientId} toast={push} onChanged={refresh} />}
-        {tab === "threads" && <ThreadsTab clientId={clientId} toast={push} refreshKey={refreshKey} onDrafted={() => { refresh(); setTab("replies"); }} onSetup={() => setTab("watchlists")} />}
+        {tab === "watchlists" && <WatchlistsTab clientId={clientId} toast={push} onChanged={refresh} onRunFinder={() => void runFinder()} runningFinder={running} />}
+        {tab === "threads" && <ThreadsTab clientId={clientId} toast={push} refreshKey={refreshKey} onTotalChange={setThreadsTotal} onDrafted={() => { refresh(); setTab("replies"); }} onSetup={() => setTab("watchlists")} />}
         {tab === "replies" && <RepliesTab clientId={clientId} toast={push} refreshKey={refreshKey} onChanged={refresh} onFindThreads={() => setTab("threads")} sendingStopped={stopped} />}
         {tab === "tracking" && <TrackingTab clientId={clientId} toast={push} refreshKey={refreshKey} onChanged={refresh} />}
         {tab === "manual" && <ManualRoundTab clientId={clientId} toast={push} refreshKey={refreshKey} onChanged={refresh} onSetup={() => setTab("watchlists")} />}

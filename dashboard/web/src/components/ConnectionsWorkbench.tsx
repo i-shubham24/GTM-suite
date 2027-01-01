@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { CheckCircle2, KeyRound, RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import type { ConnectionItem, ConnectionsBanner } from "@/lib/types";
-import { Avatar, Button, EmptyState, IconCircleButton, Panel, StatusPill, TextField } from "@/components/ui";
+import { Avatar, Button, EmptyState, IconCircleButton, Panel, StatusPill } from "@/components/ui";
 
 interface ConnectionsWorkbenchProps {
   items: ConnectionItem[];
@@ -20,13 +19,11 @@ export default function ConnectionsWorkbench({
   onToggle,
   onCheckHealth,
 }: ConnectionsWorkbenchProps) {
-  const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
-
   return (
     <div className="space-y-6">
       <Panel
         title="Service connections"
-        subtitle="Add an API key to switch a service to Real. Practice services use recorded sample fixtures."
+        subtitle="Server-managed keys (.env). Use the refresh icon to run a live check or switch Practice/Real."
         actions={
           banner ? (
             <StatusPill tone={banner.in_practice ? "waiting" : "done"}>
@@ -84,25 +81,12 @@ export default function ConnectionsWorkbench({
                   </p>
 
                   {item.requires_env_vars.length > 0 && (
-                    <div className="mt-5 flex items-end gap-3">
-                      <KeyRound aria-hidden="true" className="mb-3 h-4 w-4 shrink-0 text-[var(--gtm-muted)]" />
-                      <TextField
-                        className="min-w-0 flex-1"
-                        type="password"
-                        label={`${item.display_name} API key`}
-                        hideLabel
-                        value={keyDrafts[item.service] ?? ""}
-                        onChange={(e) => setKeyDrafts({ ...keyDrafts, [item.service]: e.target.value })}
-                        placeholder={
-                          item.has_saved_key
-                            ? "Key saved (enter new to replace)"
-                            : `Paste ${item.requires_env_vars[0]}`
-                        }
-                      />
-                    </div>
+                    <p className="mt-3 text-xs font-mono text-[var(--gtm-muted)]">
+                      Env: {item.requires_env_vars.join(", ")}
+                    </p>
                   )}
 
-                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--gtm-hairline)] pt-4">
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--gtm-hairline)] pt-4">
                     <Button
                       size="sm"
                       variant={isReal ? "secondary" : "primary"}
@@ -117,7 +101,7 @@ export default function ConnectionsWorkbench({
                       variant={isReal ? "primary" : "secondary"}
                       icon={missingKey ? ShieldAlert : CheckCircle2}
                       disabled={busy}
-                      onClick={() => void onToggle(item.service, "real", keyDrafts[item.service])}
+                      onClick={() => void onToggle(item.service, "real")}
                     >
                       Real
                     </Button>

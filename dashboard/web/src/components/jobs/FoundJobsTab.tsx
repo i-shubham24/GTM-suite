@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, Inbox, Mail, PenLine, Search, Settings } from "lucide-react";
-import { Button, EmptyState, ModalForm, Panel, PillTabs, StatusPill, TextField, cx } from "@/components/ui";
+import { Button, EmptyState, ModalForm, Panel, PillTabs, SelectField, StatusPill, TextField, cx } from "@/components/ui";
 import jobsApi, { type JobItem, type JobsSettings } from "./jobsApi";
-import { errorText, Notice, PlatformAvatar, ScorePill, SELECT_CLASS, timeAgo, TruthChips, type PushToast } from "./shared";
+import { errorText, Notice, PlatformAvatar, ScorePill, timeAgo, TruthChips, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -211,25 +211,27 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
       }
     >
       <div className="mb-4 grid gap-3 sm:grid-cols-[200px_160px]">
-        <label className="text-xs font-semibold text-[var(--gtm-ink)]">
-          Platform
-          <select className={`${SELECT_CLASS} mt-1.5`} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            <option value="all">All platforms</option>
-            <option value="upwork">Upwork</option>
-            <option value="fiverr">Fiverr</option>
-            <option value="freelancer">Freelancer.com</option>
-            <option value="job_board">Job board</option>
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-[var(--gtm-ink)]">
-          Lowest score
-          <select className={`${SELECT_CLASS} mt-1.5`} value={minScore} onChange={(e) => setMinScore(e.target.value)}>
-            <option value="">Any</option>
-            {[4, 6, 7, 8, 9].map((s) => (
-              <option key={s} value={s}>{s}+</option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Platform"
+          value={platform}
+          onChange={setPlatform}
+          options={[
+            { value: "all", label: "All platforms" },
+            { value: "upwork", label: "Upwork" },
+            { value: "fiverr", label: "Fiverr" },
+            { value: "freelancer", label: "Freelancer.com" },
+            { value: "job_board", label: "Job board" },
+          ]}
+        />
+        <SelectField
+          label="Lowest score"
+          value={minScore}
+          onChange={setMinScore}
+          options={[
+            { value: "", label: "Any" },
+            ...[4, 6, 7, 8, 9].map((s) => ({ value: String(s), label: `${s}+` })),
+          ]}
+        />
       </div>
 
       {error && <Notice tone="warning">{error}</Notice>}

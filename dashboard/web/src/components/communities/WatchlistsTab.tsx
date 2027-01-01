@@ -1,21 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, ListChecks, Plus, Sparkles, Trash2, Users } from "lucide-react";
-import { Button, Card, EmptyState, IconCircleButton, ModalForm, Panel, StatusPill, TextField } from "@/components/ui";
+import { Eye, ListChecks, Plus, Radar, Search, Sparkles, Trash2, Users } from "lucide-react";
+import { Button, Card, EmptyState, IconCircleButton, ModalForm, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
 import communitiesApi, { type SearchQueryPreview, type WatchlistsResponse } from "@/lib/communitiesApi";
-import { errorText, Notice, PlatformAvatar, SELECT_CLASS, timeAgo, type PushToast } from "./shared";
+import { errorText, Notice, PlatformAvatar, timeAgo, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
   toast: PushToast;
   onChanged: () => void;
+  onRunFinder?: () => void;
+  runningFinder?: boolean;
 }
 
-const EMPTY_WL = { name: "", service: "", keywords: "", negative_keywords: "for hire, hire me, homework, show hn", freshness_days: "" };
-const EMPTY_TARGET = { platform: "reddit", name: "", url: "", cadence: "daily", manual: false };
+const EMPTY_WL = { name: "", service: "", keywords: "", negative_keywords: "for hire, hire me, homework, show hn", freshness_days: "7" };
+const EMPTY_TARGET = { platform: "reddit", name: "", url: "", cadence: "daily", manual: false, globalSearch: true };
 
-export default function WatchlistsTab({ clientId, toast, onChanged }: Props) {
+export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder, runningFinder }: Props) {
   const [data, setData] = useState<WatchlistsResponse | null>(null);
   const [error, setError] = useState("");
   const [wlOpen, setWlOpen] = useState(false);
@@ -68,6 +70,11 @@ export default function WatchlistsTab({ clientId, toast, onChanged }: Props) {
         subtitle="Keyword sets per service. The Finder searches these with site filters."
         actions={
           <>
+            {onRunFinder && (
+              <Button size="sm" icon={runningFinder ? Radar : Search} disabled={runningFinder || busy} onClick={onRunFinder}>
+                {runningFinder ? "Searching..." : "Start search"}
+              </Button>
+            )}
             <IconCircleButton icon={Eye} label="Preview search queries" onClick={async () => {
               try {
                 const q = await communitiesApi.previewQueries(clientId);
@@ -168,7 +175,9 @@ export default function WatchlistsTab({ clientId, toast, onChanged }: Props) {
               <li key={t.id} className="glass-card flex items-center gap-3 rounded-full py-2 pl-2 pr-2.5">
                 <PlatformAvatar platform={t.platform.replace("_group", "")} label={t.platform_label} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{t.platform === "reddit" ? `r/${t.name}` : t.name}</p>
+                  <p className="truncate text-sm font-semibold text-[var(--gtm-ink)]">
+                    {t.platform === "reddit" && !t.name.startsWith("All of ") ? `r/${t.name}` : t.name}
+                  </p>
                   <p className="truncate text-[11px] text-[var(--gtm-muted)]">{t.platform_label} · {t.searchable ? "searched automatically" : `manual round, ${t.cadence}`}</p>
                 </div>
                 <IconCircleButton icon={Trash2} size="sm" label={`Remove ${t.name}`} onClick={() => {
@@ -206,11 +215,32 @@ export default function WatchlistsTab({ clientId, toast, onChanged }: Props) {
         }}
       >
         <div className="space-y-4">
-          <TextField label="Name" value={wl.name} onChange={(e) => setWl({ ...wl, name: e.target.value })} placeholder="Website maintenance buyers" editIcon />
-          <TextField label="Service id (optional)" value={wl.service} onChange={(e) => setWl({ ...wl, service: e.target.value })} placeholder="tech_amc" hint="Matches a service in the Business Profile." />
-          <TextField label="Phrases to watch" multiline rows={3} value={wl.keywords} onChange={(e) => setWl({ ...wl, keywords: e.target.value })} placeholder="site keeps crashing, need shopify developer, wordpress hacked" />
-          <TextField label="Ignore threads with" value={wl.negative_keywords} onChange={(e) => setWl({ ...wl, negative_keywords: e.target.value })} />
-          <TextField label="Only threads newer than (days, optional)" type="number" min={1} max={60} value={wl.freshness_days} onChange={(e) => setWl({ ...wl, freshness_days: e.target.value })} />
+          <TextField label="Name" value={wl.name} onChange={(e) => setWl({ ...wl, name: e.target.value })} placeholder="e.g. Website maintenance buyers" editIcon />
+          <SelectField
+            label="Service (optional)"
+            value={wl.service}
+            onChange={(value) => setWl({ ...wl, service: value })}
+            options={
+              clientId === "assignxperts"
+                ? [
+                    { value: "", label: "Any service" },
+                    { value: "assignx_managed", label: "AssignX Managed Freelance Delivery" },
+                    { value: "dolancer_doers", label: "DoLancer Specialist Network (Doers)" },
+                    { value: "gem_contracts", label: "GeM Portal & Government Contracts" },
+                  ]
+                : [
+                    { value: "", label: "Any service" },
+                    { value: "tech_amc", label: "Website & Tech AMC" },
+                    { value: "white_label", label: "White-Label Agency Partner" },
+                    { value: "seo_smm", label: "SEO & Social Media" },
+                    { value: "perf_marketing", label: "Performance Marketing (Ads)" },
+                    { value: "outbound", label: "Outbound & Lead Gen" },
+                  ]
+            }
+          />
+          <TextField label="Phrases to watch" multiline rows={3} value={wl.keywords} onChange={(e) => setWl({ ...wl, keywords: e.target.value })} placeholder="e.g. site keeps crashing, need shopify developer, wordpress hacked, looking for white label agency" />
+          <TextField label="Ignore threads with" value={wl.negative_keywords} onChange={(e) => setWl({ ...wl, negative_keywords: e.target.value })} placeholder="e.g. for hire, hire me, homework, tutorial" />
+          <TextField label="Only threads newer than (days, optional)" type="number" min={1} max={60} value={wl.freshness_days} onChange={(e) => setWl({ ...wl, freshness_days: e.target.value })} placeholder="7" />
         </div>
       </ModalForm>
 
@@ -218,39 +248,78 @@ export default function WatchlistsTab({ clientId, toast, onChanged }: Props) {
         open={tgOpen}
         onClose={() => setTgOpen(false)}
         title="Add a community"
-        description="Searchable places go into the Finder. Private groups go into the daily manual round."
+        description="Search globally across a platform, or narrow to one subreddit / group."
         submitLabel="Add community"
-        submitDisabled={busy || tg.name.trim().length === 0}
+        submitDisabled={busy || ((!(targetType?.searchable !== false && tg.globalSearch)) && tg.name.trim().length === 0)}
         onSubmit={() => {
           void act(async () => {
-            await communitiesApi.createTarget(clientId, { platform: tg.platform, name: tg.name, url: tg.url, cadence: tg.cadence, manual: tg.manual });
+            const isGlobal = targetType?.searchable !== false && tg.globalSearch && !tg.manual;
+            await communitiesApi.createTarget(clientId, {
+              platform: tg.platform,
+              name: isGlobal ? "" : tg.name,
+              url: isGlobal ? "" : tg.url,
+              cadence: tg.cadence,
+              manual: tg.manual,
+            });
             setTgOpen(false);
           }, "Community added");
         }}
       >
         <div className="space-y-4">
-          <label className="block text-xs font-semibold text-[var(--gtm-ink)]">
-            Type
-            <select className={`${SELECT_CLASS} mt-1.5`} value={tg.platform} onChange={(e) => setTg({ ...tg, platform: e.target.value })}>
-              {(data?.target_types ?? []).map((t) => (
-                <option key={t.id} value={t.id}>{t.label}{t.searchable ? "" : " (manual round)"}</option>
-              ))}
-            </select>
-          </label>
-          <TextField label={tg.platform === "reddit" ? "Subreddit" : "Name"} value={tg.name} onChange={(e) => setTg({ ...tg, name: e.target.value })} placeholder={tg.platform === "reddit" ? "shopify" : "Group or space name"} />
-          <TextField label="Link (optional)" value={tg.url} onChange={(e) => setTg({ ...tg, url: e.target.value })} placeholder="https://" />
-          {targetType && !targetType.searchable ? (
-            <label className="block text-xs font-semibold text-[var(--gtm-ink)]">
-              How often to check by hand
-              <select className={`${SELECT_CLASS} mt-1.5`} value={tg.cadence} onChange={(e) => setTg({ ...tg, cadence: e.target.value })}>
-                <option value="4h">Every 4 hours</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-              </select>
+          <SelectField
+            label="Platform"
+            value={tg.platform}
+            onChange={(value) => setTg({ ...tg, platform: value, globalSearch: true, manual: false })}
+            options={(data?.target_types ?? []).map((t) => ({
+              value: t.id,
+              label: `${t.label}${t.searchable ? "" : " (manual round)"}`,
+            }))}
+          />
+          {targetType?.searchable !== false && !tg.manual && (
+            <label className="flex items-center gap-2 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3.5 py-2.5 text-sm font-medium text-[var(--gtm-ink)]">
+              <input
+                type="checkbox"
+                checked={tg.globalSearch}
+                onChange={(e) => setTg({ ...tg, globalSearch: e.target.checked })}
+              />
+              Search globally across all of {targetType?.label ?? tg.platform}
             </label>
+          )}
+          {(!(targetType?.searchable !== false && tg.globalSearch && !tg.manual)) && (
+            <>
+              <TextField
+                label={tg.platform === "reddit" ? "Subreddit (without r/)" : "Name"}
+                value={tg.name}
+                onChange={(e) => setTg({ ...tg, name: e.target.value })}
+                placeholder={
+                  tg.platform === "reddit"
+                    ? "e.g. shopify, SaaS, smallbusiness"
+                    : tg.platform === "substack"
+                      ? "e.g. pragmaticengineer"
+                      : "e.g. Shopify Entrepreneurs"
+                }
+              />
+              <TextField label="Link (optional)" value={tg.url} onChange={(e) => setTg({ ...tg, url: e.target.value })} placeholder="https://" />
+            </>
+          )}
+          {targetType && !targetType.searchable ? (
+            <SelectField
+              label="How often to check by hand"
+              value={tg.cadence}
+              onChange={(value) => setTg({ ...tg, cadence: value })}
+              options={[
+                { value: "4h", label: "Every 4 hours" },
+                { value: "daily", label: "Daily" },
+                { value: "weekly", label: "Weekly" },
+              ]}
+            />
           ) : (
-            <label className="flex items-center gap-2 text-sm text-[var(--gtm-ink)]">
-              <input type="checkbox" checked={tg.manual} onChange={(e) => setTg({ ...tg, manual: e.target.checked })} />
+            <label className="flex items-center gap-2 text-xs text-[var(--gtm-muted)]">
+              <input
+                type="checkbox"
+                checked={tg.manual}
+                onChange={(e) => setTg({ ...tg, manual: e.target.checked, globalSearch: e.target.checked ? false : tg.globalSearch })}
+              />
               Check this one by hand instead of searching
             </label>
           )}

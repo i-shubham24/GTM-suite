@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Bookmark, CheckCircle2, ClipboardPaste, ExternalLink, Users } from "lucide-react";
-import { Button, EmptyState, Panel, StatusPill, TextField } from "@/components/ui";
+import { Button, EmptyState, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
 import communitiesApi, { type CaptureResult, type ManualRound } from "@/lib/communitiesApi";
-import { errorText, Notice, PlatformAvatar, SELECT_CLASS, timeAgo, type PushToast } from "./shared";
+import { errorText, Notice, PlatformAvatar, timeAgo, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -130,23 +130,21 @@ export default function ManualRoundTab({ clientId, toast, refreshKey, onChanged,
             <TextField label="Thread link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
             <TextField label="Post text (paste it for groups we cannot open)" multiline rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the question and any useful comments" />
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-[var(--gtm-ink)]">
-                Where is it from
-                <select className={`${SELECT_CLASS} mt-1.5`} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-                  {CAPTURE_PLATFORMS.map(([v, l]) => (
-                    <option key={v} value={v}>{l}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs font-semibold text-[var(--gtm-ink)]">
-                Group (optional)
-                <select className={`${SELECT_CLASS} mt-1.5`} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-                  <option value="">None</option>
-                  {(round?.items ?? []).map((it) => (
-                    <option key={it.id} value={it.id}>{it.name}</option>
-                  ))}
-                </select>
-              </label>
+              <SelectField
+                label="Where is it from"
+                value={platform}
+                onChange={setPlatform}
+                options={CAPTURE_PLATFORMS.map(([v, l]) => ({ value: v, label: l }))}
+              />
+              <SelectField
+                label="Group (optional)"
+                value={targetId}
+                onChange={setTargetId}
+                options={[
+                  { value: "", label: "None" },
+                  ...(round?.items ?? []).map((it) => ({ value: String(it.id), label: it.name })),
+                ]}
+              />
             </div>
             <Button icon={ClipboardPaste} disabled={busy || (!url.trim() && !text.trim())} onClick={() => void capture()}>Capture and draft</Button>
             {last && (

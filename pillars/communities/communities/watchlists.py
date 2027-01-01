@@ -32,13 +32,14 @@ from pillars.communities.communities.common import (
 # Target platforms. "search" = reachable through the web search API with a site filter.
 # "manual" = private or login-only; only the daily manual round + capture box can reach them.
 TARGET_PLATFORMS: dict[str, dict[str, Any]] = {
-    "reddit": {"label": "Reddit subreddit", "search": True},
-    "quora": {"label": "Quora space or topic", "search": True},
+    "reddit": {"label": "Reddit", "search": True},
+    "x": {"label": "X (Twitter)", "search": True},
+    "quora": {"label": "Quora", "search": True},
     "linkedin": {"label": "LinkedIn posts", "search": True},
     "linkedin_group": {"label": "LinkedIn group", "search": False},
     "facebook": {"label": "Facebook group", "search": False},
     "discord": {"label": "Discord channel", "search": False},
-    "substack": {"label": "Substack publication", "search": True},
+    "substack": {"label": "Substack", "search": True},
     "indiehackers": {"label": "Indie Hackers", "search": True},
     "hackernews": {"label": "Hacker News", "search": True},
     "stackoverflow": {"label": "Stack Overflow / Stack Exchange", "search": True},
@@ -324,10 +325,14 @@ def _target_config(data: dict[str, Any], base: dict[str, Any] | None = None) -> 
 def create_target(db: Session, client_id: str, data: dict[str, Any]) -> SourceRecord:
     cid = require_client_id(client_id)
     if not data.get("platform"):
-        raise ValueError("Pick the community type (Reddit, Quora, LinkedIn group, Facebook group ...).")
+        raise ValueError("Pick the community type (Reddit, X, Quora, LinkedIn group, Facebook group ...).")
     cfg = _target_config(data)
+    plat = cfg.get("platform", "forum")
     if not cfg.get("name"):
-        raise ValueError("Give the community a name, for example the subreddit name.")
+        if TARGET_PLATFORMS.get(plat, {}).get("search") and not cfg.get("manual"):
+            cfg["name"] = f"All of {TARGET_PLATFORMS[plat]['label']}"
+        else:
+            raise ValueError("Give the community a name, for example the group or subreddit name.")
     row = SourceRecord(client_id=cid, pillar=PILLAR, source_type=SRC_TARGET, query=cfg["name"], schedule=cfg["cadence"], active=bool(data.get("active", True)), config_json=cfg)
     db.add(row)
     db.flush()
@@ -402,7 +407,11 @@ def site_filter_for_target(cfg: dict[str, Any]) -> str:
     name = str(cfg.get("name", "")).strip()
     url = str(cfg.get("url", "")).strip()
     if plat == "reddit":
-        return f"site:reddit.com/r/{name}" if name else "site:reddit.com"
+        if not name or name.lower().startswith("all of ") or name.lower() in ("all", "global"):
+            return "site:reddit.com"
+        return f"site:reddit.com/r/{name}"
+    if plat == "x":
+        return "site:x.com"
     if plat == "quora":
         if url and re.match(r"^https?://([a-z0-9-]+)\.quora\.com", url, re.IGNORECASE):
             return "site:" + re.sub(r"^https?://", "", url, flags=re.IGNORECASE).split("/")[0].lower()
@@ -410,6 +419,8 @@ def site_filter_for_target(cfg: dict[str, Any]) -> str:
     if plat == "linkedin":
         return "site:linkedin.com/posts"
     if plat == "substack":
+        if not url and (not name or name.lower().startswith("all of ") or name.lower() in ("all", "global")):
+            return "site:substack.com"
         host = re.sub(r"^https?://", "", url or name, flags=re.IGNORECASE).split("/")[0].lower()
         if host and "." not in host:
             host = f"{host}.substack.com"

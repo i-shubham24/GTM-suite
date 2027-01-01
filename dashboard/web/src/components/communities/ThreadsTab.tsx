@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, PenLine, Search } from "lucide-react";
-import { Button, EmptyState, Panel, PillTabs, cx } from "@/components/ui";
+import { Button, EmptyState, Panel, PillTabs, SelectField, cx } from "@/components/ui";
 import communitiesApi, { type Thread } from "@/lib/communitiesApi";
-import { ageText, errorText, Notice, PlatformAvatar, ScorePill, SELECT_CLASS, TruthChips, type PushToast } from "./shared";
+import { ageText, errorText, Notice, PlatformAvatar, ScorePill, TruthChips, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
   toast: PushToast;
   refreshKey: number;
+  onTotalChange?: (total: number) => void;
   onDrafted: () => void;
   onSetup: () => void;
 }
@@ -36,7 +37,7 @@ const STATUS_TEXT: Record<string, string> = {
   lost: "Lost",
 };
 
-export default function ThreadsTab({ clientId, toast, refreshKey, onDrafted, onSetup }: Props) {
+export default function ThreadsTab({ clientId, toast, refreshKey, onTotalChange, onDrafted, onSetup }: Props) {
   const [status, setStatus] = useState("open");
   const [platform, setPlatform] = useState("all");
   const [minScore, setMinScore] = useState("");
@@ -53,11 +54,12 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onDrafted, onS
       setThreads(res.threads);
       setCounts(res.counts);
       setTotal(res.total);
+      onTotalChange?.(res.total);
       setError("");
     } catch (e) {
       setError(errorText(e));
     }
-  }, [clientId, status, platform, minScore]);
+  }, [clientId, status, platform, minScore, onTotalChange]);
 
   useEffect(() => {
     void load();
@@ -96,26 +98,26 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onDrafted, onS
       }
     >
       <div className="mb-4 grid gap-3 sm:grid-cols-[200px_160px]">
-        <label className="text-xs font-semibold text-[var(--gtm-ink)]">
-          Platform
-          <select className={`${SELECT_CLASS} mt-1.5`} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            <option value="all">All platforms</option>
-            {["reddit", "quora", "linkedin", "indiehackers", "hackernews", "stackoverflow", "substack", "facebook", "discord", "news", "web", "manual"]
+        <SelectField
+          label="Platform"
+          value={platform}
+          onChange={setPlatform}
+          options={[
+            { value: "all", label: "All platforms" },
+            ...["reddit", "x", "quora", "linkedin", "indiehackers", "hackernews", "stackoverflow", "substack", "facebook", "discord", "news", "web", "manual"]
               .filter((p) => platform === p || platforms.includes(p) || threads === null)
-              .map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-[var(--gtm-ink)]">
-          Lowest score
-          <select className={`${SELECT_CLASS} mt-1.5`} value={minScore} onChange={(e) => setMinScore(e.target.value)}>
-            <option value="">Any</option>
-            {[4, 6, 7, 8, 9].map((s) => (
-              <option key={s} value={s}>{s}+</option>
-            ))}
-          </select>
-        </label>
+              .map((p) => ({ value: p, label: p })),
+          ]}
+        />
+        <SelectField
+          label="Lowest score"
+          value={minScore}
+          onChange={setMinScore}
+          options={[
+            { value: "", label: "Any" },
+            ...[4, 6, 7, 8, 9].map((s) => ({ value: String(s), label: `${s}+` })),
+          ]}
+        />
       </div>
 
       {error && <Notice tone="warning">{error}</Notice>}

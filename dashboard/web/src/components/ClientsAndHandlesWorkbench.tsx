@@ -19,9 +19,9 @@ import {
   EmptyState,
   IconCircleButton,
   Panel,
+  SelectField,
   StatusPill,
   TextField,
-  FIELD_SURFACE,
   FOCUS_RING,
   MOTION,
   type DataColumn,
@@ -401,19 +401,12 @@ export default function ClientsAndHandlesWorkbench({
               />
             </div>
             <div className="mt-5 grid grid-cols-1 items-end gap-4 md:grid-cols-[1fr_2fr_auto]">
-              <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
-                <span className="block px-1 font-medium">Starter handle platform</span>
-                <select
-                  value={starterPlatform}
-                  onChange={(e) => setStarterPlatform(e.target.value)}
-                  aria-label="Starter handle platform"
-                  className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
-                >
-                  {PLATFORM_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
+              <SelectField
+                label="Starter handle platform"
+                value={starterPlatform}
+                onChange={setStarterPlatform}
+                options={PLATFORM_OPTIONS}
+              />
               <TextField
                 label="Optional starter handle"
                 value={starterHandle}
@@ -492,19 +485,12 @@ export default function ClientsAndHandlesWorkbench({
         actions={<StatusPill tone={activeHandles.length > 0 ? "done" : "neutral"}>{activeHandles.length} connected</StatusPill>}
       >
         <form onSubmit={submitNewHandle} className="mb-6 grid grid-cols-1 items-end gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 md:grid-cols-2 xl:grid-cols-5">
-          <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
-            <span className="block px-1 font-medium">Platform</span>
-            <select
-              value={handlePlatform}
-              onChange={(e) => setHandlePlatform(e.target.value)}
-              aria-label="Handle platform"
-              className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
-            >
-              {PLATFORM_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="Platform"
+            value={handlePlatform}
+            onChange={setHandlePlatform}
+            options={PLATFORM_OPTIONS}
+          />
           <TextField
             label="Account label"
             value={handleLabel}
@@ -518,19 +504,12 @@ export default function ClientsAndHandlesWorkbench({
             onChange={(e) => setHandleUrl(e.target.value)}
             placeholder="@handle or channel URL"
           />
-          <label className="space-y-1.5 text-xs text-[var(--gtm-muted)]">
-            <span className="block px-1 font-medium">Publishing mode</span>
-            <select
-              value={handleMode}
-              onChange={(e) => setHandleMode(e.target.value)}
-              aria-label="Publishing mode"
-              className={`${FIELD_SURFACE} h-12 rounded-full px-5`}
-            >
-              {PUBLISH_MODE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="Publishing mode"
+            value={handleMode}
+            onChange={setHandleMode}
+            options={PUBLISH_MODE_OPTIONS}
+          />
           <Button type="submit" disabled={busy}>Add handle</Button>
         </form>
 

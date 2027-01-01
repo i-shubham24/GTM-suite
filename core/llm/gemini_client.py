@@ -43,36 +43,42 @@ class GeminiClient:
 
         last_exc: Exception | None = None
         for active_model in models_to_try:
-            started = time.perf_counter()
-            try:
-                response = self._client.models.generate_content(
-                    model=active_model,
-                    contents=user_prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        temperature=temperature,
-                        max_output_tokens=max_output_tokens,
-                        response_mime_type="application/json",
-                        response_schema=schema,
-                    ),
-                )
-                latency_ms = int((time.perf_counter() - started) * 1000)
-                raw_text = response.text or ""
-                parsed_obj = schema.model_validate(extract_json_object(raw_text))
-                usage = getattr(response, "usage_metadata", None)
-                in_tokens = int(getattr(usage, "prompt_token_count", 0) or 0)
-                out_tokens = int(getattr(usage, "candidates_token_count", 0) or 0)
-                return LLMExecutionResult(
-                    parsed=parsed_obj,
-                    meta=LLMCallMetadata(
-                        provider="gemini",
+            for attempt in range(2):
+                started = time.perf_counter()
+                try:
+                    response = self._client.models.generate_content(
                         model=active_model,
-                        input_tokens=in_tokens,
-                        output_tokens=out_tokens,
-                        latency_ms=latency_ms,
-                    ),
-                )
-            except Exception as exc:  # noqa: BLE001
-                last_exc = exc
+                        contents=user_prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_prompt,
+                            temperature=temperature,
+                            max_output_tokens=max_output_tokens,
+                            response_mime_type="application/json",
+                            response_schema=schema,
+                        ),
+                    )
+                    latency_ms = int((time.perf_counter() - started) * 1000)
+                    raw_text = response.text or ""
+                    parsed_obj = schema.model_validate(extract_json_object(raw_text))
+                    usage = getattr(response, "usage_metadata", None)
+                    in_tokens = int(getattr(usage, "prompt_token_count", 0) or 0)
+                    out_tokens = int(getattr(usage, "candidates_token_count", 0) or 0)
+                    return LLMExecutionResult(
+                        parsed=parsed_obj,
+                        meta=LLMCallMetadata(
+                            provider="gemini",
+                            model=active_model,
+                            input_tokens=in_tokens,
+                            output_tokens=out_tokens,
+                            latency_ms=latency_ms,
+                        ),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+                    msg = str(exc)
+                    if attempt == 0 and ("429" in msg or "RESOURCE_EXHAUSTED" in msg or "timeout" in msg.lower()):
+                        time.sleep(1.5)
+                        continue
+                    break
 
         raise RuntimeError(f"Gemini generation failed after trying {models_to_try}: {last_exc}") from last_exc

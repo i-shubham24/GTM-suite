@@ -2,35 +2,48 @@ id: assignxperts
 name: AssignXperts (AssignX)
 parent_entity: AssignXperts
 product_name: AssignX
-tagline: Automated B2B outbound & operational execution platform by AssignXperts.  # [CUSTOMIZE POSITIONING]
-website_url: https://assignxperts.example.com  # [REPLACE WITH REAL URL]
-portfolio_url: https://assignxperts.example.com/assignx  # [REPLACE WITH REAL PRODUCT URL]
+tagline: Managed freelance execution platform (AssignX for clients, DoLancer for vetted specialists) with dedicated Supervisors, QA, and GeM government contracts.
+website_url: https://assignx.in
+portfolio_url: https://dolancer.in
 calendar_url: ""  # Sprint 0: paste the real booking link (writers never invent one)
 sender_names: []  # Sprint 0: names writers may sign with, e.g. ["Asha", "Ravi"]
 target_regions:
+  - India
   - America
   - Canada
   - Europe
   - Australia
   - UK
-  - India (GeM Portal / Govt. Contracts)
 revenue_model:
-  - AssignX B2B SaaS / Enterprise Licensing (via AssignXperts)
-  - Custom deployment / annual contracts (including GeM Portal & Govt. Tenders)
+  - AssignX Managed Project Execution (clients pay for supervisor-managed, QA-verified delivery)
+  - DoLancer Vetted Specialist Network (pre-scoped fixed-payout projects, automated INR payouts)
+  - GeM Portal & Government IT/Software Contracts
 active_pillars:
   - pillar4_outbound
 
 service_lines:
-  - id: assignx_core
-    name: AssignX Platform (AssignXperts)
-    billing_model: SaaS / Enterprise Subscription
-    description: Flagship AssignX product built by AssignXperts for Pillar 4 multi-segment outbound, workflow assignment, and operational efficiency. [CUSTOMIZE EXACT FEATURES]
+  - id: assignx_managed
+    name: AssignX Managed Freelance Delivery
+    billing_model: Fixed-Scope Managed Project / Retainer
+    description: Clients post software, design, content, or operations projects on AssignX and get a dedicated Coordinator/Supervisor who scopes the work, assigns vetted specialists (DoLancer doers), enforces QA & deadlines, and handles delivery with an anonymity barrier.
     keywords:
+      - reliable freelance agency
+      - tired of flaky freelancers
+      - need vetted developer
+      - project manager for freelance work
+      - managed outsourcing
       - assignx
-      - workflow automation
-      - task assignment
-      - b2b operations
-      - team delegation
+  - id: dolancer_doers
+    name: DoLancer Specialist Network (Doers)
+    billing_model: Pre-Scoped Fixed-Payout Projects (INR)
+    description: Vetted specialists ("doers") receive pre-scoped, fixed-payout projects directly from a supervisor inside a managed workspace—no client-chasing, no bidding wars, clear briefs, and automated INR payouts with Section 194J TDS transparency.
+    keywords:
+      - need freelancing work
+      - want remote work
+      - need part-time earning
+      - tired of upwork connects
+      - freelance work without bidding
+      - dolancer
   - id: gem_contracts
     name: GeM Portal & Government Procurement
     billing_model: Tender / Annual Contract
@@ -42,16 +55,26 @@ service_lines:
       - annual maintenance bid
 
 icps:
-  - id: ax_icp_b2b_ops
-    name: Mid-Market Operations & Team Leaders [CUSTOMIZE]
-    regions: [America, Canada, Europe, Australia, UK]
+  - id: ax_icp_clients
+    name: Founders & Businesses Burned by Unreliable Freelancers
+    regions: [India, America, Canada, Europe, Australia, UK]
     pain_points:
-      - Manual assignment bottlenecks across distributed teams
-      - Fragmented tracking and SLA slippage
-    offer: AssignX streamlined assignment & execution intelligence
+      - Freelancers disappearing mid-project or missing deadlines
+      - Spending hours interviewing and managing freelancers on Upwork/Fiverr
+    offer: AssignX supervised delivery—vetted specialists, dedicated Coordinator, QA-checked milestones
     buying_signals:
-      - Rapid headcount growth or multi-team operations hiring
-      - Searching for assignment, SLA tracking, or delegation tooling
+      - Asking how to hire reliable developers/designers without Upwork headaches
+      - Complaining about missed freelancer deadlines or poor quality
+  - id: ax_icp_doers
+    name: Skilled Freelancers & Part-Time Specialists (DoLancer)
+    regions: [India]
+    pain_points:
+      - Wasting money on Upwork connects or bidding wars with zero replies
+      - Chasing clients for scope clarity and delayed payments
+    offer: DoLancer pre-scoped fixed-payout projects assigned by supervisors with automated INR payouts
+    buying_signals:
+      - Looking for genuine remote/freelance work or part-time earning without bidding scams
+      - Asking for alternatives to Upwork/Fiverr in India
   - id: ax_icp_govt
     name: GeM Portal & Public Sector Procurement Teams
     regions: [India]
@@ -62,25 +85,25 @@ icps:
       - Published GeM tenders matching software/platform/AMC codes
 
 case_studies:
-  - id: ax_cs_outbound_template
-    title: Multi-Team Workflow Acceleration [CUSTOMIZE WITH REAL ASSIGNX METRIC]
-    service_line: assignx_core
-    client_archetype: Distributed operations team
-    problem: High coordination overhead and missed SLAs across recurring client deliverables.
-    solution: Deployed AssignX structured assignment rules and automated escalation triggers.
-    outcome_metric: Reduced manual coordination time and improved on-time SLA completion.
-    tags: [assignx, operations, automation, workflow, sla]
+  - id: ax_cs_supervised_delivery
+    title: Supervisor-Managed Delivery via AssignX & DoLancer [CUSTOMIZE METRICS]
+    service_line: assignx_managed
+    client_archetype: Growing startup & agency teams
+    problem: Missed deadlines and high management overhead when hiring unvetted solo freelancers.
+    solution: Scoped deliverables through an AssignX Coordinator and matched vetted DoLancer specialists with QA gates.
+    outcome_metric: Eliminated client-management friction and delivered pre-scoped milestones on schedule.
+    tags: [assignx, dolancer, supervisor, freelance, qa, outsourcing]
     approved_for_public: false
 
 brand_voice:
-  persona: Consultative B2B product specialist at AssignXperts
+  persona: Helpful coordinator from AssignXperts (AssignX / DoLancer)
   tone_rules:
-    - Reference a concrete prospect observation or trigger event in the opening line
-    - Keep cold emails under 110 words and cold call briefs scannable in 15 seconds
+    - Give practical advice first before mentioning AssignX or DoLancer
+    - Keep replies under 110 words, clear and authentic
     - Never fake familiarity or invent metrics
   banned_phrases:
     - "Hope this email finds you well"
     - "Just circling back"
     - "Revolutionary AI disruptor"
-  link_policy: opt_in_only
-  cta_style: Low-friction interest check (e.g. "Open to a 90-second walkthrough video?")
+  link_policy: no_unsolicited_links
+  cta_style: Low-friction helpful question (e.g. "Happy to share how we structure pre-scoped projects if helpful.")

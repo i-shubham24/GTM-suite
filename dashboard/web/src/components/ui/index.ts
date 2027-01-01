@@ -72,6 +72,9 @@ export type { PreviewCardProps } from "./PreviewCard";
 export { default as RowCard } from "./RowCard";
 export type { RowCardProps } from "./RowCard";
 
+export { default as SelectField } from "./SelectField";
+export type { SelectFieldProps, SelectOption } from "./SelectField";
+
 export { default as StatusPill } from "./StatusPill";
 export type { StatusPillProps, StatusTone } from "./StatusPill";
 
