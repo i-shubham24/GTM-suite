@@ -580,11 +580,25 @@ export default function AdminDashboard() {
 
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex h-11 items-center gap-2 rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-4">
-                <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--gtm-muted)]" />
+                <button
+                  type="button"
+                  aria-label="Search queue"
+                  onClick={() => {
+                    if (domain !== "inbox") selectDomain("inbox", "pending");
+                  }}
+                  className="shrink-0 text-[var(--gtm-muted)] hover:text-[var(--gtm-ink)]"
+                >
+                  <Search aria-hidden="true" className="h-4 w-4" />
+                </button>
                 <span className="sr-only">Search the queue</span>
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && domain !== "inbox") {
+                      selectDomain("inbox", "pending");
+                    }
+                  }}
                   placeholder="Search queue"
                   className="w-28 bg-transparent text-sm text-[var(--gtm-ink)] placeholder:text-[var(--gtm-muted)] focus:outline-none sm:w-40"
                 />

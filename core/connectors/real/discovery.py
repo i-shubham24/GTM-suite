@@ -142,8 +142,12 @@ class WebSearchRealConnector(BaseConnector):
     category = "discovery"
 
     def __init__(self, brave_key: str = "", tavily_key: str = "") -> None:
-        self.brave_key = brave_key
-        self.tavily_key = tavily_key
+        if brave_key.strip().startswith("tvly-") and not tavily_key:
+            self.brave_key = ""
+            self.tavily_key = brave_key.strip()
+        else:
+            self.brave_key = brave_key
+            self.tavily_key = tavily_key
 
     def health(self) -> ConnectorHealth:
         env = ["BRAVE_SEARCH_API_KEY"]
