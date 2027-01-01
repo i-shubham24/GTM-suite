@@ -1,10 +1,35 @@
+# GTM Suite production stack.
+# Oracle + Cloudflare Tunnel (run from deploy/):  docker compose --env-file ../.env -f docker-compose.yml -f docker-compose.oracle.yml up -d --build
+# Required in ../.env: POSTGRES_PASSWORD, APP_DOMAIN, DASHBOARD_ADMIN_PASSWORD, SESSION_SECRET
+# (the API refuses to start with unsafe values, see core/config.py production_problems).
+# The project name keeps this stack separate from other stacks on the same VM (e.g. the SEO tool).
+name: gtm-suite
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app-env: &app-env
+  ENVIRONMENT: production
+  AUTH_ENABLED: "true"
+  APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required (e.g. gtm.example.com)}
+  ALLOWED_HOSTS: localhost,127.0.0.1,gtm-api,${APP_DOMAIN}
+  CORS_ORIGINS: https://${APP_DOMAIN}
+  # Use a letters-and-digits password (openssl rand -hex 24) so it is safe inside this URL.
+  DATABASE_URL: postgresql+psycopg://gtm:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@gtm-db:5432/gtm_suite
+
 services:
   gtm-db:
     image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: gtm_suite
       POSTGRES_USER: gtm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gtm_change_me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-128MB}", "-c", "max_connections=60", "-c", "log_min_duration_statement=1000"]
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -12,28 +37,42 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_DB:-384M}
 
   gtm-api:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - ../.env
     environment:
-      ENVIRONMENT: production
-      AUTH_ENABLED: "true"
-      ALLOWED_HOSTS: localhost,127.0.0.1,gtm-api,${APP_DOMAIN:-gtm.yourdomain.com}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://gtm:gtm_change_me@gtm-db:5432/gtm_suite}
+      <<: *app-env
+      # First boot only: "Stop all sending" starts ON until someone turns it off in Settings.
+      START_WITH_SENDING_STOPPED: "true"
     volumes:
       - ../data:/app/data
       - ../config:/app/config
     depends_on:
       gtm-db:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:8000:8000"
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).status == 200 else 1)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_API:-768M}
 
   gtm-web:
     build:
@@ -41,25 +80,41 @@ services:
       dockerfile: deploy/Dockerfile.web
       args:
         API_ORIGIN: http://gtm-api:8000
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     environment:
       API_ORIGIN: http://gtm-api:8000
+      NODE_OPTIONS: --max-old-space-size=${NODE_MEM_WEB:-320}
     depends_on:
-      - gtm-api
-    ports:
-      - "127.0.0.1:3000:3000"
-    restart: unless-stopped
+      gtm-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_WEB:-448M}
 
   gtm-worker:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.api
     command: ["python", "cli.py", "worker"]
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - ../.env
     environment:
-      ENVIRONMENT: production
+      <<: *app-env
       WORKER_ENABLED: "true"
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://gtm:gtm_change_me@gtm-db:5432/gtm_suite}
     volumes:
       - ../data:/app/data
       - ../config:/app/config
@@ -67,16 +122,24 @@ services:
       gtm-db:
         condition: service_healthy
       gtm-api:
-        condition: service_started
-    restart: unless-stopped
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_WORKER:-768M}
 
   caddy:
     image: caddy:2-alpine
-    env_file:
-      - ../.env
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
     depends_on:
-      - gtm-api
-      - gtm-web
+      gtm-api:
+        condition: service_healthy
+      gtm-web:
+        condition: service_healthy
+    # Without the Oracle overlay (plain VPS), Caddy is the public entry on 80/443.
     ports:
       - "80:80"
       - "443:443"
@@ -84,7 +147,10 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 96M
 
 volumes:
   pg_data:

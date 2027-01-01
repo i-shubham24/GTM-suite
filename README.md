@@ -79,4 +79,4 @@ Each service runs on its own. Start only the ones you need, each in its own term
 The scripts create `.venv`, `node_modules` and `.env` on first run if they're missing. To point the UI at a remote API: `API_ORIGIN=https://api.example.com make web`.
 
 ## Oracle Cloud + Cloudflare Tunnel Deployment
-See [deploy/ORACLE_CLOUDFLARE_SETUP.md](deploy/ORACLE_CLOUDFLARE_SETUP.md).
+See [docs/DEPLOY.md](docs/DEPLOY.md) for the step-by-step Oracle + Cloudflare Tunnel deploy, backups and auto-deploy.

@@ -32,3 +32,4 @@ Thumbs.db
 .pytest-tmp*/
 .npm-cache/
 .pip-cache/
+backups/

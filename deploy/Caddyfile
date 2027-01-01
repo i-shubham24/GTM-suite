@@ -1,10 +1,9 @@
-# Internal & Subdomain Router:
+# Internal router (TLS ends at the Cloudflare edge when using the tunnel):
 # - /api/*, /docs, /openapi.json -> FastAPI (gtm-api:8000)
-# - Everything else (/, /partner) -> Next.js (gtm-web:3000)
-# When running behind Cloudflare Tunnel, use `:80` (TLS terminated at Cloudflare edge).
+# - everything else (/, /partner) -> Next.js (gtm-web:3000)
 
-:80, {$APP_DOMAIN:gtm.yourdomain.com} {
-    encode gzip zstd
+:80, {$APP_DOMAIN:gtm.example.com} {
+    encode zstd gzip
 
     @backend path /api/* /docs* /redoc* /openapi.json
     handle @backend {
@@ -16,8 +15,10 @@
     }
 
     header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
         X-Content-Type-Options nosniff
         X-Frame-Options DENY
         Referrer-Policy strict-origin-when-cross-origin
+        -Server
     }
 }

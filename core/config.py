@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     auth_enabled: bool = False
     dashboard_admin_password: str = "change-me-strong-password"
     session_secret: str = "dev-insecure-session-secret-change-in-prod"
+    # On the very first production boot, start with "Stop all sending" ON; a person turns it off
+    # in Settings once each connected service passes its live check.
+    start_with_sending_stopped: bool = False
+    # Shared secret the sending tool (Instantly / n8n) puts in the X-Webhook-Secret header when it
+    # forwards outbound email replies to /api/webhooks/outbound-reply. Required in production.
+    outbound_webhook_secret: str = ""
 
     # Background Worker Scheduler
     worker_enabled: bool = False
@@ -116,6 +122,48 @@ class Settings(BaseSettings):
     @property
     def has_discord_creds(self) -> bool:
         return bool(self.discord_bot_token)
+
+
+DEFAULT_ADMIN_PASSWORD = "change-me-strong-password"
+DEFAULT_SESSION_SECRET = "dev-insecure-session-secret-change-in-prod"
+PLACEHOLDER_DB_PASSWORDS = ("gtm_change_me", "change_me", "changeme", "password")
+PLACEHOLDER_MARKERS = ("change-me", "change_me", "changeme", "replace", "example", "your-")
+
+
+def _looks_placeholder(value: str) -> bool:
+    v = (value or "").lower()
+    return any(m in v for m in PLACEHOLDER_MARKERS)
+
+
+def production_problems(settings: Settings) -> list[str]:
+    """Settings that are unsafe on a public server. Empty list = safe, or not in production."""
+    if settings.environment.strip().lower() != "production":
+        return []
+    problems: list[str] = []
+    if not settings.auth_enabled:
+        problems.append("AUTH_ENABLED must be true (otherwise anyone with the link can open the app).")
+    pw = settings.dashboard_admin_password or ""
+    if pw == DEFAULT_ADMIN_PASSWORD or len(pw) < 12 or _looks_placeholder(pw):
+        problems.append("DASHBOARD_ADMIN_PASSWORD must be changed from the default and be at least 12 characters.")
+    secret = settings.session_secret or ""
+    if secret == DEFAULT_SESSION_SECRET or len(secret) < 32 or _looks_placeholder(secret):
+        problems.append("SESSION_SECRET must be changed from the default and be at least 32 characters "
+                        "(python -c \"import secrets; print(secrets.token_urlsafe(48))\").")
+    url = settings.database_url or ""
+    if url.startswith("sqlite"):
+        problems.append("DATABASE_URL points at SQLite; production uses the Postgres service (postgresql+psycopg://...).")
+    elif any(f":{p}@" in url for p in PLACEHOLDER_DB_PASSWORDS):
+        problems.append("DATABASE_URL still uses a placeholder Postgres password; set POSTGRES_PASSWORD and DATABASE_URL.")
+    if settings.app_domain in ("", "localhost") or "yourdomain" in settings.app_domain or settings.app_domain.endswith("example.com"):
+        problems.append("APP_DOMAIN must be your real domain (e.g. gtm.example.com).")
+    return problems
+
+
+def assert_production_safe(settings: Settings | None = None) -> None:
+    """Refuse to start a production server with unsafe settings."""
+    problems = production_problems(settings or get_settings())
+    if problems:
+        raise RuntimeError("Refusing to start in production with unsafe settings:\n- " + "\n- ".join(problems))
 
 
 @lru_cache

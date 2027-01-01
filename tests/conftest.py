@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import get_settings
@@ -28,16 +29,30 @@ def _never_read_local_env(monkeypatch: pytest.MonkeyPatch) -> Generator[None, No
     get_settings.cache_clear()
 
 
+# Set TEST_DATABASE_URL (e.g. postgresql+psycopg://gtm:gtm@localhost:5432/gtm_test) to run every
+# isolated_db test on Postgres, as CI does. Each test starts from an empty public schema.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
+
+
+def _fresh_engine(tmp_path: Path):
+    if TEST_DATABASE_URL:
+        eng = create_engine(TEST_DATABASE_URL, future=True)
+        with eng.begin() as conn:
+            conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
+        return TEST_DATABASE_URL, eng
+    db_url = f"sqlite:///{(tmp_path / 'test_gtm.db').as_posix()}"
+    return db_url, create_engine(db_url, connect_args={"check_same_thread": False}, future=True)
+
+
 @pytest.fixture()
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Session, None, None]:
-    db_file = tmp_path / "test_gtm.db"
-    db_url = f"sqlite:///{db_file.as_posix()}"
+    db_url, eng = _fresh_engine(tmp_path)
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("LLM_MODE", "mock")
     monkeypatch.setenv("AUTH_ENABLED", "false")
     get_settings.cache_clear()
 
-    eng = create_engine(db_url, connect_args={"check_same_thread": False}, future=True)
     init_db(target_engine=eng, seed_defaults=True)
     factory = sessionmaker(bind=eng, autoflush=False, autocommit=False, expire_on_commit=False)
     with factory() as session:

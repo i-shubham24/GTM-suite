@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from core.ai.runner import HelperRunner
+from core.config import get_settings
 from core.crm.webhooks import process_calcom_booking, verify_calcom_signature
 from core.db.connection import get_db
 from core.db.models import CRMDeal, SuppressionEntry
@@ -85,9 +87,30 @@ async def calcom_booking_webhook(
     }
 
 
+def _check_outbound_secret(given: str | None) -> None:
+    """Shared-secret check for the outbound reply webhook.
+
+    With OUTBOUND_WEBHOOK_SECRET set, the header must match (constant-time compare).
+    Without it, the webhook is refused in production and allowed only in local development.
+    """
+    settings = get_settings()
+    expected = settings.outbound_webhook_secret.strip()
+    if not expected:
+        if settings.environment.strip().lower() == "production":
+            raise HTTPException(status_code=503, detail="Outbound reply webhook is disabled: set OUTBOUND_WEBHOOK_SECRET.")
+        return
+    if not given or not hmac.compare_digest(given.strip(), expected):
+        raise HTTPException(status_code=401, detail="Bad or missing X-Webhook-Secret header.")
+
+
 @router.post("/outbound-reply")
-def outbound_reply_webhook(payload: OutboundReplyWebhookIn, db: Session = Depends(get_db)) -> dict[str, Any]:
+def outbound_reply_webhook(
+    payload: OutboundReplyWebhookIn,
+    db: Session = Depends(get_db),
+    x_webhook_secret: str | None = Header(default=None),
+) -> dict[str, Any]:
     """Classify an outbound email reply and enforce instant unsubscribe suppression or CRM deal promotion."""
+    _check_outbound_secret(x_webhook_secret)
     from pillars.outbound.outbound_flow.replies import handle_outbound_reply
 
     res = handle_outbound_reply(

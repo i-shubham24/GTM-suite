@@ -1,0 +1,22 @@
+# Keep the Docker build context small and free of secrets.
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+.venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/.next
+dashboard/web/tsconfig.tsbuildinfo
+video_service/out
+data
+backups
+tests
+docs
+.pytest-tmp*
+.ruff_cache
+.pip-cache
+.npm-cache

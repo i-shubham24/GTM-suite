@@ -113,6 +113,9 @@ def main() -> int:
         return 0
 
     if args.command == "worker":
+        from core.config import assert_production_safe
+
+        assert_production_safe()
         worker = GTMWorker(interval_minutes=args.interval, include_fixtures=args.fixtures)
         if args.once:
             print(worker.run_once())

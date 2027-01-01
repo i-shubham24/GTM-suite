@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from core.config import get_settings
+from core.config import assert_production_safe, get_settings
 from core.db.connection import init_db
 from dashboard.api.auth import auth_router
 from dashboard.api.routes.accuracy import router as accuracy_router
@@ -41,7 +41,15 @@ from dashboard.api.routes.team import router as team_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    assert_production_safe(settings)
     init_db()
+    if settings.start_with_sending_stopped:
+        from core.db.connection import SessionLocal
+        from core.workflow.accuracy import ensure_first_boot_stop
+
+        with SessionLocal() as db:
+            ensure_first_boot_stop(db)
     yield
 
 

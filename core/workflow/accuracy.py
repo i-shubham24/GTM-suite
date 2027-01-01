@@ -187,6 +187,23 @@ def set_workflow_pause(db: Session, *, client_id: str, workflow: str, paused: bo
     return {"client_id": cid, "workflow": workflow, "paused": bool(paused)}
 
 
+def ensure_first_boot_stop(db: Session) -> bool:
+    """First production boot: turn "Stop all sending" on if the switch has never been set.
+
+    Returns True when it switched sending off. Later boots never touch it, so a person's
+    decision (on or off) always stands.
+    """
+    if _flag(db, GLOBAL_SCOPE, STOP_ALL_FLAG) is not None:
+        return False
+    set_stop_all_sending(
+        db,
+        active=True,
+        reason="First boot: turn sending on in Settings once each connected service passes its live check.",
+        set_by="system",
+    )
+    return True
+
+
 def get_controls(db: Session, client_id: str) -> dict[str, Any]:
     from core.jobs.runner import WORKFLOW_PILLARS
 
