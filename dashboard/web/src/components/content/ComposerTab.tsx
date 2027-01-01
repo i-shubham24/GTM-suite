@@ -10,6 +10,7 @@ import {
   ModalForm,
   Panel,
   PreviewCard,
+  SelectField,
   StatusPill,
   TextField,
   type ComposerAccount,
@@ -34,6 +35,7 @@ export interface ComposerSeed {
   video?: VideoBuild | null;
   post?: WrittenPost | null;
   schedule?: ScheduleItem | null;
+  planItem?: { day: string; platform: string; topic: string; caption: string } | null;
 }
 
 interface Props {
@@ -117,6 +119,33 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
   }, [load, refreshKey]);
 
   useEffect(() => {
+    if (seed) return;
+    try {
+      const raw = window.sessionStorage.getItem(`gtm_composer_${clientId}`);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { title?: string; text?: string; thread?: string[]; variants?: Record<string, string>; tagsText?: string };
+      if (saved.title !== undefined) setTitle(saved.title);
+      if (saved.text !== undefined) setText(saved.text);
+      if (Array.isArray(saved.thread)) setThread(saved.thread);
+      if (saved.variants) setVariants(saved.variants);
+      if (saved.tagsText !== undefined) setTagsText(saved.tagsText);
+    } catch {
+      // ignore storage errors
+    }
+  }, [clientId, seed]);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        `gtm_composer_${clientId}`,
+        JSON.stringify({ title, text, thread, variants, tagsText }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [clientId, title, text, thread, variants, tagsText]);
+
+  useEffect(() => {
     if (!writeTopicId && topics.length > 0) {
       const picked = topics.find((t) => t.status === "picked") ?? topics[0];
       setWriteTopicId(String(picked.id));
@@ -156,6 +185,15 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
       setText(seed.script.script_text);
       setSourceDraftId(seed.script.id);
       setRenderJobId(seed.video?.id ?? null);
+      return;
+    }
+    if (seed.planItem) {
+      setScheduleId(null);
+      setTitle(`${seed.planItem.day}: ${seed.planItem.topic}`);
+      setText(seed.planItem.caption);
+      setVariants({ [seed.planItem.platform]: seed.planItem.caption });
+      setThread([]);
+      setRenderJobId(null);
       return;
     }
     if (seed.topic) {
@@ -300,7 +338,8 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
   };
 
   const textForPlatform = (platform: string) => {
-    const base = variants[platform]?.trim() ? variants[platform] : text;
+    const joined = thread.length > 0 ? [text, ...thread].filter((b) => b.trim()).join("\n\n---\n\n") : text;
+    const base = variants[platform]?.trim() ? variants[platform] : joined;
     if (tags.length === 0) return base;
     const tagLine = tags.map((t) => `#${t}`).join(" ");
     return base ? `${base}\n\n${tagLine}` : tagLine;
@@ -315,26 +354,26 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
         subtitle="Generate a LinkedIn post, X thread, Facebook post, or Carousel slides from a topic, then edit in the Composer."
       >
         <div className="grid gap-3 md:grid-cols-[1fr_200px_auto] md:items-end">
-          <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-            Topic
-            <select className={`${SELECT_CLASS} mt-1.5`} value={writeTopicId} onChange={(e) => setWriteTopicId(e.target.value)}>
-              <option value="">Select a topic...</option>
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.topic}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-            Post format
-            <select className={`${SELECT_CLASS} mt-1.5`} value={writeKind} onChange={(e) => setWriteKind(e.target.value)}>
-              <option value="linkedin_post">LinkedIn post</option>
-              <option value="x_thread">X thread</option>
-              <option value="carousel">Carousel slides</option>
-              <option value="facebook_post">Facebook post</option>
-            </select>
-          </label>
+          <SelectField
+            label="Topic"
+            value={writeTopicId}
+            onChange={setWriteTopicId}
+            options={[
+              { value: "", label: "Select a topic..." },
+              ...topics.map((t) => ({ value: String(t.id), label: t.topic })),
+            ]}
+          />
+          <SelectField
+            label="Post format"
+            value={writeKind}
+            onChange={setWriteKind}
+            options={[
+              { value: "linkedin_post", label: "LinkedIn post" },
+              { value: "x_thread", label: "X thread" },
+              { value: "carousel", label: "Carousel slides" },
+              { value: "facebook_post", label: "Facebook post" },
+            ]}
+          />
           <Button icon={Sparkles} disabled={busy || !writeTopicId} onClick={() => void handleBuildWrittenPost()}>
             Generate post into Composer
           </Button>
@@ -492,19 +531,17 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
                 onChange={(e) => setTagsText(e.target.value)}
                 placeholder="shopify, speed, ops"
               />
-              <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-                Repeat
-                <select
-                  className={`${SELECT_CLASS} mt-1.5`}
-                  value={repeat}
-                  onChange={(e) => setRepeat(e.target.value as typeof repeat)}
-                >
-                  <option value="none">One-time</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
-              </label>
+              <SelectField
+                label="Repeat"
+                value={repeat}
+                onChange={(v) => setRepeat(v as typeof repeat)}
+                options={[
+                  { value: "none", label: "One-time" },
+                  { value: "daily", label: "Daily" },
+                  { value: "weekly", label: "Weekly" },
+                  { value: "monthly", label: "Monthly" },
+                ]}
+              />
               <label className="block text-xs font-medium text-[var(--gtm-muted)]">
                 Schedule time
                 <input
@@ -592,19 +629,31 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
         }}
       >
         <div className="space-y-4">
-          <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-            Platform
-            <select className={`${SELECT_CLASS} mt-1.5`} value={newPlatform} onChange={(e) => setNewPlatform(e.target.value as ContentPlatform)}>
-              <option value="linkedin">LinkedIn</option>
-              <option value="youtube">YouTube</option>
-              <option value="instagram">Instagram</option>
-              <option value="tiktok">TikTok</option>
-              <option value="x">X</option>
-              <option value="facebook">Facebook</option>
-            </select>
-          </label>
-          <TextField label="Handle or profile URL" value={newHandle} onChange={(e) => setNewHandle(e.target.value)} placeholder="@humblesolutions" />
-          <TextField label="Display label (optional)" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Humble LinkedIn" />
+          <SelectField
+            label="Platform"
+            value={newPlatform}
+            onChange={(v) => setNewPlatform(v as ContentPlatform)}
+            options={[
+              { value: "linkedin", label: "LinkedIn" },
+              { value: "youtube", label: "YouTube" },
+              { value: "instagram", label: "Instagram" },
+              { value: "tiktok", label: "TikTok" },
+              { value: "x", label: "X" },
+              { value: "facebook", label: "Facebook" },
+            ]}
+          />
+          <TextField
+            label="Handle or profile URL"
+            value={newHandle}
+            onChange={(e) => setNewHandle(e.target.value)}
+            placeholder={clientId === "assignxperts" ? "@assignxperts" : "@yourhandle"}
+          />
+          <TextField
+            label="Display label (optional)"
+            value={newLabel}
+            onChange={(e) => setNewLabel(e.target.value)}
+            placeholder={clientId === "assignxperts" ? "AssignXperts LinkedIn" : "Company LinkedIn"}
+          />
         </div>
       </ModalForm>
 
@@ -657,7 +706,11 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
         {tgPreview?.payload ? (
           <div className="space-y-3">
             <pre className="whitespace-pre-wrap rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5 text-xs text-[var(--gtm-ink)]">
-              {tgPreview.payload.text.replace(/<[^>]+>/g, "")}
+              {tgPreview.payload.text
+                .replace(/<[^>]+>/g, "")
+                .replace(/&amp;/g, "&")
+                .replace(/&lt;/g, "<")
+                .replace(/&gt;/g, ">")}
             </pre>
             <div className="flex flex-wrap gap-2">
               {(tgPreview.payload.reply_markup?.inline_keyboard ?? []).flat().map((btn, idx) => (

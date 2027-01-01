@@ -162,12 +162,12 @@ def rank_topics(db: Session, client_id: str, *, limit: int = 10, prefer_real: bo
     candidates.sort(key=lambda c: c["score"], reverse=True)
     top = candidates[:limit]
 
-    # Replace this week's unpicked suggestions; keep picked / used topics.
+    # Replace this week's unpicked *practice/sample* suggestions; preserve picked/used AND live Tavily trends.
     existing = db.scalars(scoped_select(ContentTrend, cid)).all()
     keep_titles = set()
     for t in existing:
         md = t.metadata_json or {}
-        if md.get("week") == week and md.get("status", "suggested") == "suggested":
+        if md.get("week") == week and md.get("status", "suggested") == "suggested" and md.get("origin") != "live":
             db.delete(t)
         elif md.get("week") == week:
             keep_titles.add(t.topic.lower())
@@ -281,3 +281,119 @@ def add_topic(db: Session, client_id: str, title: str, *, channel: str = "youtub
     db.add(row)
     db.flush()
     return topic_dict(row)
+
+
+def discover_trending_topics(
+    db: Session,
+    client_id: str,
+    *,
+    niche: str = "",
+    limit: int = 6,
+    prefer_real: bool = True,
+) -> dict[str, Any]:
+    """Find live trending topics for this client via Web Search API and save as suggested topics."""
+    from core.knowledge_base import KnowledgeBase
+    from pillars.communities.communities.search import resolve_backend, search_real
+    from pillars.communities.communities.watchlists import SearchQuery
+
+    cid = require_client_id(client_id)
+    week = week_label()
+    try:
+        ent = KnowledgeBase().get_entity(cid)
+        svc_names = [s.name for s in (ent.service_lines or [])[:2] if s.name]
+        brand = ent.name
+    except Exception:
+        svc_names = []
+        brand = cid
+
+    raw_niche = (niche or "").strip()
+    queries = [f"{raw_niche} trends challenges discussions"] if raw_niche else [f"{s} hiring bottlenecks trends" for s in (svc_names or ["freelance engineering product delivery"])]
+
+    existing_titles = {
+        t.topic.strip().lower()
+        for t in db.scalars(scoped_select(ContentTrend, cid)).all()
+        if (t.metadata_json or {}).get("week") == week
+    }
+
+    warnings: list[str] = []
+    added: list[dict[str, Any]] = []
+    mode = "practice"
+    backend = resolve_backend(db, cid) if prefer_real else None
+
+    if backend and backend.mode == "real":
+        mode = "real"
+        for q_text in queries:
+            sq = SearchQuery(q=q_text, keyword=q_text, sites=[], freshness_days=30)
+            hits, w = search_real(backend, sq, limit=max(6, limit))
+            warnings.extend(w)
+            for h in hits:
+                title = _topic_title(re.sub(r"\s*[-|].*$", "", h.title or "").strip() or (h.snippet or "")[:120])
+                if not title or len(title) < 12 or title.lower() in existing_titles:
+                    continue
+                existing_titles.add(title.lower())
+                host_plat = "youtube" if "youtube.com" in h.url else "linkedin" if "linkedin.com" in h.url else "x" if ("x.com" in h.url or "twitter.com" in h.url) else "linkedin"
+                row = ContentTrend(
+                    entity_id=cid,
+                    channel=host_plat,
+                    topic=title[:256],
+                    outlier_score=8.2,
+                    source_url=h.url[:1024],
+                    metadata_json={
+                        "status": "suggested",
+                        "week": week,
+                        "evidence": [{"kind": "keyword_demand", "text": clean_copy(h.snippet or h.title)[:240], "url": h.url, "origin": "live"}],
+                        "origin": "live",
+                        "ai_mode": "none",
+                        "keyword_mode": f"live ({backend.detail})",
+                        "learned_bonus": 0.0,
+                        "performance": [],
+                    },
+                )
+                db.add(row)
+                db.flush()
+                added.append(topic_dict(row))
+                if len(added) >= limit:
+                    break
+            if len(added) >= limit:
+                break
+    else:
+        warnings.append("Web Search API is in practice mode; generated sample trending topics from your profile.")
+        seeds = [
+            f"Why {brand} teams switch from agency retainers to managed sprints",
+            f"How startups avoid freelance delivery bottlenecks in {svc_names[0] if svc_names else 'product builds'}",
+            "Supervisor-led execution vs open marketplaces: real speed & quality tradeoffs",
+        ]
+        for s in seeds[:limit]:
+            title = _topic_title(s)
+            if title.lower() in existing_titles:
+                continue
+            existing_titles.add(title.lower())
+            row = ContentTrend(
+                entity_id=cid,
+                channel="linkedin",
+                topic=title[:256],
+                outlier_score=7.4,
+                source_url="",
+                metadata_json={
+                    "status": "suggested",
+                    "week": week,
+                    "evidence": [{"kind": "operator_note", "text": "Profile-derived trend angle (connect Web Search API for live web trends)", "origin": "sample"}],
+                    "origin": "sample",
+                    "ai_mode": "none",
+                    "keyword_mode": "practice estimate",
+                    "learned_bonus": 0.0,
+                    "performance": [],
+                },
+            )
+            db.add(row)
+            db.flush()
+            added.append(topic_dict(row))
+
+    return {
+        "week": week,
+        "mode": mode,
+        "added_count": len(added),
+        "added": added,
+        "topics": list_topics(db, cid, week=week),
+        "warnings": warnings,
+    }

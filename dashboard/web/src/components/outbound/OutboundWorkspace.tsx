@@ -201,7 +201,6 @@ export default function OutboundWorkspace({ clientId, initialTab }: OutboundWork
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {isPractice && <StatusPill tone="waiting" size="sm">Practice mode</StatusPill>}
             <StatusPill tone="neutral" size="sm">Step 1: L2 | Follow-ups: L3</StatusPill>
             <Button icon={pulling ? Radar : Search} disabled={pulling || overview?.controls.paused} onClick={() => void pullLeads()}>
               {pulling ? "Pulling..." : "Pull & verify leads"}
@@ -214,11 +213,6 @@ export default function OutboundWorkspace({ clientId, initialTab }: OutboundWork
       {stopped && (
         <Notice tone="warning">
           Sending is currently stopped or paused by governance controls. Approvals can still be edited, but sending is blocked until resumed.
-        </Notice>
-      )}
-      {isPractice && (
-        <Notice>
-          Practice mode: Apollo, Email Verifier, and Instantly v2 use recorded fixtures and log sends locally without emailing external contacts. Connect real keys in Settings to go live.
         </Notice>
       )}
 

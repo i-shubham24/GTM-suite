@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Play, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Avatar, Button, cx, FOCUS_RING, MOTION, OBSIDIAN_FILL, Panel, StatusPill } from "@/components/ui";
 
 interface HitlGovernanceBarProps {
@@ -127,9 +127,6 @@ export default function HitlGovernanceBar({
             className={busy ? "[&>svg]:animate-spin" : undefined}
           >
             Go ahead (live scan)
-          </Button>
-          <Button variant="secondary" icon={Play} disabled={busy} onClick={onRunDemoScan}>
-            Run with sample data
           </Button>
           <Button variant="ghost" onClick={onOpenCapture}>
             Capture a thread by hand

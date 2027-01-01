@@ -10,6 +10,7 @@ fact check result.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -86,7 +87,15 @@ def spoken_text(hooks: list[str], beats: list[dict[str, Any]]) -> str:
 
 def score_hooks(db: Session, cid: str, hooks: list[str], *, prefer_real: bool) -> tuple[list[dict[str, Any]], str, str]:
     out, ai_mode, _w = HelperRunner(db, cid).run_with_meta("hook_checker", {"hooks": hooks, "title": hooks[0] if hooks else ""}, prefer_real=prefer_real)
-    scores = [{"hook": str(h.get("hook", "")), "score": int(h.get("score", 0) or 0), "reason": str(h.get("reason", ""))} for h in out.get("hook_scores") or []]
+    scores = [
+        {
+            "hook": str(h.get("hook") or (hooks[idx] if idx < len(hooks) else "")),
+            "score": int(h.get("score") or 5),
+            "reason": str(h.get("reason") or ""),
+        }
+        for idx, h in enumerate(out.get("hook_scores") or [])
+        if str(h.get("hook") or (hooks[idx] if idx < len(hooks) else "")).strip()
+    ]
     if not scores:
         scores = [{"hook": h, "score": 5, "reason": "Not scored."} for h in hooks]
     best = max(scores, key=lambda s: s["score"])["hook"] if scores else ""
@@ -135,18 +144,67 @@ def write_script(db: Session, client_id: str, topic_id: int, *, channel: str = "
         raise ValueError("Scripts are for video formats (short_video or long_video). Use Written posts for text.")
     md = topic.metadata_json or {}
     evidence = md.get("evidence", [])
+    clean_evidence = [
+        re.sub(r"\s*\(\d+(?:\.\d+)?x\s+median\)", "", str(e.get("text", ""))).strip()
+        for e in evidence
+        if e.get("kind") != "keyword_demand" and str(e.get("text", "")).strip()
+    ]
     _facts, service = _profile(cid)
     opp = _ensure_opportunity(db, cid, topic)
 
     out, ai_mode, warnings = HelperRunner(db, cid).run_with_meta(
         "script_writer",
-        {"title": topic.topic, "topic": topic.topic, "channel": channel, "format_type": fmt, "beat_plan": [f"{s}-{e}s {r}" for s, e, r in BEATS[fmt]],
-         "evidence": [e.get("text", "") for e in evidence][:5], "fix_note": note[:500], "rules": "Three hooks. Timed beats. No em dashes. No numbers or claims that are not in the Business Profile."},
+        {
+            "title": topic.topic,
+            "topic": topic.topic,
+            "channel": channel,
+            "format_type": fmt,
+            "beat_plan": [f"{s}-{e}s {r}" for s, e, r in BEATS[fmt]],
+            "evidence": clean_evidence[:5],
+            "fix_note": note[:500],
+            "rules": "Three hooks. Timed beats. No em dashes. No numbers, multipliers, or claims that are not in the Business Profile.",
+        },
         prefer_real=prefer_real,
     )
     items = [i for i in out.get("items") or [] if isinstance(i, dict)]
-    hooks = [clean_copy(str(i.get("hook"))) for i in items if i.get("hook")][:3]
-    beats = [{"start": int(i.get("start", 0)), "end": int(i.get("end", 0)), "role": str(i.get("role", "beat")), "text": clean_copy(str(i.get("text", ""))), "visual": str(i.get("visual", ""))} for i in items if i.get("text") and "start" in i]
+    explicit_hooks = [clean_copy(str(h)) for h in (out.get("hooks") or []) if str(h).strip()]
+    hooks = (explicit_hooks or [clean_copy(str(i.get("hook"))) for i in items if i.get("hook")])[:3]
+    beats: list[dict[str, Any]] = []
+    for idx, i in enumerate(items):
+        txt = clean_copy(str(i.get("text") or i.get("beat") or ""))
+        if not txt:
+            continue
+        vis = clean_copy(str(i.get("visual") or i.get("on_screen") or ""))
+        role = str(i.get("role") or (BEATS[fmt][idx][2] if idx < len(BEATS[fmt]) else "beat"))
+        if "start" in i:
+            st, en = int(i.get("start", 0)), int(i.get("end", 0))
+        else:
+            m = re.match(r"^\s*(\d+)\s*[-to]+\s*(\d+)", str(i.get("t") or ""))
+            if m:
+                st, en = int(m.group(1)), int(m.group(2))
+            elif idx < len(BEATS[fmt]):
+                st, en = BEATS[fmt][idx][0], BEATS[fmt][idx][1]
+            else:
+                st, en = idx * 10, (idx + 1) * 10
+        beats.append({"start": st, "end": en, "role": role, "text": txt, "visual": vis})
+
+    if ai_mode == "real" and beats:
+        # script_writer often returns beats without an explicit 3-hook list; complete the 3 hooks cleanly.
+        topic_short = clean_copy(topic.topic).rstrip("?.! ")
+        candidates = hooks + [
+            beats[0]["text"],
+            f"Why {topic_short[0].lower() + topic_short[1:] if len(topic_short) > 1 else topic_short} breaks down for growing teams",
+            f"Stop guessing on {topic_short.lower()[:70]}: try this 3-step fix",
+        ]
+        dedup: list[str] = []
+        for h in candidates:
+            hc = clean_copy(h)
+            if hc and hc not in dedup:
+                dedup.append(hc)
+            if len(dedup) == 3:
+                break
+        hooks = dedup
+
     if len(hooks) < 3 or not beats:
         hooks, beats = practice_script(topic.topic, evidence, service, fmt)
         ai_mode = "practice" if ai_mode != "real" or not items else ai_mode
@@ -155,7 +213,7 @@ def write_script(db: Session, client_id: str, topic_id: int, *, channel: str = "
         hooks = [best] + [h for h in hooks if h != best]
         beats[0]["text"] = best
     text = spoken_text(hooks, beats)
-    fc = fact_check(db, cid, text, "\n".join(e.get("text", "") for e in evidence), prefer_real=prefer_real)
+    fc = fact_check(db, cid, text, "\n".join(clean_evidence), prefer_real=prefer_real)
     draft = DraftRecord(
         client_id=cid, opportunity_id=opp.id, pillar=PILLAR, kind="script", text=text, versions_json=[text], ai_mode=ai_mode,
         checks_passed_json={"topic_id": topic.id, "topic": topic.topic, "channel": channel, "format_type": fmt, "hooks": hooks, "hook_scores": scores, "best_hook": hooks[0],

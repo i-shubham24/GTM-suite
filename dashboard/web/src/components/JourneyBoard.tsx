@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Radar, Upload } from "lucide-react";
+import { Plus, Radar } from "lucide-react";
 import type { DomainId } from "@/lib/navigation";
 import {
   IconCircleButton,
@@ -46,7 +46,7 @@ export default function JourneyBoard({
   dealsCount,
   partnersCount,
   busy,
-  onRunDemoScan,
+  onRunDemoScan: _onRunDemoScan,
   onRunLiveScan,
   onOpenCapture,
   onNavigate,
@@ -55,7 +55,6 @@ export default function JourneyBoard({
 
   const actionTiles = [
     { id: "approve", label: "Open inbox", onClick: () => onNavigate("inbox", "queue") },
-    { id: "demo", label: "Load sample data", onClick: onRunDemoScan },
     { id: "capture", label: "Communities", onClick: () => onNavigate("qa_websites", "capture") },
     { id: "content", label: "Content", onClick: () => onNavigate("content", "miner") },
     { id: "outbound", label: "Outbound", onClick: () => onNavigate("outbound", "scraping") },
@@ -196,7 +195,6 @@ export default function JourneyBoard({
       actions={
         <>
           <IconCircleButton icon={Plus} label="Capture a thread" onClick={onOpenCapture} />
-          <IconCircleButton icon={Upload} label="Load sample data" disabled={busy} onClick={onRunDemoScan} />
           <IconCircleButton icon={Radar} label="Check live sources now" disabled={busy} onClick={onRunLiveScan} />
         </>
       }

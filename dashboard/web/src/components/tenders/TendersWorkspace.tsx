@@ -214,11 +214,6 @@ export default function TendersWorkspace({ clientId, initialTab }: TendersWorksp
 
       {error && <Notice tone="warning">{error}</Notice>}
       {overview && !overview.active && <Notice tone="warning">{overview.inactive_reason}</Notice>}
-      {gemPractice && (
-        <Notice>
-          Practice mode: {overview?.sources.gem.detail} CPPP is always practice for now. Sample bids use real bid number formats but are not live tenders.
-        </Notice>
-      )}
       {showSettings && overview && <SettingsCard overview={overview} clientId={clientId} toast={push} onSaved={refresh} />}
 
       <div className="overflow-x-auto pb-1">

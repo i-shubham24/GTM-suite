@@ -264,11 +264,6 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
       />
 
       {error && <Notice tone="warning">{error}</Notice>}
-      {overview?.sources.freelancer.mode === "practice" && (
-        <Notice>
-          Practice mode: Freelancer.com and job boards are using recorded sample jobs. Connect Freelancer.com in Settings to pull live projects, or forward Upwork and Fiverr alert emails to Gmail.
-        </Notice>
-      )}
 
       <div className="overflow-x-auto pb-1">
         <PillTabs label="Freelance jobs sections" idBase="jobs" active={tab} onChange={(id) => setTab(id as JobsTabId)} tabs={tabs} />

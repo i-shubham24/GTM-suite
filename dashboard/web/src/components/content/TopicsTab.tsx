@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, FileText, Plus, Sparkles, Video, X } from "lucide-react";
-import { Button, EmptyState, ModalForm, Panel, PillTabs, StatusPill, TextField } from "@/components/ui";
+import { Check, FileText, Plus, Search, Sparkles, Video, X } from "lucide-react";
+import { Button, EmptyState, ModalForm, Panel, PillTabs, SelectField, StatusPill, TextField } from "@/components/ui";
 import contentApi, { type ContentTopic } from "./contentApi";
-import { errorText, Notice, PlatformAvatar, ScorePill, SELECT_CLASS, TruthChips, type PushToast } from "./shared";
+import { errorText, Notice, PlatformAvatar, ScorePill, TruthChips, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -32,6 +32,7 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
   const [newTitle, setNewTitle] = useState("");
   const [newChannel, setNewChannel] = useState("youtube");
   const [newNote, setNewNote] = useState("");
+  const [trendNiche, setTrendNiche] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -79,6 +80,26 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
       onChanged();
     } catch (e) {
       toast({ title: "Could not pick topics", message: errorText(e), tone: "waiting" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const findTrending = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await contentApi.discoverTrending(clientId, { niche: trendNiche.trim(), limit: 6 });
+      setTopics(res.topics);
+      toast({
+        title: `Found ${res.added_count} trending topic(s)`,
+        message: res.mode === "real" ? "Live web search added fresh ideas." : res.warnings[0] || "Practice topics added.",
+        tone: res.mode === "real" ? "done" : "waiting",
+      });
+      onChanged();
+    } catch (e) {
+      setError(errorText(e));
+      toast({ title: "Trend search failed", message: errorText(e), tone: "waiting" });
     } finally {
       setBusy(false);
     }
@@ -159,6 +180,20 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
       }
     >
       {error && <Notice tone="warning">{error}</Notice>}
+
+      <div className="mb-4 flex flex-wrap items-end gap-2 rounded-[22px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
+        <div className="min-w-[220px] flex-1">
+          <TextField
+            label="Find trending topics on the web (optional niche or keyword)"
+            value={trendNiche}
+            onChange={(e) => setTrendNiche(e.target.value)}
+            placeholder="e.g. freelance product engineering, AI agency delivery, startup hiring"
+          />
+        </div>
+        <Button size="sm" variant="secondary" icon={Search} disabled={busy} onClick={() => void findTrending()}>
+          {busy ? "Searching..." : "Find trending topics"}
+        </Button>
+      </div>
 
       {topics && filtered.length === 0 ? (
         <EmptyState
@@ -271,17 +306,19 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Why Shopify checkouts slow down after adding upsell apps"
           />
-          <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-            Primary channel
-            <select className={`${SELECT_CLASS} mt-1.5`} value={newChannel} onChange={(e) => setNewChannel(e.target.value)}>
-              <option value="youtube">YouTube</option>
-              <option value="tiktok">TikTok</option>
-              <option value="instagram">Instagram</option>
-              <option value="linkedin">LinkedIn</option>
-              <option value="x">X</option>
-              <option value="facebook">Facebook</option>
-            </select>
-          </label>
+          <SelectField
+            label="Primary channel"
+            value={newChannel}
+            onChange={setNewChannel}
+            options={[
+              { value: "youtube", label: "YouTube" },
+              { value: "tiktok", label: "TikTok" },
+              { value: "instagram", label: "Instagram" },
+              { value: "linkedin", label: "LinkedIn" },
+              { value: "x", label: "X" },
+              { value: "facebook", label: "Facebook" },
+            ]}
+          />
           <TextField
             label="Context or evidence note"
             multiline

@@ -190,11 +190,13 @@ def _fetch_for_competitor(db: Session, cid: str, comp: ContentCompetitor, *, use
                 return yt.fetch_channel_videos_api(conn.api_key, comp.profile_url or comp.profile_handle, limit=MEDIAN_WINDOW), "live", warnings
             except yt.YouTubeReadError as exc:
                 warnings.append(f"{comp.profile_handle}: {exc}")
-        if use_rss and yt.channel_id_from(comp.profile_url):
-            try:
-                return yt.fetch_channel_videos_rss(comp.profile_url), "live", warnings
-            except yt.YouTubeReadError as exc:
-                warnings.append(f"{comp.profile_handle}: {exc}")
+        if use_rss:
+            target_ref = comp.profile_url or comp.profile_handle
+            if yt.channel_id_from(target_ref) or yt.handle_from(target_ref):
+                try:
+                    return yt.fetch_channel_videos_rss(target_ref), "live", warnings
+                except yt.YouTubeReadError as exc:
+                    warnings.append(f"{comp.profile_handle}: {exc}")
         practice = conn if not isinstance(conn, YouTubeRealConnector) else None
         if practice is None:
             from core.connectors.practice.client import PracticeConnector
@@ -369,3 +371,177 @@ def add_practice_competitors(db: Session, client_id: str) -> list[dict[str, Any]
         row = add_competitor(db, cid, {"platform": "youtube", "profile_handle": ch.get("profile_handle"), "profile_url": ch.get("profile_url", ""), "notes": "Practice channel (recorded stats)"})
         added.append(competitor_dict(row))
     return added
+
+
+_SUGGEST_SITES: dict[str, list[str]] = {
+    "youtube": ["youtube.com"],
+    "x": ["x.com"],
+    "linkedin": ["linkedin.com"],
+    "instagram": ["instagram.com"],
+    "tiktok": ["tiktok.com"],
+}
+
+
+def _resolve_youtube_oembed(url: str) -> tuple[str, str, str]:
+    """Turn a YouTube watch/shorts URL into (handle_or_url_slug, author_url, author_name) via free oEmbed."""
+    try:
+        import urllib.parse
+        import httpx
+
+        api_url = "https://www.youtube.com/oembed?url=" + urllib.parse.quote(url, safe="") + "&format=json"
+        with httpx.Client(timeout=3.5, follow_redirects=True) as client:
+            resp = client.get(api_url)
+            if resp.status_code != 200:
+                return "", "", ""
+            data = resp.json()
+            author_url = str(data.get("author_url") or "").strip()
+            author_name = str(data.get("author_name") or "").strip()
+            if "@" in author_url:
+                return "@" + author_url.split("@", 1)[1].strip("/"), author_url, author_name
+            if "/channel/" in author_url:
+                cid_part = author_url.split("/channel/", 1)[1].strip("/")
+                return cid_part, author_url, author_name
+    except Exception:  # noqa: BLE001
+        return "", "", ""
+    return "", "", ""
+
+
+def _extract_handle_and_url(platform: str, url: str, title: str, snippet: str = "") -> tuple[str, str]:
+    u = (url or "").strip()
+    if platform == "youtube":
+        m = re.search(r"(https?://(?:www\.)?youtube\.com/@[A-Za-z0-9._-]+)", u)
+        if m:
+            h = "@" + m.group(1).split("@", 1)[1]
+            return h, m.group(1)
+        m2 = re.search(r"(https?://(?:www\.)?youtube\.com/channel/(UC[0-9A-Za-z_-]{22}))", u)
+        if m2:
+            return m2.group(2), m2.group(1)
+        if "/watch" in u or "/shorts/" in u:
+            h, auth_url, _ = _resolve_youtube_oembed(u)
+            if h:
+                return h, auth_url
+        return "", ""
+    if platform == "x":
+        m = re.search(r"https?://(?:www\.)?(?:x|twitter)\.com/([A-Za-z0-9_]{2,30})(?:/|$)", u)
+        if m and m.group(1).lower() not in ("home", "explore", "search", "i", "intent"):
+            return f"@{m.group(1)}", f"https://x.com/{m.group(1)}"
+        return "", ""
+    if platform == "linkedin":
+        m = re.search(r"(https?://(?:www\.)?linkedin\.com/(?:in|company)/[A-Za-z0-9_-]+)", u)
+        if m:
+            slug = m.group(1).rstrip("/").rsplit("/", 1)[-1]
+            return slug, m.group(1)
+        mp = re.search(r"https?://(?:www\.)?linkedin\.com/posts/([A-Za-z0-9-]+?)_", u)
+        if mp:
+            slug = mp.group(1)
+            return slug, f"https://www.linkedin.com/in/{slug}"
+        return "", ""
+    if platform == "instagram":
+        m = re.search(r"https?://(?:www\.)?instagram\.com/([A-Za-z0-9._]{2,30})(?:/|$)", u)
+        if m and m.group(1).lower() not in ("p", "reel", "reels", "explore", "stories", "popular", "accounts", "about", "directory"):
+            return f"@{m.group(1)}", f"https://www.instagram.com/{m.group(1)}"
+        mh = re.search(r"@([A-Za-z0-9._]{2,30})", f"{title} {snippet}")
+        if mh and mh.group(1).lower() not in ("popular", "instagram"):
+            return f"@{mh.group(1)}", f"https://www.instagram.com/{mh.group(1)}"
+        return "", ""
+    if platform == "tiktok":
+        m = re.search(r"(https?://(?:www\.)?tiktok\.com/@[A-Za-z0-9._]+)", u)
+        if m:
+            h = "@" + m.group(1).split("@", 1)[1]
+            return h, m.group(1)
+        return "", ""
+    slug = re.sub(r"[^a-zA-Z0-9_]+", "-", title).strip("-").lower()[:32]
+    return slug, u
+
+
+def suggest_competitors(
+    db: Session,
+    client_id: str,
+    *,
+    platform: str = "youtube",
+    topic: str = "",
+    limit: int = 8,
+) -> dict[str, Any]:
+    """Discover real competitor channels/creators for this client via Web Search API (or practice fallback)."""
+    from core.knowledge_base import KnowledgeBase
+    from pillars.communities.communities.search import resolve_backend, search_real
+    from pillars.communities.communities.watchlists import SearchQuery
+
+    cid = require_client_id(client_id)
+    plat = (platform or "youtube").lower().strip()
+    existing = {
+        str(c["profile_handle"]).lower()
+        for c in list_competitors(db, cid)
+        if c.get("platform") == plat
+    }
+    try:
+        ent = KnowledgeBase().get_entity(cid)
+        svc_kws = [s.name for s in (ent.service_lines or [])[:3] if s.name]
+    except Exception:
+        svc_kws = []
+
+    raw_topic = (topic or "").strip()
+    queries = [raw_topic] if raw_topic else (svc_kws[:2] or ["freelance agency growth", "product engineering"])
+    if plat == "youtube":
+        base_q = queries[0]
+        queries = [f"{base_q} youtube channel", f"{base_q}"]
+    elif plat in ("x", "linkedin", "instagram", "tiktok"):
+        queries = [f"{q}" for q in queries]
+
+    backend = resolve_backend(db, cid)
+    warnings: list[str] = []
+    suggestions: list[dict[str, Any]] = []
+    seen_handles: set[str] = set(existing)
+
+    if backend.mode == "real":
+        domains = (
+            ["site:linkedin.com/in", "site:linkedin.com/company"]
+            if plat == "linkedin"
+            else [f"site:{d}" for d in _SUGGEST_SITES.get(plat, ["youtube.com"])]
+        )
+        for q_text in queries:
+            sq = SearchQuery(q=q_text, keyword=q_text, sites=domains, freshness_days=365)
+            hits, w = search_real(backend, sq, limit=12)
+            warnings.extend(w)
+            for h in hits:
+                handle, prof_url = _extract_handle_and_url(plat, h.url, h.title, h.snippet)
+                if not handle or handle.lower() in seen_handles:
+                    continue
+                seen_handles.add(handle.lower())
+                suggestions.append({
+                    "platform": plat,
+                    "platform_label": platform_label(plat),
+                    "profile_handle": handle,
+                    "profile_url": prof_url,
+                    "title": h.title[:120],
+                    "notes": (h.snippet or h.title)[:180],
+                    "origin": "live",
+                })
+                if len(suggestions) >= limit:
+                    break
+            if len(suggestions) >= limit:
+                break
+        return {"mode": "real", "platform": plat, "suggestions": suggestions, "warnings": warnings}
+
+    # Practice fallback when Web Search API is not connected
+    from core.connectors.practice.client import PracticeConnector
+
+    res = PracticeConnector("youtube").fetch(client_id=cid, params={"limit": 20})
+    for ch in res.items:
+        h_name = str(ch.get("profile_handle") or "").strip()
+        if not h_name or h_name.lower() in seen_handles:
+            continue
+        seen_handles.add(h_name.lower())
+        suggestions.append({
+            "platform": "youtube",
+            "platform_label": "YouTube",
+            "profile_handle": h_name,
+            "profile_url": str(ch.get("profile_url") or ""),
+            "title": h_name,
+            "notes": "Sample competitor channel (connect Web Search API for live discovery)",
+            "origin": "sample",
+        })
+        if len(suggestions) >= limit:
+            break
+    warnings.append("Web Search API is in practice mode; showing recorded sample channel suggestions.")
+    return {"mode": "practice", "platform": plat, "suggestions": suggestions, "warnings": warnings}

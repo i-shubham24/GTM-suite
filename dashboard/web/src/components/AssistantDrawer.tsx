@@ -434,9 +434,9 @@ export default function AssistantDrawer({
                 <p className="text-sm font-semibold leading-tight">Assistant</p>
                 {activeClientName && <p className="truncate text-[11px] text-[var(--gtm-muted)]">{activeClientName}</p>}
               </div>
-              {mode && (
-                <StatusPill tone={mode === "real" ? "done" : "waiting"} size="sm">
-                  {mode === "real" ? "Claude" : "Practice mode"}
+              {mode === "real" && (
+                <StatusPill tone="done" size="sm">
+                  Claude
                 </StatusPill>
               )}
             </div>

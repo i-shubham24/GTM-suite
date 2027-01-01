@@ -208,7 +208,6 @@ export default function OfflineWorkspace({ clientId, initialTab }: OfflineWorksp
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {practice && <StatusPill tone="waiting" size="sm">Practice shop data</StatusPill>}
             <StatusPill tone="neutral" size="sm">WhatsApp: link only, you send</StatusPill>
             <Button size="sm" variant="secondary" icon={Settings2} onClick={() => setShowSettings((x) => !x)}>Settings</Button>
           </div>
@@ -217,7 +216,6 @@ export default function OfflineWorkspace({ clientId, initialTab }: OfflineWorksp
 
       {error && <Notice tone="warning">{error}</Notice>}
       {overview && !overview.active && <Notice tone="warning">{overview.inactive_reason}</Notice>}
-      {practice && <Notice>Practice mode: {overview?.sources.places.detail} Sample shops and agencies are made up for practice.</Notice>}
       {showSettings && overview && <SettingsCard overview={overview} clientId={clientId} toast={push} onSaved={refresh} />}
 
       <div className="overflow-x-auto pb-1">

@@ -21,6 +21,7 @@ from dashboard.api.auth import require_auth
 from pillars.content.studio import competitors as comp
 from pillars.content.studio import composer as cmp
 from pillars.content.studio import overview as ov
+from pillars.content.studio import planner as pln
 from pillars.content.studio import posts as pst
 from pillars.content.studio import results as res
 from pillars.content.studio import scripts as scr
@@ -91,6 +92,16 @@ class TopicIn(BaseModel):
     score: float = Field(default=7.0, ge=0.0, le=10.0)
 
 
+class TrendingTopicsIn(BaseModel):
+    niche: str = ""
+    limit: int = Field(default=6, ge=1, le=12)
+
+
+class WeeklyPlanIn(BaseModel):
+    focus: str = ""
+    platforms: list[str] = Field(default_factory=list)
+
+
 @router.get("/topics")
 def get_topics(week: str | None = None, status: str | None = None, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     return {"week": top.week_label(), "topics": top.list_topics(db, cid, week=week, status=status)}
@@ -104,6 +115,21 @@ def post_topic(body: TopicIn, cid: str = Scope, db: Session = DB, _u: str = Auth
 @router.post("/topics/rank")
 def post_rank(body: RankIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     return _run(db, lambda: top.rank_topics(db, cid, limit=body.limit))
+
+
+@router.post("/topics/trending")
+def post_trending_topics(body: TrendingTopicsIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: top.discover_trending_topics(db, cid, niche=body.niche, limit=body.limit))
+
+
+@router.get("/weekly-plan")
+def get_weekly_plan(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return pln.get_weekly_plan(db, cid)
+
+
+@router.post("/weekly-plan")
+def post_weekly_plan(body: WeeklyPlanIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(db, lambda: pln.generate_weekly_plan(db, cid, focus=body.focus, platforms=body.platforms or None))
 
 
 @router.post("/topics/pick")
@@ -137,9 +163,23 @@ class WatchIn(BaseModel):
     use_rss: bool = False
 
 
+class SuggestCompetitorsIn(BaseModel):
+    platform: str = "youtube"
+    topic: str = ""
+    limit: int = 8
+
+
 @router.get("/competitors")
 def get_competitors(cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
     return {"competitors": comp.list_competitors(db, cid), "outliers": comp.list_outliers(db, cid)}
+
+
+@router.post("/competitors/suggest")
+def post_suggest_competitors(body: SuggestCompetitorsIn, cid: str = Scope, db: Session = DB, _u: str = Auth) -> dict[str, Any]:
+    return _run(
+        db,
+        lambda: comp.suggest_competitors(db, cid, platform=body.platform, topic=body.topic, limit=max(1, min(15, body.limit))),
+    )
 
 
 @router.post("/competitors")

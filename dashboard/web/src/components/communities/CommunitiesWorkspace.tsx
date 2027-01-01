@@ -197,7 +197,6 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {overview?.search_mode === "practice" && <StatusPill tone="waiting" size="sm">Practice search</StatusPill>}
             <StatusPill tone="neutral" size="sm">Posting: by hand only</StatusPill>
             <Button icon={running ? Radar : Search} disabled={running || overview?.controls.paused} onClick={() => void runFinder()}>
               {running ? "Searching…" : "Find threads now"}
@@ -207,11 +206,6 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
       />
 
       {error && <Notice tone="warning">{error}</Notice>}
-      {overview?.search_mode === "practice" && (
-        <Notice>
-          Practice mode: threads come from recorded samples, so links may not open real posts. Connect the Search API (Brave or Tavily) in Connections to find live threads. {overview.search_detail}
-        </Notice>
-      )}
       {overview?.budget.reached && (
         <Notice tone="warning">Today&apos;s search budget is used ({overview.budget.used}/{overview.budget.cap}). The Finder starts again tomorrow, or raise the budget in Watchlists.</Notice>
       )}

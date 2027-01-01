@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Camera, Check, Clapperboard, Film, Mic, PenLine, Play, RefreshCw, Sparkles, Upload } from "lucide-react";
-import { Button, Card, EmptyState, Panel, PillTabs, StatusPill, TextField } from "@/components/ui";
+import { AlertTriangle, Camera, Check, Clapperboard, Copy, Film, Image as ImageIcon, Mic, PenLine, Play, RefreshCw, Sparkles, Upload, Video } from "lucide-react";
+import { Button, Card, EmptyState, Panel, PillTabs, SelectField, StatusPill, TextField } from "@/components/ui";
 import contentApi, { type ContentScript, type ContentTopic, type ScriptBeat, type VideoBuild } from "./contentApi";
-import { errorText, Notice, PlatformAvatar, ScorePill, SELECT_CLASS, stripDashes, TruthChips, type PushToast } from "./shared";
+import { errorText, Notice, PlatformAvatar, ScorePill, stripDashes, TruthChips, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -33,6 +33,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
   const [serviceHealth, setServiceHealth] = useState<{ healthy: boolean; detail: string } | null>(null);
 
   const [topicId, setTopicId] = useState<string>("");
+  const [copiedPrompt, setCopiedPrompt] = useState("");
   const [channel, setChannel] = useState("youtube");
   const [formatType, setFormatType] = useState("short_video");
   const [note, setNote] = useState("");
@@ -217,37 +218,39 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
           {error && <Notice tone="warning">{error}</Notice>}
 
           <div className="space-y-3 rounded-[24px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
-            <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-              Topic
-              <select className={`${SELECT_CLASS} mt-1.5`} value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-                <option value="">Select a topic...</option>
-                {topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    [{t.status}] {t.topic} ({t.score}/10)
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              label="Topic"
+              value={topicId}
+              onChange={setTopicId}
+              options={[
+                { value: "", label: "Select a topic..." },
+                ...topics.map((t) => ({ value: String(t.id), label: `[${t.status}] ${t.topic} (${t.score}/10)` })),
+              ]}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-                Channel
-                <select className={`${SELECT_CLASS} mt-1.5`} value={channel} onChange={(e) => setChannel(e.target.value)}>
-                  <option value="youtube">YouTube</option>
-                  <option value="tiktok">TikTok</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="x">X</option>
-                  <option value="facebook">Facebook</option>
-                </select>
-              </label>
-              <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-                Video format
-                <select className={`${SELECT_CLASS} mt-1.5`} value={formatType} onChange={(e) => setFormatType(e.target.value)}>
-                  <option value="short_video">Short video (55s)</option>
-                  <option value="long_video">Long video (8 min)</option>
-                </select>
-              </label>
+              <SelectField
+                label="Channel"
+                value={channel}
+                onChange={setChannel}
+                options={[
+                  { value: "youtube", label: "YouTube" },
+                  { value: "tiktok", label: "TikTok" },
+                  { value: "instagram", label: "Instagram" },
+                  { value: "linkedin", label: "LinkedIn" },
+                  { value: "x", label: "X" },
+                  { value: "facebook", label: "Facebook" },
+                ]}
+              />
+              <SelectField
+                label="Video format"
+                value={formatType}
+                onChange={setFormatType}
+                options={[
+                  { value: "short_video", label: "Short video / reel (55s)" },
+                  { value: "long_video", label: "Long video (8 min)" },
+                ]}
+              />
             </div>
 
             <TextField
@@ -442,6 +445,62 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                       ))}
                     </ul>
                   </div>
+
+                  {(() => {
+                    const visCue = activeScript.beats
+                      .map((b) => b.visual)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .join(", ");
+                    const imgPrompt = `Clean editorial graphic on soft lavender-white card background visualizing '${activeScript.topic}', focal text: '${activeScript.best_hook || activeScript.topic}', minimalist SaaS style, crisp dark typography, 4:5 ratio, no distorted text`;
+                    const vidPrompt = `${activeScript.format_type === "long_video" ? "16:9 widescreen" : "9:16 vertical"} video for ${activeScript.channel_label}: open with 3s direct-to-camera hook '${activeScript.best_hook || activeScript.topic}', ${visCue || "cut to crisp workflow checklist with readable captions"}, smooth modern pacing`;
+                    const copyP = async (key: string, label: string, val: string) => {
+                      try {
+                        await navigator.clipboard.writeText(val);
+                        setCopiedPrompt(key);
+                        toast({ title: `${label} copied`, tone: "done" });
+                        setTimeout(() => setCopiedPrompt((c) => (c === key ? "" : c)), 1800);
+                      } catch {
+                        toast({ title: "Copy manually", tone: "waiting" });
+                      }
+                    };
+                    return (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gtm-muted)]">
+                              <ImageIcon className="h-3.5 w-3.5" /> Thumbnail / Image Prompt
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void copyP("img", "Image prompt", imgPrompt)}
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--gtm-muted)] hover:text-[var(--gtm-ink)]"
+                            >
+                              {copiedPrompt === "img" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                              {copiedPrompt === "img" ? "Copied" : "Copy"}
+                            </button>
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-[var(--gtm-ink)]">{imgPrompt}</p>
+                        </div>
+                        <div className="rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gtm-muted)]">
+                              <Video className="h-3.5 w-3.5" /> AI Video / Shot Prompt
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void copyP("vid", "Video prompt", vidPrompt)}
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--gtm-muted)] hover:text-[var(--gtm-ink)]"
+                            >
+                              {copiedPrompt === "vid" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                              {copiedPrompt === "vid" ? "Copied" : "Copy"}
+                            </button>
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-[var(--gtm-ink)]">{vidPrompt}</p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -509,28 +568,32 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                         onChange={(e) => setBrollQuery(e.target.value)}
                         placeholder="laptop ecommerce dashboard analytics"
                       />
-                      <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-                        Remotion template
-                        <select className={`${SELECT_CLASS} mt-1.5`} value={composition} onChange={(e) => setComposition(e.target.value)}>
-                          <option value="">Auto for {activeScript.channel_label}</option>
-                          <option value="Vertical916">Vertical 9:16 (Reels, Shorts, TikTok)</option>
-                          <option value="Square11">Square 1:1 (LinkedIn feed)</option>
-                          <option value="Landscape169">Landscape 16:9 (YouTube long, X)</option>
-                        </select>
-                      </label>
+                      <SelectField
+                        label="Remotion template"
+                        value={composition}
+                        onChange={setComposition}
+                        options={[
+                          { value: "", label: `Auto for ${activeScript.channel_label}` },
+                          { value: "Vertical916", label: "Vertical 9:16 (Reels, Shorts, TikTok)" },
+                          { value: "Square11", label: "Square 1:1 (LinkedIn feed)" },
+                          { value: "Landscape169", label: "Landscape 16:9 (YouTube long, X)" },
+                        ]}
+                      />
                     </div>
                   )}
 
                   {videoMode === "camera" && (
-                    <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-                      Remotion template
-                      <select className={`${SELECT_CLASS} mt-1.5`} value={composition} onChange={(e) => setComposition(e.target.value)}>
-                        <option value="">Auto for {activeScript.channel_label}</option>
-                        <option value="Vertical916">Vertical 9:16 (Reels, Shorts, TikTok)</option>
-                        <option value="Square11">Square 1:1 (LinkedIn feed)</option>
-                        <option value="Landscape169">Landscape 16:9 (YouTube long, X)</option>
-                      </select>
-                    </label>
+                    <SelectField
+                      label="Remotion template"
+                      value={composition}
+                      onChange={setComposition}
+                      options={[
+                        { value: "", label: `Auto for ${activeScript.channel_label}` },
+                        { value: "Vertical916", label: "Vertical 9:16 (Reels, Shorts, TikTok)" },
+                        { value: "Square11", label: "Square 1:1 (LinkedIn feed)" },
+                        { value: "Landscape169", label: "Landscape 16:9 (YouTube long, X)" },
+                      ]}
+                    />
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">

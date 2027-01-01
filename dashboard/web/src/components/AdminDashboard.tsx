@@ -7,7 +7,6 @@ import {
   Handshake,
   Lock,
   PenLine,
-  Play,
   Plus,
   RefreshCw,
   Search,
@@ -80,7 +79,7 @@ import ContentWorkspace, { type ContentTabId } from "./content/ContentWorkspace"
 import JobsWorkspace, { type JobsTabId } from "./jobs/JobsWorkspace";
 
 const CONTENT_TAB_FOR_SUB: Record<string, ContentTabId> = {
-  miner: "topics",
+  miner: "plan",
   competitors: "competitors",
   camera: "studio",
   non_camera: "composer",
@@ -608,9 +607,6 @@ export default function AdminDashboard() {
                 label="Write a new post"
                 onClick={() => setShowStudioModal(true)}
               />
-              <Button variant="secondary" icon={Play} disabled={busy} onClick={() => handleRunScan(true)}>
-                Load sample data
-              </Button>
               <Button
                 variant="primary"
                 icon={RefreshCw}
@@ -622,26 +618,6 @@ export default function AdminDashboard() {
               </Button>
             </div>
           </div>
-
-          {((analytics && analytics.provider_status.mode.mock_fallback_active) || connectionsBanner?.in_practice) && (
-            <div className="px-1 sm:px-2">
-              <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-[var(--gtm-coral)] px-5 py-3 text-sm text-[var(--gtm-ink)]">
-                <span className="flex items-start gap-2.5">
-                  <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--gtm-coral)]" />
-                  <span>
-                  <strong>Practice mode is on:</strong>{" "}
-                  {connectionsBanner
-                    ? `${connectionsBanner.practice_services.length} service(s) running on recorded fixtures/stand-ins.`
-                    : "AI providers running on deterministic practice rules."}{" "}
-                  Sample items and practice sends are labeled on every card.
-                  </span>
-                </span>
-                <Button variant="secondary" size="sm" onClick={() => selectDomain("clients", "connections")}>
-                  Open connections
-                </Button>
-              </div>
-            </div>
-          )}
 
           {banner && (
             <div className="px-1 sm:px-2">
@@ -935,7 +911,7 @@ export default function AdminDashboard() {
             {domain === "content" && (
               <ContentWorkspace
                 clientId={activeClient}
-                initialTab={CONTENT_TAB_FOR_SUB[subOption] ?? "topics"}
+                initialTab={CONTENT_TAB_FOR_SUB[subOption] ?? "plan"}
               />
             )}
 

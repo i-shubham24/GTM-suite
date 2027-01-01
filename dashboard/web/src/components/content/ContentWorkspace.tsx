@@ -21,8 +21,9 @@ import ScheduleResultsTab from "./ScheduleResultsTab";
 import ScriptsVideoTab from "./ScriptsVideoTab";
 import { errorText, Notice } from "./shared";
 import TopicsTab from "./TopicsTab";
+import WeeklyPlanTab from "./WeeklyPlanTab";
 
-export type ContentTabId = "topics" | "competitors" | "studio" | "composer" | "results";
+export type ContentTabId = "plan" | "topics" | "competitors" | "studio" | "composer" | "results";
 
 export interface ContentWorkspaceProps {
   clientId: string;
@@ -40,6 +41,7 @@ const HELPERS: Record<string, AvatarData> = {
 };
 
 const TILES: Tile[] = [
+  { id: "plan", label: "Weekly Plan & Prompts" },
   { id: "topics", label: "Topics & Questions" },
   { id: "competitors", label: "Watch Competitors" },
   { id: "studio", label: "Scripts & Video" },
@@ -48,7 +50,7 @@ const TILES: Tile[] = [
 ];
 
 export default function ContentWorkspace({ clientId, initialTab }: ContentWorkspaceProps) {
-  const [tab, setTab] = useState<ContentTabId>(initialTab ?? "topics");
+  const [tab, setTab] = useState<ContentTabId>(initialTab ?? "plan");
   const [overview, setOverview] = useState<ContentOverview | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -179,6 +181,7 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
   };
 
   const tabs = [
+    { id: "plan", label: "Weekly Plan & Prompts" },
     { id: "topics", label: "Topics & Questions", count: Number(b?.find.count ?? 0) || undefined },
     { id: "competitors", label: "Competitors", count: Number(b?.watch.count ?? 0) || undefined },
     { id: "studio", label: "Scripts & Video", count: Number(b?.video.count ?? 0) || undefined },
@@ -210,11 +213,6 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {overview?.modes.postiz === "practice" && (
-              <StatusPill tone="waiting" size="sm">
-                Practice Postiz
-              </StatusPill>
-            )}
             <StatusPill tone={isPaused ? "danger" : "neutral"} size="sm">
               {isPaused ? "Paused for review" : "Approval required"}
             </StatusPill>
@@ -245,6 +243,25 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
       </div>
 
       <div role="tabpanel" id={`ct-panel-${tab}`} aria-labelledby={`ct-tab-${tab}`}>
+        {tab === "plan" && (
+          <WeeklyPlanTab
+            clientId={clientId}
+            toast={push}
+            refreshKey={refreshKey}
+            onChanged={refresh}
+            onSendToComposer={(item) => {
+              setComposerSeed({
+                planItem: {
+                  day: item.day,
+                  platform: item.platform,
+                  topic: item.topic,
+                  caption: item.caption,
+                },
+              });
+              setTab("composer");
+            }}
+          />
+        )}
         {tab === "topics" && (
           <TopicsTab
             clientId={clientId}

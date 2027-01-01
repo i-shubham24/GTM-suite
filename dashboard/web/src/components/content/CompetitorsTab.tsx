@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ClipboardPaste, ExternalLink, Plus, Radar, Sparkles, Trash2, Video } from "lucide-react";
-import { Button, EmptyState, ModalForm, Panel, StatusPill, TextField } from "@/components/ui";
-import contentApi, { type CompetitorItem, type OutlierItem } from "./contentApi";
-import { errorText, Notice, PlatformAvatar, SELECT_CLASS, TruthChips, type PushToast } from "./shared";
+import { ClipboardPaste, ExternalLink, Plus, Radar, Search, Trash2, Video } from "lucide-react";
+import { Button, EmptyState, ModalForm, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
+import contentApi, { type CompetitorItem, type CompetitorSuggestion, type OutlierItem } from "./contentApi";
+import { errorText, Notice, PlatformAvatar, TruthChips, type PushToast } from "./shared";
 
 interface Props {
   clientId: string;
@@ -20,7 +20,14 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [useRss, setUseRss] = useState(false);
+  const [useRss, setUseRss] = useState(true);
+
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestPlatform, setSuggestPlatform] = useState("youtube");
+  const [suggestTopic, setSuggestTopic] = useState("");
+  const [suggestions, setSuggestions] = useState<CompetitorSuggestion[]>([]);
+  const [suggestMode, setSuggestMode] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [platform, setPlatform] = useState("youtube");
@@ -48,20 +55,6 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
     void load();
   }, [load, refreshKey]);
 
-  const addPractice = async () => {
-    setBusy(true);
-    try {
-      const res = await contentApi.addPracticeCompetitors(clientId);
-      toast({ title: `Added ${res.added.length} sample channels`, message: "Click Check channels to find 2.5x+ outliers.", tone: "done" });
-      await load();
-      onChanged();
-    } catch (e) {
-      toast({ title: "Could not add sample channels", message: errorText(e), tone: "waiting" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const watchAll = async () => {
     setBusy(true);
     try {
@@ -80,6 +73,42 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
     }
   };
 
+  const findSuggestions = async () => {
+    setSuggesting(true);
+    try {
+      const res = await contentApi.suggestCompetitors(clientId, { platform: suggestPlatform, topic: suggestTopic.trim(), limit: 8 });
+      setSuggestions(res.suggestions);
+      setSuggestMode(res.mode);
+      if (res.suggestions.length === 0) {
+        toast({ title: "No new channels found", message: res.warnings[0] || "Try a broader keyword.", tone: "waiting" });
+      }
+    } catch (e) {
+      toast({ title: "Could not suggest channels", message: errorText(e), tone: "waiting" });
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const trackSuggestion = async (s: CompetitorSuggestion) => {
+    setBusy(true);
+    try {
+      await contentApi.addCompetitor(clientId, {
+        platform: s.platform,
+        profile_handle: s.profile_handle,
+        profile_url: s.profile_url,
+        notes: s.notes,
+      });
+      setSuggestions((prev) => prev.filter((item) => item.profile_handle !== s.profile_handle));
+      toast({ title: `Added ${s.profile_handle}`, message: "Click Check channels to pull videos and outliers.", tone: "done" });
+      await load();
+      onChanged();
+    } catch (e) {
+      toast({ title: "Could not add channel", message: errorText(e), tone: "waiting" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
       <Panel
@@ -87,8 +116,8 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
         subtitle="Median views use each channel's last 20 videos (minimum 5 videos needed)."
         actions={
           <>
-            <Button size="sm" variant="secondary" icon={Sparkles} disabled={busy} onClick={() => void addPractice()}>
-              Load sample channels
+            <Button size="sm" variant="secondary" icon={Search} disabled={busy} onClick={() => setSuggestOpen((v) => !v)}>
+              Find competitors
             </Button>
             <Button size="sm" icon={Plus} onClick={() => setAddOpen(true)}>
               Add channel
@@ -98,10 +127,72 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
       >
         {error && <Notice tone="warning">{error}</Notice>}
 
+        {suggestOpen && (
+          <div className="mb-4 space-y-3 rounded-[24px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[var(--gtm-ink)]">Discover competitor channels automatically</p>
+              {suggestMode && <StatusPill tone={suggestMode === "real" ? "done" : "waiting"} size="sm">{suggestMode === "real" ? "Live search" : "Sample"}</StatusPill>}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
+              <SelectField
+                label="Platform"
+                value={suggestPlatform}
+                onChange={setSuggestPlatform}
+                options={[
+                  { value: "youtube", label: "YouTube" },
+                  { value: "x", label: "X (Twitter)" },
+                  { value: "linkedin", label: "LinkedIn" },
+                  { value: "instagram", label: "Instagram" },
+                  { value: "tiktok", label: "TikTok" },
+                ]}
+              />
+              <TextField
+                label="Niche / keyword (optional)"
+                value={suggestTopic}
+                onChange={(e) => setSuggestTopic(e.target.value)}
+                placeholder="e.g. shopify agency, freelance marketplace, saas seo"
+              />
+              <Button size="sm" icon={Search} disabled={suggesting} onClick={() => void findSuggestions()}>
+                {suggesting ? "Searching..." : "Find channels"}
+              </Button>
+            </div>
+            {suggestions.length > 0 && (
+              <ul className="space-y-2 pt-1">
+                {suggestions.map((s) => (
+                  <li key={`${s.platform}-${s.profile_handle}`} className="glass-card flex items-center justify-between gap-3 rounded-2xl p-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{s.profile_handle}</p>
+                        <StatusPill tone={s.origin === "live" ? "done" : "neutral"} size="sm">{s.origin === "live" ? "Live" : "Sample"}</StatusPill>
+                      </div>
+                      <p className="truncate text-xs text-[var(--gtm-muted)]">{s.title}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {s.profile_url && (
+                        <a
+                          href={s.profile_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full border border-[var(--gtm-hairline)] px-2.5 py-1 text-xs font-medium text-[var(--gtm-ink)]"
+                        >
+                          Open
+                        </a>
+                      )}
+                      <Button size="sm" icon={Plus} disabled={busy} onClick={() => void trackSuggestion(s)}>
+                        Track
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3.5 py-2.5">
           <label className="flex items-center gap-2 text-xs font-medium text-[var(--gtm-ink)]">
             <input type="checkbox" checked={useRss} onChange={(e) => setUseRss(e.target.checked)} />
-            Use YouTube public RSS feed (when channel UC id is in URL)
+            Fetch YouTube videos via free public RSS (works for @handles &amp; UC links)
           </label>
           <Button size="sm" icon={Radar} disabled={busy || competitors.length === 0} onClick={() => void watchAll()}>
             {busy ? "Checking..." : "Check channels"}
@@ -112,8 +203,8 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
           <EmptyState
             icon={Radar}
             title="No competitor channels yet"
-            description="Add a YouTube handle, paste Instagram or TikTok videos, or load the recorded sample channels."
-            action={{ label: "Load sample channels", onClick: () => void addPractice() }}
+            description="Discover competitor channels automatically or add a YouTube handle, X, LinkedIn, Instagram, or TikTok creator."
+            action={{ label: "Find competitors", onClick: () => setSuggestOpen(true) }}
           />
         ) : (
           <ul className="space-y-3">
@@ -281,17 +372,19 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
         }}
       >
         <div className="space-y-4">
-          <label className="block text-xs font-medium text-[var(--gtm-muted)]">
-            Platform
-            <select className={`${SELECT_CLASS} mt-1.5`} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              <option value="youtube">YouTube</option>
-              <option value="instagram">Instagram</option>
-              <option value="tiktok">TikTok</option>
-              <option value="linkedin">LinkedIn</option>
-              <option value="x">X</option>
-              <option value="facebook">Facebook</option>
-            </select>
-          </label>
+          <SelectField
+            label="Platform"
+            value={platform}
+            onChange={setPlatform}
+            options={[
+              { value: "youtube", label: "YouTube" },
+              { value: "instagram", label: "Instagram" },
+              { value: "tiktok", label: "TikTok" },
+              { value: "linkedin", label: "LinkedIn" },
+              { value: "x", label: "X" },
+              { value: "facebook", label: "Facebook" },
+            ]}
+          />
           <TextField label="Handle" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@competitor" />
           <TextField
             label="Profile URL (optional)"

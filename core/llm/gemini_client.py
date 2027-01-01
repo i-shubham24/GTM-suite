@@ -3,13 +3,26 @@
 from __future__ import annotations
 
 import time
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
 from core.llm.types import LLMCallMetadata, LLMExecutionResult, extract_json_object
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def _strip_additional_properties(node: Any) -> Any:
+    """Recursively remove keys rejected by Gemini's response_json_schema validator."""
+    if isinstance(node, dict):
+        return {
+            k: _strip_additional_properties(v)
+            for k, v in node.items()
+            if k != "additionalProperties"
+        }
+    if isinstance(node, list):
+        return [_strip_additional_properties(v) for v in node]
+    return node
 
 
 class GeminiClient:
@@ -41,6 +54,7 @@ class GeminiClient:
             if candidate and candidate not in models_to_try:
                 models_to_try.append(candidate)
 
+        cleaned_schema = _strip_additional_properties(schema.model_json_schema())
         last_exc: Exception | None = None
         for active_model in models_to_try:
             for attempt in range(2):
@@ -54,7 +68,7 @@ class GeminiClient:
                             temperature=temperature,
                             max_output_tokens=max_output_tokens,
                             response_mime_type="application/json",
-                            response_schema=schema,
+                            response_json_schema=cleaned_schema,
                         ),
                     )
                     latency_ms = int((time.perf_counter() - started) * 1000)

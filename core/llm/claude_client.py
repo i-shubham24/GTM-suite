@@ -13,6 +13,26 @@ from core.llm.types import LLMCallMetadata, LLMExecutionResult, extract_json_obj
 T = TypeVar("T", bound=BaseModel)
 
 
+def _inline_schema(schema_dict: dict[str, Any]) -> dict[str, Any]:
+    """Resolve JSON Schema $defs/$ref inline and drop metadata keys for strict tool schemas."""
+    defs = dict(schema_dict.get("$defs") or {})
+
+    def _walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                ref_name = str(node["$ref"]).split("/")[-1]
+                resolved = defs.get(ref_name, {})
+                merged = {**resolved, **{k: v for k, v in node.items() if k != "$ref"}}
+                return _walk(merged)
+            return {k: _walk(v) for k, v in node.items() if k not in ("$defs", "title")}
+        if isinstance(node, list):
+            return [_walk(v) for v in node]
+        return node
+
+    out = _walk(schema_dict)
+    return out if isinstance(out, dict) else schema_dict
+
+
 class ClaudeClient:
     """Wrapper around `anthropic` using forced tool schema for reliable structured JSON."""
 
@@ -34,11 +54,11 @@ class ClaudeClient:
         max_output_tokens: int = 1500,
     ) -> LLMExecutionResult[T]:
         tool_name = f"emit_{schema.__name__.lower()}"
-        tool_schema = schema.model_json_schema()
+        tool_schema = _inline_schema(schema.model_json_schema())
 
         schema_note = (
-            f"\n\nYou MUST return valid JSON matching the {tool_name} schema "
-            f"(either by calling the {tool_name} tool or returning raw JSON)."
+            f"\n\nYou MUST return complete valid JSON with ALL required fields matching the {tool_name} schema "
+            f"(either by calling the {tool_name} tool with EVERY required field populated, or returning a single JSON object)."
         )
         effective_system = system_prompt + schema_note
         system_payload: str | list[dict] = (
@@ -85,7 +105,14 @@ class ClaudeClient:
                 if payload_dict is None:
                     payload_dict = extract_json_object("\n".join(text_chunks))
 
-                parsed_obj = schema.model_validate(payload_dict)
+                try:
+                    parsed_obj = schema.model_validate(payload_dict)
+                except Exception:
+                    if text_chunks:
+                        payload_dict = extract_json_object("\n".join(text_chunks))
+                        parsed_obj = schema.model_validate(payload_dict)
+                    else:
+                        raise
                 usage = getattr(message, "usage", None)
                 in_tokens = int(getattr(usage, "input_tokens", 0) or 0)
                 out_tokens = int(getattr(usage, "output_tokens", 0) or 0)

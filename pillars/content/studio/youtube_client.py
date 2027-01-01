@@ -118,10 +118,37 @@ def parse_rss(xml_text: str) -> list[dict[str, Any]]:
     return out
 
 
+def resolve_channel_id(handle_or_url: str, *, timeout: float = 10.0) -> str:
+    """Return UC... channel id directly from URL/id or by resolving a YouTube @handle page."""
+    cid = channel_id_from(handle_or_url)
+    if cid:
+        return cid
+    handle = handle_from(handle_or_url)
+    target_url = handle_or_url if (handle_or_url or "").startswith("http") else (f"https://www.youtube.com/{handle}" if handle else "")
+    if not target_url:
+        return ""
+    try:
+        with HttpClient(timeout=timeout, follow_redirects=True) as client:
+            resp = client.get(target_url, headers={"User-Agent": "Mozilla/5.0"})
+            resp.raise_for_status()
+            html = resp.text
+    except Exception:
+        return ""
+    for pat in (
+        r'"externalId"\s*:\s*"(UC[0-9A-Za-z_-]{22})"',
+        r'itemprop="channelId"\s+content="(UC[0-9A-Za-z_-]{22})"',
+        r'channel/(UC[0-9A-Za-z_-]{22})',
+    ):
+        m = re.search(pat, html)
+        if m:
+            return m.group(1)
+    return ""
+
+
 def fetch_channel_videos_rss(channel_url_or_id: str, *, timeout: float = 10.0) -> list[dict[str, Any]]:
-    cid = channel_id_from(channel_url_or_id)
+    cid = resolve_channel_id(channel_url_or_id, timeout=timeout)
     if not cid:
-        raise YouTubeReadError("The channel feed needs the channel id (starts with UC).")
+        raise YouTubeReadError("Could not find a YouTube channel id (UC...) for this handle or link.")
     try:
         with HttpClient(timeout=timeout) as client:
             resp = client.get(RSS, params={"channel_id": cid})

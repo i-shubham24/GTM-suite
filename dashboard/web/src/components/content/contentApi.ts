@@ -117,6 +117,16 @@ export interface CompetitorItem {
   created_at: string | null;
 }
 
+export interface CompetitorSuggestion {
+  platform: string;
+  platform_label: string;
+  profile_handle: string;
+  profile_url: string;
+  title: string;
+  notes: string;
+  origin: ContentOrigin;
+}
+
 export interface OutlierItem {
   id: number;
   profile_handle: string;
@@ -319,6 +329,29 @@ export interface TelegramPreviewResponse {
   note: string;
 }
 
+export interface WeeklyPlanItem {
+  day: string;
+  platform: ContentPlatform | string;
+  platform_label: string;
+  format: string;
+  topic: string;
+  hook: string;
+  caption: string;
+  image_prompt: string;
+  video_prompt: string;
+}
+
+export interface WeeklyPlanResponse {
+  id?: number;
+  week: string;
+  theme: string;
+  focus?: string;
+  ai_mode: string;
+  items: WeeklyPlanItem[];
+  warnings?: string[];
+  updated_at: string | null;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const { headers, ...rest } = init ?? {};
   const resp = await fetch(url, {
@@ -366,12 +399,19 @@ export const contentApi = {
     post<ContentTopic>("/topics", clientId, body),
   rankTopics: (clientId: string, limit = 10) =>
     post<{ week: string; topics: ContentTopic[]; summary: string; warnings: string[]; ai_mode: string }>("/topics/rank", clientId, { limit }),
+  discoverTrending: (clientId: string, body?: { niche?: string; limit?: number }) =>
+    post<{ week: string; mode: string; added_count: number; added: ContentTopic[]; topics: ContentTopic[]; warnings: string[] }>("/topics/trending", clientId, body ?? {}),
+  weeklyPlan: (clientId: string) => get<WeeklyPlanResponse>("/weekly-plan", clientId),
+  generateWeeklyPlan: (clientId: string, body?: { focus?: string; platforms?: string[] }) =>
+    post<WeeklyPlanResponse>("/weekly-plan", clientId, body ?? {}),
   pickTopics: (clientId: string, body: { topic_ids?: number[]; auto_top?: number }) =>
     post<{ picked: ContentTopic[] }>("/topics/pick", clientId, body),
   skipTopic: (clientId: string, topicId: number) => post<ContentTopic>(`/topics/${topicId}/skip`, clientId),
 
   competitors: (clientId: string) =>
     get<{ competitors: CompetitorItem[]; outliers: OutlierItem[] }>("/competitors", clientId),
+  suggestCompetitors: (clientId: string, body: { platform?: string; topic?: string; limit?: number }) =>
+    post<{ mode: string; platform: string; suggestions: CompetitorSuggestion[]; warnings: string[] }>("/competitors/suggest", clientId, body),
   addCompetitor: (clientId: string, body: { platform: string; profile_handle: string; profile_url?: string; notes?: string }) =>
     post<CompetitorItem>("/competitors", clientId, body),
   addPracticeCompetitors: (clientId: string) =>
