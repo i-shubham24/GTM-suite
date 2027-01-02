@@ -805,22 +805,44 @@ TOOLS: dict[str, ToolDef] = {
     ]
 }
 
+from core.assistant.work_tools import WORK_TOOLS  # noqa: E402 - needs the helpers defined above
+
+TOOLS.update({t.name: t for t in WORK_TOOLS})
+
 SIDE_EFFECT_TOOLS: frozenset[str] = frozenset(n for n, t in TOOLS.items() if t.side_effect)
 
 
+def visible_pillars() -> set[str]:
+    """Pillars the team works in right now (VISIBLE_PILLARS). Tools of other pillars are hidden."""
+    from core.config import get_settings
+
+    return {p.strip() for p in (get_settings().visible_pillars or "").split(",") if p.strip()}
+
+
+def tool_visible(tool: ToolDef) -> bool:
+    return tool.pillar == "shared" or tool.pillar in visible_pillars()
+
+
 def get_tool(name: str) -> ToolDef | None:
-    return TOOLS.get(name)
+    tool = TOOLS.get(name)
+    return tool if tool is not None and tool_visible(tool) else None
+
+
+def visible_tools() -> list[ToolDef]:
+    return [t for t in TOOLS.values() if tool_visible(t)]
 
 
 def tool_specs() -> list[dict[str, Any]]:
-    """Anthropic tool definitions."""
-    return [{"name": t.name, "description": t.description, "input_schema": t.schema} for t in TOOLS.values()]
+    """Anthropic tool definitions (only tools of the visible pillars)."""
+    return [{"name": t.name, "description": t.description, "input_schema": t.schema} for t in visible_tools()]
 
 
 def run_tool(ctx: AssistantContext, name: str, args: dict[str, Any]) -> ToolResult:
     """Run a read-only tool. Side-effect tools are refused here: they must go through the confirmation flow."""
     tool = get_tool(name)
     if tool is None:
+        if name in TOOLS:
+            return ToolResult(text=_clean(f"That part of GTM Suite ({TOOLS[name].pillar}) is switched off right now."), status="skipped", title=name)
         return ToolResult(text=f"Unknown tool '{name}'.", status="error")
     if tool.side_effect:
         raise PermissionError(f"'{name}' needs confirmation and cannot run directly.")
@@ -868,4 +890,6 @@ __all__ = [
     "resolve_workflow",
     "run_tool",
     "tool_specs",
+    "tool_visible",
+    "visible_tools",
 ]

@@ -100,7 +100,7 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
     <div className="space-y-6">
       <Panel
         title="Weekly Uploading Plan & Prompts"
-        subtitle="Generate a 7-day (Mon-Sun) content calendar with hooks, copyable captions, and image/video prompts for X, LinkedIn, Instagram, Facebook & YouTube."
+        subtitle="A Mon-Sun calendar with hooks, captions, and image/video prompts."
         actions={
           <Button size="sm" icon={Sparkles} disabled={busy} onClick={() => void handleGenerate()}>
             {busy ? "Planning 7 days..." : plan?.items?.length ? "Regenerate 7-day plan" : "Generate 7-day plan"}
@@ -108,12 +108,12 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
         }
       >
         <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
             <TextField
               label="This week's focus or campaign angle (optional)"
               value={focus}
               onChange={(e) => setFocus(e.target.value)}
-              placeholder="e.g. Why agencies switch to supervisor-managed freelance execution (AssignX & DoLancer)"
+              placeholder="Optional: one angle for the week (blank = use your Business Profile)"
             />
             <div className="flex flex-wrap items-center gap-1.5">
               {ALL_PLATFORMS.map((p) => {
@@ -150,7 +150,7 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
 
           {plan?.items?.length ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--gtm-muted)]">
-              <StatusPill tone="done" size="sm">
+              <StatusPill tone="info" size="sm">
                 {plan.week}
               </StatusPill>
               <TruthChips aiMode={plan.ai_mode} />
@@ -170,21 +170,21 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
           />
         </Panel>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 2xl:grid-cols-2">
           {plan.items.map((item, idx) => {
             const capKey = `cap-${idx}`;
             const imgKey = `img-${idx}`;
             const vidKey = `vid-${idx}`;
             return (
-              <div key={`${item.day}-${idx}`} className="glass-card flex flex-col justify-between rounded-[24px] p-5">
+              <div key={`${item.day}-${idx}`} className="glass-card flex min-w-0 flex-col justify-between rounded-[24px] p-5">
                 <div className="space-y-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <PlatformAvatar platform={item.platform} label={item.platform_label} />
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold text-[var(--gtm-ink)]">{item.day}</span>
-                          <StatusPill tone="neutral" size="sm">
+                          <StatusPill tone="info" size="sm">
                             {item.platform_label} · {item.format}
                           </StatusPill>
                           {item.source === "template" && plan.ai_mode === "real" && (
@@ -198,7 +198,7 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
                     </div>
                   </div>
 
-                  <div className="rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3.5 py-2.5">
+                  <div className="rounded-[16px] border border-[var(--gtm-tint-blue-line)] bg-[var(--gtm-tint-blue)] px-3.5 py-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">Hook</p>
                     <p className="mt-0.5 text-sm font-medium text-[var(--gtm-ink)]">{item.hook}</p>
                   </div>
@@ -217,13 +217,13 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
                         {copiedKey === capKey ? "Copied" : "Copy"}
                       </button>
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap text-xs leading-relaxed text-[var(--gtm-ink)]">
+                    <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--gtm-ink)]">
                       {item.caption}
                     </p>
                   </div>
 
                   <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3">
+                    <div className="rounded-[16px] border border-[var(--gtm-tint-violet-line)] bg-[var(--gtm-tint-violet)] p-3">
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
                           <ImageIcon className="h-3 w-3" /> Image Prompt
@@ -240,7 +240,7 @@ export default function WeeklyPlanTab({ clientId, toast, refreshKey, onChanged, 
                       <p className="mt-1 text-xs leading-relaxed text-[var(--gtm-ink)]">{item.image_prompt}</p>
                     </div>
 
-                    <div className="rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3">
+                    <div className="rounded-[16px] border border-[var(--gtm-tint-mint-line)] bg-[var(--gtm-tint-mint)] p-3">
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
                           <Video className="h-3 w-3" /> Video Prompt

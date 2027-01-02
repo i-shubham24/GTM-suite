@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, MessageSquareText, PenLine, RotateCw, Send, X } from "lucide-react";
-import { Button, EmptyState, ModalForm, Panel, PillTabs, StatusPill, TextField } from "@/components/ui";
+import { Button, EmptyState, ModalForm, Panel, PillTabs, StatusPill, TextField, TINT_BG, cx } from "@/components/ui";
 import communitiesApi, { type Reply } from "@/lib/communitiesApi";
 import { copyToClipboard, errorText, Notice, PlatformAvatar, ScorePill, timeAgo, TruthChips, type PushToast } from "./shared";
 
@@ -63,7 +63,7 @@ function ReplyCard({ r, clientId, toast, onChanged }: { r: Reply; clientId: stri
   const blocking = r.violations;
 
   return (
-    <li className="glass-card rounded-[28px] p-4">
+    <li className="glass-card min-w-0 rounded-[28px] p-4">
       <div className="flex items-start gap-3">
         <PlatformAvatar platform={r.platform} label={r.platform_label} />
         <div className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ function ReplyCard({ r, clientId, toast, onChanged }: { r: Reply; clientId: stri
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <ScorePill score={r.score} />
-          {posted ? <StatusPill tone="done" size="sm">Posted</StatusPill> : r.status === "approved" ? <StatusPill tone="done" size="sm">Approved</StatusPill> : <StatusPill tone="waiting" size="sm">Post by hand</StatusPill>}
+          {posted ? <StatusPill tone="good" size="sm">Posted</StatusPill> : r.status === "approved" ? <StatusPill tone="good" size="sm">Approved</StatusPill> : <StatusPill tone="waiting" size="sm">Post by hand</StatusPill>}
         </div>
       </div>
 
@@ -82,16 +82,16 @@ function ReplyCard({ r, clientId, toast, onChanged }: { r: Reply; clientId: stri
         {editing ? (
           <TextField label="Reply" multiline rows={7} value={text} onChange={(e) => setText(e.target.value)} />
         ) : (
-          <p className="whitespace-pre-line rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3.5 text-sm leading-relaxed text-[var(--gtm-ink)]">{text}</p>
+          <p className="whitespace-pre-line break-words rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3.5 text-sm leading-relaxed text-[var(--gtm-ink)]">{text}</p>
         )}
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--gtm-muted)]">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--gtm-muted)]">
           <span>{words(text)} / {limit} words for {r.platform_label}</span>
           <span>{text.length} characters</span>
         </div>
       </div>
 
       {(blocking.length > 0 || r.validator_warnings.length > 0 || r.ai_warnings.length > 0) && (
-        <div className="mt-3 space-y-1.5">
+        <div className={cx("mt-3 space-y-1.5 rounded-[20px] p-3", blocking.length > 0 ? TINT_BG.rose : TINT_BG.peach)}>
           {blocking.map((v) => (
             <p key={`${v.code}-${v.message}`} className="flex items-start gap-2 text-xs text-[var(--gtm-ink)]">
               <span aria-hidden="true" className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--gtm-coral)]" />
@@ -226,7 +226,7 @@ export default function RepliesTab({ clientId, toast, refreshKey, onChanged, onF
   return (
     <Panel
       title="Replies"
-      subtitle="Copy, post from your own account, then paste the comment link. Nothing is ever posted for you."
+      subtitle="Copy, post from your own account, then paste the comment link."
       center={
         <PillTabs
           label="Reply filter"
@@ -251,7 +251,7 @@ export default function RepliesTab({ clientId, toast, refreshKey, onChanged, onF
           action={state === "open" ? { label: "Look at found threads", onClick: onFindThreads } : undefined}
         />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid gap-4 2xl:grid-cols-2">
           {(replies ?? []).map((r) => (
             <ReplyCard key={r.inbox_id} r={r} clientId={clientId} toast={toast} onChanged={() => { void load(); onChanged(); }} />
           ))}

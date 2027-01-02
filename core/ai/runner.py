@@ -19,13 +19,26 @@ from sqlalchemy.orm import Session
 from core.ai.practice import generate_practice_output, load_examples
 from core.config import BASE_DIR, get_settings
 from core.connectors.registry import _resolve_secret, check_connection_health
-from core.db.models import AICallRecord, ConnectionRecord, EntityRecord
+from core.db.models import AICallRecord, ConnectionRecord, EntityRecord, InboxItemRecord
 from core.knowledge_base import KnowledgeBase
 from core.llm.claude_client import ClaudeClient
 from core.llm.gemini_client import GeminiClient
 from core.models.scope import require_client_id, scoped_select
 
 HELPERS_DIR = BASE_DIR / "helpers"
+
+# Writer helpers and the pillar whose rejected drafts teach them (see HelperRunner._recent_rejections).
+WRITER_PILLARS: dict[str, str] = {
+    "reply_writer": "communities",
+    "bid_writer": "jobs",
+    "email_writer": "outbound",
+    "script_writer": "content",
+    "post_writer": "content",
+    "weekly_planner": "content",
+}
+GENERIC_REJECT_REASONS: frozenset[str] = frozenset({
+    "rejected by operator", "rejected from assistant", "not worth answering", "not relevant", "rejected", "skip", "skipped",
+})
 
 
 def _load_schema(helper_dir: Path) -> type[BaseModel] | None:
@@ -168,7 +181,28 @@ class HelperRunner:
         ).first()
         return _resolve_secret(env_var, conn.config_json if conn else {})
 
-    def _build_full_system_prompt(self, helper_prompt: str, examples: list[dict[str, Any]]) -> str:
+    def _recent_rejections(self, helper_name: str, limit: int = 5) -> str:
+        """Why a person rejected recent drafts of this kind, for this company, so the writer avoids repeating it."""
+        pillar = WRITER_PILLARS.get(helper_name)
+        if not pillar:
+            return ""
+        rows = self.db.scalars(
+            scoped_select(InboxItemRecord, self.client_id, InboxItemRecord.pillar == pillar, InboxItemRecord.decision == "rejected")
+            .order_by(InboxItemRecord.id.desc())
+            .limit(25)
+        ).all()
+        reasons: list[str] = []
+        for r in rows:
+            why = " ".join((r.reason or "").split())
+            if why and why.lower() not in GENERIC_REJECT_REASONS and why not in reasons:
+                reasons.append(why[:200])
+            if len(reasons) >= limit:
+                break
+        if not reasons:
+            return ""
+        return "\n\nRECENT REJECTIONS BY THE TEAM (do not repeat these mistakes):\n" + "\n".join(f"- {r}" for r in reasons)
+
+    def _build_full_system_prompt(self, helper_prompt: str, examples: list[dict[str, Any]], helper_name: str = "") -> str:
         """Assemble cached-ready system context: helper prompt + full client Business Profile + Reply Rules + 3-5 examples."""
         kb = KnowledgeBase()
         try:
@@ -197,7 +231,8 @@ class HelperRunner:
             wizard_block = prompt_block(self.db, self.client_id)
         except Exception:  # noqa: BLE001 - the profile extras are optional
             wizard_block = ""
-        return f"{helper_prompt.strip()}\n\n=== CLIENT BUSINESS PROFILE ===\n{business_block}{rules_block}{wizard_block}{examples_block}"
+        rejections = self._recent_rejections(helper_name) if helper_name else ""
+        return f"{helper_prompt.strip()}\n\n=== CLIENT BUSINESS PROFILE ===\n{business_block}{rules_block}{wizard_block}{rejections}{examples_block}"
 
     def run_with_meta(
         self,
@@ -259,7 +294,7 @@ class HelperRunner:
         output_dict: dict[str, Any] | None = None
 
         if use_real and schema_cls is not None:
-            full_system = self._build_full_system_prompt(helper_prompt, examples)
+            full_system = self._build_full_system_prompt(helper_prompt, examples, helper_name)
             user_prompt = f"CLIENT_ID: {self.client_id}\nINPUT_JSON:\n{json.dumps(payload, ensure_ascii=False)}"
             try:
                 if provider == "claude":

@@ -79,7 +79,7 @@ function ProposalCard({
   const wordCount = words(text);
 
   return (
-    <li className="glass-card rounded-[28px] p-4">
+    <li className="glass-card min-w-0 rounded-[28px] p-4">
       <div className="flex items-start gap-3">
         <PlatformAvatar platform={p.platform} label={p.platform_label} />
         <div className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ function ProposalCard({
           {submitted ? (
             <StatusPill tone="done" size="sm">Submitted</StatusPill>
           ) : p.status === "approved" ? (
-            <StatusPill tone="done" size="sm">Approved (L2)</StatusPill>
+            <StatusPill tone="good" size="sm">Approved (L2)</StatusPill>
           ) : (
             <StatusPill tone="waiting" size="sm">Submit by hand (L1)</StatusPill>
           )}
@@ -114,7 +114,7 @@ function ProposalCard({
         {editing ? (
           <TextField label="Proposal text" multiline rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         ) : (
-          <p className="whitespace-pre-line rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3.5 text-sm leading-relaxed text-[var(--gtm-ink)]">
+          <p className="whitespace-pre-line break-words rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3.5 text-sm leading-relaxed text-[var(--gtm-ink)]">
             {text}
           </p>
         )}
@@ -144,7 +144,7 @@ function ProposalCard({
       )}
 
       {stepsGuide && (
-        <div className="mt-3 rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs text-[var(--gtm-ink)]">
+        <div className="mt-3 rounded-[18px] border border-[var(--gtm-tint-blue-line)] bg-[var(--gtm-tint-blue)] p-3 text-xs text-[var(--gtm-ink)]">
           <p className="font-semibold">Manual submit steps ({stepsGuide.platform_label}):</p>
           <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-[var(--gtm-muted)]">
             {stepsGuide.submit_steps.map((s) => (
@@ -260,7 +260,7 @@ function ProposalCard({
             );
             toast({
               title: res.duplicate ? "Already recorded" : "Marked as submitted",
-              message: res.warnings[0] ?? "You can now track views, replies, and hires in Metrics & Win Rates.",
+              message: res.warnings[0] ?? "You can now track views, replies, and hires in Win rates.",
               tone: "done",
             });
             setSubmitOpen(false);
@@ -367,7 +367,7 @@ export default function ProposalsTab({ clientId, toast, refreshKey, onChanged, o
           action={state === "open" ? { label: "Look at found jobs", onClick: onFindJobs } : undefined}
         />
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid gap-4 2xl:grid-cols-2">
           {(proposals ?? []).map((p) => (
             <ProposalCard
               key={p.inbox_id}

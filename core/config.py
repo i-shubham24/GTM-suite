@@ -83,8 +83,14 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from_email: str = ""
+    # Pillars the team works in now; the app menu, assistant and Claude connector show only these.
+    visible_pillars: str = "jobs,content,communities,outbound"
+    # Claude / Antigravity connector tokens, one per person: "shubham:<token>,riya:<token>" (24+ chars each).
+    mcp_tokens: str = ""
     # Real outbound email over SMTP only when this is true (credentials alone are not enough).
     smtp_send_enabled: bool = False
+    # Which brand this mailbox belongs to (e.g. assignxperts). The other brand never sends from it.
+    smtp_client_id: str = ""
     # IMAP reply polling reuses SMTP_USER / SMTP_PASSWORD (Gmail App Password). Host defaults
     # from SMTP_HOST (smtp.gmail.com -> imap.gmail.com).
     imap_host: str = ""

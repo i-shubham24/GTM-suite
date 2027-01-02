@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "./utils";
 
-export type StatusTone = "done" | "waiting" | "neutral" | "danger";
+export type StatusTone = "done" | "waiting" | "neutral" | "danger" | "info" | "good" | "soft";
 
 export interface StatusPillProps {
   tone: StatusTone;
@@ -16,6 +16,10 @@ const TONE: Record<StatusTone, string> = {
   waiting: "bg-[var(--gtm-coral)] text-slate-950",
   neutral: "bg-slate-100 text-[var(--gtm-ink)] dark:bg-slate-800 border border-[var(--gtm-hairline)]",
   danger: "bg-[var(--gtm-coral)]/15 text-[var(--gtm-ink)] border border-[var(--gtm-coral)]",
+  // Soft tints for facts (not states): easy to tell apart, quiet to read.
+  info: "bg-[var(--gtm-tint-blue)] text-[var(--gtm-ink)] border border-[var(--gtm-tint-blue-line)]",
+  good: "bg-[var(--gtm-tint-mint)] text-[var(--gtm-ink)] border border-[var(--gtm-tint-mint-line)]",
+  soft: "bg-[var(--gtm-tint-violet)] text-[var(--gtm-ink)] border border-[var(--gtm-tint-violet-line)]",
 };
 
 /** Small status pill: periwinkle "Sent / Done", coral "Scheduled / Waiting". */

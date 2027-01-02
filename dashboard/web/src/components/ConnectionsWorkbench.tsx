@@ -2,7 +2,16 @@
 
 import { CheckCircle2, KeyRound, RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import type { ConnectionItem, ConnectionsBanner } from "@/lib/types";
-import { Avatar, Button, EmptyState, IconCircleButton, Panel, StatusPill } from "@/components/ui";
+import { Avatar, Button, EmptyState, IconCircleButton, Panel, StatusPill, TINT_BG } from "@/components/ui";
+
+const GROUPS = [
+  { label: "Real", title: "Live connections", tint: "mint" },
+  { label: "Practice", title: "Practice mode", tint: "sand" },
+  { label: "Missing key", title: "Missing keys", tint: "peach" },
+] as const;
+
+const statusLabelOf = (item: ConnectionItem) =>
+  item.health_status === "healthy" ? "Real" : item.health_status === "missing_key" ? "Missing key" : "Practice";
 
 interface ConnectionsWorkbenchProps {
   items: ConnectionItem[];
@@ -23,7 +32,7 @@ export default function ConnectionsWorkbench({
     <div className="space-y-6">
       <Panel
         title="Service connections"
-        subtitle="Server-managed keys (.env). Use the refresh icon to run a live check or switch Practice/Real."
+        subtitle="Check a service, or switch it between Practice and Real."
         actions={
           banner ? (
             <StatusPill tone={banner.in_practice ? "waiting" : "done"}>
@@ -39,18 +48,28 @@ export default function ConnectionsWorkbench({
             description="Connection details will appear here when services are available."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {items.map((item) => {
+          <div className="space-y-5">
+            {GROUPS.map((group) => {
+              const groupItems = items.filter((item) => statusLabelOf(item) === group.label);
+              if (groupItems.length === 0) return null;
+              return (
+                <div key={group.label} className={`rounded-[28px] p-4 ${TINT_BG[group.tint]}`}>
+                  <h3 className="mb-3 px-1 text-sm font-semibold text-[var(--gtm-ink)]">
+                    {group.title} ({groupItems.length})
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {groupItems.map((item) => {
               const isReal = item.mode === "real";
               const isHealthy = item.health_status === "healthy";
               const missingKey = item.health_status === "missing_key";
-              const statusLabel = isHealthy ? "Real" : missingKey ? "Missing key" : "Practice";
+              const statusLabel = statusLabelOf(item);
 
               return (
                 <Panel
                   key={item.service}
                   dense
                   as="h3"
+                  className="!bg-[var(--gtm-glass-strong)]"
                   title={
                     <span className="flex min-w-0 items-center gap-3">
                       <Avatar name={item.display_name} size="md" decorative />
@@ -76,19 +95,24 @@ export default function ConnectionsWorkbench({
                     </div>
                   }
                 >
-                  <p className="text-sm text-[var(--gtm-muted)]">
+                  <p className="break-words text-sm text-[var(--gtm-muted)]">
                     {item.health_detail || item.notes}
                   </p>
 
+                  {item.requires_env_vars.length + (item.optional_env_vars ?? []).length > 0 && (
+                    <details className="mt-3 text-xs text-[var(--gtm-muted)]">
+                      <summary className="cursor-pointer select-none font-semibold text-[var(--gtm-ink)]">Setup keys</summary>
                   {item.requires_env_vars.length > 0 && (
-                    <p className="mt-3 text-xs font-mono text-[var(--gtm-muted)]">
+                    <p className="mt-2 break-all font-mono">
                       Env: {item.requires_env_vars.join(", ")}
                     </p>
                   )}
                   {(item.optional_env_vars ?? []).length > 0 && (
-                    <p className="mt-3 text-xs font-mono text-[var(--gtm-muted)]">
+                    <p className="mt-2 break-all font-mono">
                       Optional: {(item.optional_env_vars ?? []).join(", ")}
                     </p>
+                  )}
+                    </details>
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--gtm-hairline)] pt-4">
@@ -112,6 +136,10 @@ export default function ConnectionsWorkbench({
                     </Button>
                   </div>
                 </Panel>
+              );
+            })}
+                  </div>
+                </div>
               );
             })}
           </div>

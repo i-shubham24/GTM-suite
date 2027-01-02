@@ -95,10 +95,10 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr]">
+    <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
       <Panel
         title="Schedule & Approvals"
-        subtitle="Posts only go to Postiz after one-tap approval. A post becomes sent only when Postiz returns a live URL."
+        subtitle="Posts go out only after one-tap approval."
         center={
           <PillTabs
             label="Schedule status filter"
@@ -139,7 +139,7 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                     <PlatformAvatar platform={item.channel} label={item.channel} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-[var(--gtm-ink)]">{item.title}</p>
+                        <p className="min-w-0 break-words text-sm font-semibold text-[var(--gtm-ink)]">{item.title}</p>
                         <StatusPill tone={STATUS_TONE[item.status] ?? "neutral"} size="sm">
                           {item.status.replace(/_/g, " ")}
                         </StatusPill>
@@ -178,7 +178,7 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                           key={aid}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-3 py-2 text-xs"
                         >
-                          <div>
+                          <div className="min-w-0 break-words">
                             <span className="font-semibold text-[var(--gtm-ink)]">
                               {res.platform} ({res.label})
                             </span>
@@ -294,10 +294,10 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
         )}
       </Panel>
 
-      <div className="space-y-6">
+      <div className="grid min-w-0 content-start items-start gap-6 xl:grid-cols-2 2xl:grid-cols-1">
         <Panel
           title="48h & 7d Results"
-          subtitle="Reads real YouTube stats (or practice samples for practice posts) and feeds winning hooks back to Topics."
+          subtitle="Winning hooks feed back to Topics."
           actions={
             <>
               <Button size="sm" variant="secondary" icon={RefreshCw} disabled={busy} onClick={() => void runResults(false)}>
@@ -325,8 +325,8 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                   ["48h views", results.views_48h_total.toLocaleString()],
                   ["48h clicks", results.clicks_48h_total.toLocaleString()],
                   ["7d leads", results.leads_7d_total.toLocaleString()],
-                ].map(([label, val]) => (
-                  <Card key={label} padding="sm" compact>
+                ].map(([label, val], i) => (
+                  <Card key={label} padding="sm" compact tone={(["blue", "violet", "mint"] as const)[i]}>
                     <dt className="text-[var(--gtm-muted)]">{label}</dt>
                     <dd className="mt-0.5 text-base font-semibold text-[var(--gtm-ink)]">{val}</dd>
                   </Card>
@@ -350,7 +350,7 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                           </StatusPill>
                           <span className="text-[11px] text-[var(--gtm-muted)]">{timeAgo(a.created_at)}</span>
                         </div>
-                        <p className="mt-1.5">{a.message}</p>
+                        <p className="mt-1.5 break-words">{a.message}</p>
                       </li>
                     ))}
                   </ul>
@@ -364,7 +364,8 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
 
         <Panel
           title="Pause Rules & Guardrails"
-          subtitle="Automatic safeguards that stop bad or risky posts until an operator reviews them."
+          tone="sand"
+          subtitle="Holds risky posts until someone reviews them."
           actions={
             pauseRules?.paused ? (
               <Button
@@ -378,7 +379,7 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                 Resume posting
               </Button>
             ) : (
-              <StatusPill tone="done" size="sm">
+              <StatusPill tone="good" size="sm">
                 Guardrails healthy
               </StatusPill>
             )
@@ -407,8 +408,8 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                     className="rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[var(--gtm-ink)]">{rule.trigger}</span>
-                      <StatusPill tone={rule.triggered ? "waiting" : "done"} size="sm">
+                      <span className="min-w-0 font-semibold text-[var(--gtm-ink)]">{rule.trigger}</span>
+                      <StatusPill tone={rule.triggered ? "waiting" : "good"} size="sm">
                         {rule.triggered ? `Triggered (${rule.active_count})` : "Clear"}
                       </StatusPill>
                     </div>
@@ -430,7 +431,7 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
                         className="rounded-[18px] border border-[var(--gtm-coral)] bg-[var(--gtm-coral)]/10 p-3 text-xs text-[var(--gtm-ink)]"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold">{rev.title}</span>
+                          <span className="min-w-0 break-words font-semibold">{rev.title}</span>
                           <StatusPill tone="waiting" size="sm">
                             {rev.kind === "viral_review" ? "Viral review" : "Negative comment"}
                           </StatusPill>
@@ -542,7 +543,7 @@ export default function ScheduleResultsTab({ clientId, toast, refreshKey, onChan
       >
         {tgPreview?.payload ? (
           <div className="space-y-3">
-            <pre className="whitespace-pre-wrap rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5 text-xs text-[var(--gtm-ink)]">
+            <pre className="whitespace-pre-wrap break-words rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5 text-xs text-[var(--gtm-ink)]">
               {tgPreview.payload.text.replace(/<[^>]+>/g, "")}
             </pre>
             <div className="flex flex-wrap gap-2">

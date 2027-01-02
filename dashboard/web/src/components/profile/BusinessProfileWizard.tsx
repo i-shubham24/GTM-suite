@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Plus, Save, Trash2 } from "lucide-react";
-import { Button, Card, Panel, StatusPill, TextField, ToastViewport, useToasts, SelectField } from "@/components/ui";
+import { Button, Card, Panel, StatusPill, TextField, ToastViewport, useToasts, SelectField, TINT_BG, type Tint } from "@/components/ui";
 import {
   profileApi,
   type BusinessProfile,
@@ -25,6 +25,9 @@ const STEPS: Array<{ id: SectionId; hint: string }> = [
 
 const lines = (v: string[]) => v.join("\n");
 const toList = (v: string) => v.split(/\n|,/).map((x) => x.trim()).filter(Boolean);
+
+/** One soft colour per wizard section, shared by the step strip and the section header. */
+const STEP_TINTS: Tint[] = ["blue", "violet", "mint", "peach", "sand", "rose"];
 
 export default function BusinessProfileWizard({ clientId }: { clientId: string }) {
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
@@ -90,20 +93,20 @@ export default function BusinessProfileWizard({ clientId }: { clientId: string }
     <div className="space-y-5">
       <Panel
         title="Business Profile"
-        subtitle="Everything the AI knows about this client. Every reply, proposal and email uses it, so fill it in carefully."
+        subtitle="The AI uses this in every reply, proposal and email."
         actions={<StatusPill tone={profile.percent_complete === 100 ? "done" : "waiting"}>{profile.percent_complete}% complete</StatusPill>}
       >
         <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--gtm-hairline)]">
           <div className="h-full rounded-full bg-[var(--gtm-ink)] transition-all" style={{ width: `${profile.percent_complete}%` }} />
         </div>
-        <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-6">
           {STEPS.map((s, i) => (
             <li key={s.id}>
               <button
                 type="button"
                 onClick={() => setStep(i)}
                 className={`flex w-full items-center gap-2 rounded-2xl border px-3 py-2 text-left text-xs font-semibold transition ${
-                  i === step ? "border-[var(--gtm-ink)] bg-[var(--gtm-glass-strong)]" : "border-[var(--gtm-hairline)] hover:border-slate-300"
+                  i === step ? `${TINT_BG[STEP_TINTS[i % STEP_TINTS.length]]} !border-[var(--gtm-ink)]` : "border-[var(--gtm-hairline)] hover:border-slate-300"
                 }`}
               >
                 <span
@@ -120,11 +123,18 @@ export default function BusinessProfileWizard({ clientId }: { clientId: string }
         </ol>
       </Panel>
 
-      <Panel title={`${step + 1}. ${profile.labels[current.id]}`} subtitle={current.hint}>
+      <Panel
+        title={
+          <span className={`inline-block rounded-full px-4 py-1.5 ${TINT_BG[STEP_TINTS[step % STEP_TINTS.length]]}`}>
+            {`${step + 1}. ${profile.labels[current.id]}`}
+          </span>
+        }
+        subtitle={current.hint}
+      >
         {missing.length > 0 && (
-          <div className="mb-5 rounded-2xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className={`mb-5 rounded-2xl px-4 py-3 text-sm text-[var(--gtm-ink)] ${TINT_BG.peach}`}>
             <p className="font-semibold">Still missing</p>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-1 list-disc break-words pl-5">
               {missing.map((m) => (
                 <li key={m}>{m}</li>
               ))}
@@ -226,7 +236,7 @@ function ServicesStep({ value, onChange }: { value: ServiceLine[]; onChange: (v:
             <TextField label="Words buyers use (comma separated)" value={s.keywords.join(", ")} onChange={(e) => set(i, { keywords: toList(e.target.value) })} />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-w-0 items-center gap-2 text-sm">
               <input type="checkbox" checked={s.share_price} onChange={(e) => set(i, { share_price: e.target.checked })} />
               The AI may share this price guide when a buyer asks
             </label>
@@ -309,7 +319,7 @@ function ProofStep({ value, services, onChange }: { value: CaseStudy[]; services
             <TextField multiline rows={2} label="What we did" value={c.solution} onChange={(e) => set(i, { solution: e.target.value })} />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-w-0 items-center gap-2 text-sm">
               <input type="checkbox" checked={c.approved_for_public} onChange={(e) => set(i, { approved_for_public: e.target.checked })} />
               Approved to mention in public replies
             </label>
@@ -341,10 +351,10 @@ function QuestionsStep({ value, onChange }: { value: BuyerQuestion[]; onChange: 
   return (
     <div className="space-y-3">
       {value.map((q, i) => (
-        <div key={i} className="grid gap-3 rounded-2xl border border-[var(--gtm-hairline)] p-3 md:grid-cols-[1fr_1.4fr_auto] md:items-start">
+        <div key={i} className="grid gap-3 rounded-2xl border border-[var(--gtm-hairline)] p-3 lg:grid-cols-[1fr_1.4fr_auto] lg:items-start">
           <TextField label={`Question ${i + 1}`} value={q.question} onChange={(e) => set(i, { question: e.target.value })} />
           <TextField multiline rows={2} label="Approved answer" value={q.answer} onChange={(e) => set(i, { answer: e.target.value })} />
-          <Button variant="ghost" size="sm" icon={Trash2} className="md:mt-6" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+          <Button variant="ghost" size="sm" icon={Trash2} className="lg:mt-6" onClick={() => onChange(value.filter((_, j) => j !== i))}>
             Remove
           </Button>
         </div>

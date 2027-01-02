@@ -87,10 +87,14 @@ def list_entities(db: Session = Depends(get_db), _user: str = Depends(require_au
                 "active": h.active,
             }
         )
+    from core.workflow.pillars import get_client_active_pillars
+
     out = []
     for ent in kb.list_entities():
         data = ent.model_dump()
         data["handles"] = handles_by_ent.get(ent.id, [])
+        # Live on/off state (database overrides YAML), as plain keys: jobs, content, communities, outbound...
+        data["pillars_on"] = get_client_active_pillars(db, ent.id)
         out.append(data)
     return out
 

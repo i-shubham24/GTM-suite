@@ -133,6 +133,12 @@ def poll_mailbox_replies(
         cid, lead_email, rule = match
         if only_client and cid != only_client:
             continue  # the other client's run handles it
+        owner = (get_settings().smtp_client_id or "").strip()
+        if owner and cid != owner:
+            # This inbox belongs to one brand; a match to the other brand is a coincidence (shared contact).
+            db.add(ProcessedInboundEmail(mailbox=mailbox, message_id=msg.message_id, match_rule="other_brand"))
+            db.flush()
+            continue
         summary["matched"] += 1
         try:
             res = handle_outbound_reply(

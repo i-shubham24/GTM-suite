@@ -35,7 +35,7 @@ from core.assistant.tools import (
 from core.config import get_settings
 from core.models.scope import require_client_id
 
-MAX_ROUNDS = 5
+MAX_ROUNDS = 8  # room for chained work: find, then draft, then list
 
 
 def _clean_text(text: str) -> str:
@@ -371,6 +371,8 @@ class ClaudeAgentOrchestrator:
         steps: list[AgentStepExecution] = []
         lines: list[str] = []
         for name in ("inbox_summary", "today_tasks", "inbound_list_leads", "controls_status"):
+            if get_tool(name) is None:
+                continue  # its section is switched off (VISIBLE_PILLARS)
             res = run_tool(ctx, name, {})
             steps.append(_step(name, res))
             lines.append(res.text)

@@ -5,7 +5,6 @@ import { Radar, Search } from "lucide-react";
 import {
   Button,
   PillTabs,
-  StatusPill,
   ToastViewport,
   WorkflowBoard,
   useToasts,
@@ -13,6 +12,7 @@ import {
   type ConnectorLink,
   type Tile,
   type WorkflowStep,
+  PILLAR_TINT,
 } from "@/components/ui";
 import communitiesApi, { type Overview } from "@/lib/communitiesApi";
 import ManualRoundTab from "./ManualRoundTab";
@@ -182,11 +182,12 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
   return (
     <div className="space-y-6">
       <WorkflowBoard
+        tone={PILLAR_TINT.communities}
         title="3. Communities"
         subtitle={
           overview
-            ? `Find buyer questions, answer helpfully, post by hand. Search: ${overview.search_mode === "real" ? "live" : "practice samples"}.`
-            : "Find buyer questions, answer helpfully, post by hand."
+            ? `Find buyer questions and answer by hand. Search: ${overview.search_mode === "real" ? "live" : "practice samples"}.`
+            : "Find buyer questions and answer by hand."
         }
         steps={steps}
         connectors={connectors}
@@ -197,7 +198,6 @@ export default function CommunitiesWorkspace({ clientId, initialTab }: Communiti
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusPill tone="neutral" size="sm">Posting: by hand only</StatusPill>
             <Button icon={running ? Radar : Search} disabled={running || overview?.controls.paused} onClick={() => void runFinder()}>
               {running ? "Searching…" : "Find threads now"}
             </Button>

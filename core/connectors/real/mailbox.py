@@ -26,9 +26,15 @@ def smtp_mailbox_configured() -> bool:
     return bool(s.smtp_host and s.smtp_user and s.smtp_password)
 
 
-def smtp_sending_enabled() -> bool:
-    """Real SMTP sends need credentials AND an explicit SMTP_SEND_ENABLED=true."""
-    return smtp_mailbox_configured() and bool(get_settings().smtp_send_enabled)
+def smtp_sending_enabled(client_id: str = "") -> bool:
+    """Real SMTP sends need credentials, SMTP_SEND_ENABLED=true, and the mailbox to belong to this brand.
+
+    The mailbox is one brand's (SMTP_CLIENT_ID): Humble Solutions mail must never go out from the
+    AssignXperts address, or the reverse.
+    """
+    s = get_settings()
+    owner = (s.smtp_client_id or "").strip()
+    return smtp_mailbox_configured() and bool(s.smtp_send_enabled) and bool(owner) and owner == (client_id or "").strip()
 
 
 def send_via_smtp_mailbox(*, to_email: str, subject: str, body: str, in_reply_to: str = "") -> tuple[bool, str, str]:

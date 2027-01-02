@@ -146,11 +146,11 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
 
   return (
     <Panel
-      title="Topics & Questions"
+      title="Topics"
       subtitle={
         week
-          ? `Week ${week}. Ranked from real buyer questions, competitor outliers, and past post performance.`
-          : "Ranked from real buyer questions, competitor outliers, and past post performance."
+          ? `Week ${week}. Ranked from buyer questions, outliers, and past results.`
+          : "Ranked from buyer questions, outliers, and past results."
       }
       center={
         <PillTabs
@@ -192,8 +192,8 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
         </Notice>
       )}
 
-      <div className="mb-4 flex flex-wrap items-end gap-2 rounded-[22px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
-        <div className="min-w-[220px] flex-1">
+      <div className="mb-4 flex flex-wrap items-end gap-2 rounded-[22px] border border-[var(--gtm-tint-sand-line)] bg-[var(--gtm-tint-sand)] p-3.5">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <TextField
             label="Find trending topics on the web (optional niche or keyword)"
             value={trendNiche}
@@ -225,8 +225,8 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
                 <PlatformAvatar platform={t.channel} label={t.channel} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-[var(--gtm-ink)]">{t.topic}</p>
-                    <StatusPill tone={t.status === "picked" || t.status === "used" ? "done" : t.status === "skipped" ? "neutral" : "waiting"} size="sm">
+                    <p className="min-w-0 break-words text-sm font-semibold text-[var(--gtm-ink)]">{t.topic}</p>
+                    <StatusPill tone={t.status === "picked" || t.status === "used" ? "good" : t.status === "skipped" ? "neutral" : "info"} size="sm">
                       {t.status}
                     </StatusPill>
                   </div>
@@ -251,7 +251,7 @@ export default function TopicsTab({ clientId, toast, refreshKey, onChanged, onWr
                   {t.evidence.slice(0, 4).map((ev, idx) => (
                     <li
                       key={`${ev.kind}-${idx}`}
-                      className="rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-3 py-2 text-xs text-[var(--gtm-ink)]"
+                      className="break-words rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-3 py-2 text-xs text-[var(--gtm-ink)]"
                     >
                       <span className="font-semibold text-[var(--gtm-muted)]">
                         {EVIDENCE_LABEL[ev.kind] ?? ev.kind}:{" "}

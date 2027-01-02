@@ -114,7 +114,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
 
   const handleWriteScript = async () => {
     if (!topicId) {
-      toast({ title: "Pick a topic first", message: "Rank or add a topic in Topics & Questions.", tone: "waiting" });
+      toast({ title: "Pick a topic first", message: "Rank or add a topic in Topics.", tone: "waiting" });
       return;
     }
     setBusy(true);
@@ -213,14 +213,14 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-[1.05fr_1.45fr]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)]">
         <Panel
           title="1. Script Writer & Fact Check"
-          subtitle="Writes 3 hooks, scores them, builds timed beats, and blocks unverified claims."
+          subtitle="3 scored hooks, timed beats, and a fact check."
         >
           {error && <Notice tone="warning">{error}</Notice>}
 
-          <div className="space-y-3 rounded-[24px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+          <div className="space-y-3 rounded-[24px] border border-[var(--gtm-tint-sand-line)] bg-[var(--gtm-tint-sand)] p-4">
             <SelectField
               label="Topic"
               value={topicId}
@@ -321,7 +321,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
 
         <Panel
           title="2. Active Script & Camera-First Video Studio"
-          subtitle="Camera track runs first (upload clip, auto-cut, captions, Remotion render). AI voice + B-roll is optional."
+          subtitle="Upload a clip and render. AI voice is optional."
           actions={
             activeScript && (
               <>
@@ -381,7 +381,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <TruthChips aiMode={activeScript.ai_mode} />
-                <StatusPill tone={activeScript.fact_check.passed ? "done" : "danger"} size="sm">
+                <StatusPill tone={activeScript.fact_check.passed ? "good" : "danger"} size="sm">
                   {activeScript.fact_check.passed ? "Fact check passed" : "Fact check failed"}
                 </StatusPill>
               </div>
@@ -478,7 +478,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                     };
                     return (
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
+                        <div className="rounded-[18px] border border-[var(--gtm-tint-violet-line)] bg-[var(--gtm-tint-violet)] p-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gtm-muted)]">
                               <ImageIcon className="h-3.5 w-3.5" /> Thumbnail / Image Prompt
@@ -494,7 +494,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                           </div>
                           <p className="mt-1.5 text-xs leading-relaxed text-[var(--gtm-ink)]">{imgPrompt}</p>
                         </div>
-                        <div className="rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5">
+                        <div className="rounded-[18px] border border-[var(--gtm-tint-mint-line)] bg-[var(--gtm-tint-mint)] p-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gtm-muted)]">
                               <Video className="h-3.5 w-3.5" /> AI Video / Shot Prompt
@@ -530,7 +530,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                   </Button>
                 </div>
 
-                <div className="mb-4">
+                <div className="mb-4 overflow-x-auto">
                   <PillTabs
                     label="Video track mode"
                     size="sm"
@@ -543,7 +543,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                   />
                 </div>
 
-                <div className="space-y-3 rounded-[22px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+                <div className="space-y-3 rounded-[22px] border border-[var(--gtm-tint-sand-line)] bg-[var(--gtm-tint-sand)] p-4">
                   {videoMode === "camera" ? (
                     <div className="space-y-3">
                       <p className="text-xs text-[var(--gtm-muted)]">
@@ -562,8 +562,8 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                           />
                         </label>
                         {uploadedClip ? (
-                          <StatusPill tone="done" size="sm">
-                            Clip ready: {uploadedClip.name}
+                          <StatusPill tone="done" size="sm" className="min-w-0 max-w-full">
+                            <span className="truncate">Clip ready: {uploadedClip.name}</span>
                           </StatusPill>
                         ) : (
                           <StatusPill tone="waiting" size="sm">
@@ -626,7 +626,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
 
       <Panel
         title="Remotion Render Preview & Build History"
-        subtitle="Shows every pipeline step honestly. A build is publishable only when real media and a verified MP4 render exist."
+        subtitle="Publishable only with real media and a verified MP4."
       >
         {videos.length === 0 ? (
           <EmptyState
@@ -635,7 +635,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
             description="Write a script above and run the Camera or AI voice build pipeline."
           />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
             <ul className="space-y-2.5">
               {videos.map((v) => {
                 const selected = previewJob?.id === v.id;
@@ -658,7 +658,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                           </p>
                         </div>
                         <StatusPill
-                          tone={v.publishable ? "done" : v.status === "blocked" || v.status === "render_failed" ? "danger" : "waiting"}
+                          tone={v.publishable ? "good" : v.status === "blocked" || v.status === "render_failed" ? "danger" : "waiting"}
                           size="sm"
                         >
                           {v.publishable ? "Publishable" : v.status.replace(/_/g, " ")}
@@ -671,15 +671,15 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
             </ul>
 
             {previewJob && (
-              <Card padding="md" className="space-y-4">
+              <Card padding="md" className="min-w-0 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-semibold text-[var(--gtm-ink)]">{previewJob.title}</h3>
+                  <div className="min-w-0">
+                    <h3 className="break-words text-base font-semibold text-[var(--gtm-ink)]">{previewJob.title}</h3>
                     <p className="text-xs text-[var(--gtm-muted)]">
                       Composition: {previewJob.composition || "Vertical916"} · Mode: {previewJob.mode === "camera" ? "Camera" : "AI voice"}
                     </p>
                   </div>
-                  <StatusPill tone={previewJob.publishable ? "done" : "waiting"} size="sm">
+                  <StatusPill tone={previewJob.publishable ? "good" : "waiting"} size="sm">
                     {previewJob.rendered ? "MP4 rendered" : "Practice props saved"}
                   </StatusPill>
                 </div>
@@ -728,7 +728,7 @@ export default function ScriptsVideoTab({ clientId, toast, refreshKey, selectedT
                           <span className="font-semibold capitalize text-[var(--gtm-ink)]">{st.name}</span>
                           {st.provider && <span className="text-[var(--gtm-muted)]"> ({st.provider})</span>}
                           {st.detail && <p className="mt-0.5 text-[var(--gtm-muted)]">{st.detail}</p>}
-                          {st.error && <p className="mt-0.5 text-[var(--gtm-ink)]">Error: {st.error}</p>}
+                          {st.error && <p className="mt-0.5 break-words text-[var(--gtm-ink)]">Error: {st.error}</p>}
                         </div>
                         <StatusPill tone={STEP_TONE[st.mode] ?? "neutral"} size="sm">
                           {st.mode}

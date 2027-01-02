@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Inbox, Play } from "lucide-react";
+import { ArrowUpRight, Play } from "lucide-react";
 import type { DomainId } from "@/lib/navigation";
 import type { ActivityRunItem, TodayTaskItem, WorkflowScheduleItem } from "@/lib/types";
-import { Avatar, Button, EmptyState, HalfDonutGauge, IconCircleButton, Panel, StatusPill } from "@/components/ui";
+import { Avatar, Button, EmptyState, HalfDonutGauge, Panel, PILLAR_TINT, StatusPill, TINT_BG } from "@/components/ui";
 import ActivityFeed from "./assistant/ActivityFeed";
 import { storedClientId } from "./assistant/agentApi";
 
@@ -25,8 +25,6 @@ const QUICK_WORKFLOW_BUTTONS: Array<{ workflow: string; label: string }> = [
   { workflow: "communities_find_check", label: "Find community buyers" },
   { workflow: "content_competitor_watch", label: "Watch competitors" },
   { workflow: "outbound_lead_find", label: "Find leads" },
-  { workflow: "tenders_find_read", label: "Find tenders" },
-  { workflow: "offline_shop_scan", label: "Find local shops" },
 ];
 
 const PILLAR_LABEL: Record<string, string> = {
@@ -66,7 +64,8 @@ export default function TodayAndActivityView({
     <div className="space-y-5">
       <Panel
         title={isActivity ? "Activity log" : "Today"}
-        subtitle="Run any workflow now. Each run finds, checks and drafts; nothing is sent without approval."
+        subtitle="Nothing is sent without your approval."
+        tone="blue"
       >
         <div className="flex flex-wrap gap-2">
           {QUICK_WORKFLOW_BUTTONS.map((btn) => (
@@ -85,19 +84,16 @@ export default function TodayAndActivityView({
       </Panel>
 
       {!isActivity && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           <Panel
             title="Action list"
             subtitle={`${tasks.length} waiting for you`}
             as="h3"
-            className="lg:col-span-8"
+            className="xl:col-span-8"
             actions={
-              <>
-                <IconCircleButton icon={Inbox} label="Open inbox" onClick={() => onNavigate("inbox", "queue")} />
-                <Button size="sm" className="hidden sm:inline-flex" onClick={() => onNavigate("inbox", "queue")}>
-                  Open inbox
-                </Button>
-              </>
+              <Button size="sm" onClick={() => onNavigate("inbox", "queue")}>
+                Open inbox
+              </Button>
             }
           >
             {tasks.length === 0 ? (
@@ -108,12 +104,17 @@ export default function TodayAndActivityView({
                   <li key={task.id} className="glass-card flex items-center gap-3 rounded-[22px] px-3.5 py-3">
                     <Avatar name={PILLAR_LABEL[task.pillar] ?? task.pillar} size="md" decorative />
                     <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[var(--gtm-ink)]">{task.title}</p>
-                      <p className="mt-0.5 truncate text-xs text-[var(--gtm-muted)]">
-                        {PILLAR_LABEL[task.pillar] ?? task.pillar} - {task.origin}
+                      <p className="line-clamp-2 break-words text-[13px] font-semibold leading-snug text-[var(--gtm-ink)]">{task.title}</p>
+                      <p className="mt-1 flex min-w-0 items-center gap-2 text-xs text-[var(--gtm-muted)]">
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[var(--gtm-ink)] ${TINT_BG[PILLAR_TINT[task.pillar] ?? "sand"]}`}
+                        >
+                          {PILLAR_LABEL[task.pillar] ?? task.pillar}
+                        </span>
+                        <span className="truncate">{task.origin}</span>
                       </p>
                     </div>
-                    <StatusPill tone={task.score >= 7 ? "done" : "waiting"} size="sm" className="hidden shrink-0 sm:inline-flex">
+                    <StatusPill tone={task.score >= 7 ? "soft" : "waiting"} size="sm" className="hidden shrink-0 sm:inline-flex">
                       Fit {task.score}/10
                     </StatusPill>
                     <Button
@@ -132,7 +133,8 @@ export default function TodayAndActivityView({
             )}
           </Panel>
 
-          <Panel title="At a glance" as="h3" className="lg:col-span-4" bodyClassName="grid grid-cols-2 gap-4 lg:grid-cols-1">
+          <Panel title="At a glance" as="h3" className="xl:col-span-4" bodyClassName="grid grid-cols-2 gap-4 xl:grid-cols-1">
+            <div className={`rounded-[24px] p-3 ${TINT_BG.mint}`}>
             <HalfDonutGauge
               value={finishedRuns}
               max={runs.length || undefined}
@@ -140,6 +142,8 @@ export default function TodayAndActivityView({
               tone="periwinkle"
               caption={runs.length ? `${finishedRuns} of ${runs.length} recent runs` : "No runs yet"}
             />
+            </div>
+            <div className={`rounded-[24px] p-3 ${TINT_BG.peach}`}>
             <HalfDonutGauge
               value={tasks.length}
               max={tasks.length || undefined}
@@ -147,20 +151,21 @@ export default function TodayAndActivityView({
               tone="coral"
               caption={`${strongFit} with a strong fit`}
             />
+            </div>
           </Panel>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <ActivityFeed
-          className="lg:col-span-7"
+          className="xl:col-span-7"
           clientId={activeClient}
           limit={isActivity ? 60 : 12}
           refreshKey={refreshKey}
           title={isActivity ? "What the helpers did" : "Recent activity"}
         />
 
-        <Panel title="Workflow schedule" subtitle="When each helper runs on its own" as="h3" className="lg:col-span-5">
+        <Panel title="Workflow schedule" subtitle="When each helper runs on its own" as="h3" className="xl:col-span-5">
           {schedule.length === 0 ? (
             <p className="text-sm text-[var(--gtm-muted)]">No schedule loaded.</p>
           ) : (
@@ -169,7 +174,7 @@ export default function TodayAndActivityView({
                 <li key={item.workflow} className="glass-card flex items-center gap-3 rounded-[22px] px-3.5 py-3">
                   <Avatar name={PILLAR_LABEL[item.pillar] ?? item.pillar} size="sm" decorative />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-[var(--gtm-ink)]">{item.label}</p>
+                    <p className="line-clamp-2 break-words text-[13px] font-semibold text-[var(--gtm-ink)]">{item.label}</p>
                     <p className="text-[11px] text-[var(--gtm-muted)]">{item.schedule}</p>
                   </div>
                   <Button variant="secondary" size="sm" disabled={busy} onClick={() => void onTriggerWorkflow(item.workflow)}>

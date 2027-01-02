@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Avatar, StatusPill, cx, type AvatarData, type Platform, type StatusTone } from "@/components/ui";
+import { Avatar, StatusPill, cx, type AvatarData, type Platform, type StatusTone, TINT_BG } from "@/components/ui";
 import type { AiMode, Origin, SendMode } from "@/lib/communitiesApi";
 
 /** Platforms the UI kit can draw a brand badge for; others fall back to initials. */
@@ -34,9 +34,8 @@ export function PlatformAvatar({ platform, label, size = "md" }: { platform: str
 
 export function scoreTone(score: number | null | undefined): StatusTone {
   if (score == null) return "neutral";
-  if (score >= 7) return "done";
   if (score <= 3) return "danger";
-  return "neutral";
+  return "soft";
 }
 
 export function ScorePill({ score }: { score: number | null | undefined }) {
@@ -51,14 +50,14 @@ const ORIGIN_TEXT: Record<Origin, string> = { live: "Live", sample: "Practice sa
 const AI_TEXT: Record<AiMode, string> = { real: "Real AI", practice: "Practice AI", none: "Rule check" };
 const SEND_TEXT: Record<SendMode, string> = { api: "Sent by API", manual: "Posted by hand", practice: "Practice send", not_sent: "Not posted" };
 
-function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "waiting" | "done" }) {
+function Chip({ children, tone = "neutral", tint = "blue" }: { children: ReactNode; tone?: "neutral" | "waiting" | "done"; tint?: "blue" | "violet" | "sand" }) {
   return (
     <span
       className={cx(
         "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
         tone === "waiting" && "border-[var(--gtm-coral)] text-[var(--gtm-ink)]",
         tone === "done" && "border-[var(--gtm-periwinkle)] text-[var(--gtm-ink)]",
-        tone === "neutral" && "border-[var(--gtm-hairline)] text-[var(--gtm-muted)]",
+        tone === "neutral" && cx(TINT_BG[tint], "text-[var(--gtm-ink)]"),
       )}
     >
       {children}
@@ -71,8 +70,8 @@ export function TruthChips({ origin, aiMode, sendMode }: { origin?: Origin; aiMo
   return (
     <span className="flex flex-wrap items-center gap-1">
       {origin && <Chip tone={origin === "sample" ? "waiting" : "neutral"}>{ORIGIN_TEXT[origin] ?? origin}</Chip>}
-      {aiMode && <Chip tone={aiMode === "practice" ? "waiting" : "neutral"}>{AI_TEXT[aiMode] ?? aiMode}</Chip>}
-      {sendMode && <Chip tone={sendMode === "manual" ? "done" : "neutral"}>{SEND_TEXT[sendMode] ?? sendMode}</Chip>}
+      {aiMode && <Chip tint="violet" tone={aiMode === "practice" ? "waiting" : "neutral"}>{AI_TEXT[aiMode] ?? aiMode}</Chip>}
+      {sendMode && <Chip tint="sand" tone={sendMode === "manual" ? "done" : "neutral"}>{SEND_TEXT[sendMode] ?? sendMode}</Chip>}
     </span>
   );
 }
@@ -82,8 +81,8 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warning";
     <div
       role={tone === "warning" ? "alert" : "status"}
       className={cx(
-        "rounded-2xl border px-4 py-3 text-sm text-[var(--gtm-ink)]",
-        tone === "warning" ? "border-[var(--gtm-coral)] bg-[var(--gtm-coral)]/10" : "border-[var(--gtm-hairline)] bg-[var(--gtm-glass)]",
+        "rounded-2xl px-4 py-3 text-sm text-[var(--gtm-ink)]",
+        tone === "warning" ? TINT_BG.rose : TINT_BG.blue,
       )}
     >
       {children}

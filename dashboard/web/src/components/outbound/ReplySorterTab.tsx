@@ -10,6 +10,8 @@ import {
   Panel,
   StatusPill,
   TextField,
+  TINT_BG,
+  type StatusTone,
 } from "@/components/ui";
 import outboundApi, { type SortedReplyItem, type SuppressionRow } from "./outboundApi";
 import { errorText, Notice, timeAgo, type PushToast } from "./shared";
@@ -22,11 +24,11 @@ interface Props {
   sendingStopped: boolean;
 }
 
-const CATEGORY_TONE: Record<string, "done" | "waiting" | "neutral" | "danger"> = {
-  interested: "done",
+const CATEGORY_TONE: Record<string, StatusTone> = {
+  interested: "good",
   later: "waiting",
-  out_of_office: "neutral",
-  not_interested: "neutral",
+  out_of_office: "info",
+  not_interested: "soft",
   unsubscribe: "danger",
   bounce: "danger",
 };
@@ -134,11 +136,12 @@ export default function ReplySorterTab({ clientId, toast, refreshKey, onChanged,
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-6">
           <Panel
+            tone="sand"
             title="Sort Inbound Reply (L3)"
-            subtitle="Unsubscribes and bounces trigger immediate suppression. Positive replies create an L2 response draft and update Deals."
+            subtitle="Opt-outs are suppressed; positive replies get a draft and update Deals."
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField
@@ -186,7 +189,7 @@ export default function ReplySorterTab({ clientId, toast, refreshKey, onChanged,
                 {replies.map((r) => (
                   <li key={r.find_id} className="glass-card rounded-[24px] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
+                      <div className="min-w-0 flex-[1_1_14rem] break-words">
                         <p className="text-sm font-semibold text-[var(--gtm-ink)]">
                           {r.company_name} ({r.contact_email})
                         </p>
@@ -194,19 +197,19 @@ export default function ReplySorterTab({ clientId, toast, refreshKey, onChanged,
                           {r.deal_id ? `Deal #${r.deal_id}` : "No deal linked"} {r.created_at ? `| ${timeAgo(r.created_at)}` : ""}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <StatusPill tone={CATEGORY_TONE[r.category] ?? "neutral"} size="sm">{r.category}</StatusPill>
                         <StatusPill tone={r.decision === "sent" || r.decision === "handed_off" ? "done" : "waiting"} size="sm">
                           {r.decision}
                         </StatusPill>
                       </div>
                     </div>
-                    <p className="mt-2 rounded-xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-2.5 text-xs text-[var(--gtm-muted)]">
+                    <p className={`mt-2 break-words rounded-xl p-2.5 text-xs text-[var(--gtm-muted)] ${TINT_BG.blue}`}>
                       Prospect wrote: {r.reply_text}
                     </p>
                     {r.draft_text && (
                       <div className="mt-2.5">
-                        <p className="whitespace-pre-line rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-sm text-[var(--gtm-ink)]">
+                        <p className="whitespace-pre-line break-words rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-sm text-[var(--gtm-ink)]">
                           {r.draft_text}
                         </p>
                         {r.inbox_id && r.decision === "pending" && (
@@ -231,8 +234,9 @@ export default function ReplySorterTab({ clientId, toast, refreshKey, onChanged,
         </div>
 
         <Panel
+          tone="rose"
           title="Do-Not-Contact Suppression List"
-          subtitle="100% enforcement: suppressed emails can never enter a sequence or receive any send."
+          subtitle="These emails are never contacted."
         >
           <div className="flex items-end gap-2">
             <TextField
@@ -240,7 +244,7 @@ export default function ReplySorterTab({ clientId, toast, refreshKey, onChanged,
               value={manualEmail}
               onChange={(e) => setManualEmail(e.target.value)}
               placeholder="optout@company.com"
-              className="flex-1"
+              className="min-w-0 flex-1"
             />
             <Button size="sm" variant="secondary" icon={Ban} disabled={busy || !manualEmail.trim()} onClick={() => void addSup()}>
               Block

@@ -97,3 +97,5 @@ export { default as WorkflowBoard, TeamStrip, WORKFLOW_STEPS } from "./WorkflowB
 export type { TeamMember, WorkflowBoardProps, WorkflowStep } from "./WorkflowBoard";
 
 export { cx, FOCUS_RING, MOTION, OBSIDIAN_FILL } from "./utils";
+
+export { PILLAR_TINT, TAB_TINTS, TINT_BG, type Tint } from "./utils";

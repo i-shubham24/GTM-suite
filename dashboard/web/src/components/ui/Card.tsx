@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { cx } from "./utils";
+import { cx, TINT_BG, type Tint } from "./utils";
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children?: ReactNode;
@@ -9,6 +9,8 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   selected?: boolean;
   /** Smaller 20px radius instead of 24px. */
   compact?: boolean;
+  /** Soft background tint (default: frosted white). */
+  tone?: Tint;
 }
 
 const PAD = { none: "", sm: "p-3", md: "p-4", lg: "p-6" } as const;
@@ -19,6 +21,7 @@ export default function Card({
   padding = "md",
   selected = false,
   compact = false,
+  tone,
   className,
   ...rest
 }: CardProps) {
@@ -27,7 +30,7 @@ export default function Card({
       className={cx(
         "min-w-0",
         compact ? "rounded-[20px]" : "rounded-[var(--gtm-radius-card,24px)]",
-        selected ? "bg-[var(--gtm-obsidian)] text-white dark:text-slate-950 shadow-lg" : "glass-card text-[var(--gtm-ink)]",
+        selected ? "bg-[var(--gtm-obsidian)] text-white dark:text-slate-950 shadow-lg" : tone ? cx(TINT_BG[tone], "text-[var(--gtm-ink)]") : "glass-card text-[var(--gtm-ink)]",
         PAD[padding],
         className,
       )}

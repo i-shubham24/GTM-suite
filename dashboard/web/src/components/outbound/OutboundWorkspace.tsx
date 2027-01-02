@@ -5,7 +5,6 @@ import { Radar, Search } from "lucide-react";
 import {
   Button,
   PillTabs,
-  StatusPill,
   ToastViewport,
   WorkflowBoard,
   useToasts,
@@ -13,6 +12,7 @@ import {
   type ConnectorLink,
   type Tile,
   type WorkflowStep,
+  PILLAR_TINT,
 } from "@/components/ui";
 import outboundApi, { type OutboundOverview } from "./outboundApi";
 import CallListTab from "./CallListTab";
@@ -186,12 +186,9 @@ export default function OutboundWorkspace({ clientId, initialTab }: OutboundWork
   return (
     <div className="space-y-6">
       <WorkflowBoard
+        tone={PILLAR_TINT.outbound}
         title="4. Outbound"
-        subtitle={
-          overview
-            ? `ICP search, Email Verifier (0 unverified), L2 20-sample pilot gate, Instantly v2 delivery, Reply Sorter, and Cold Call List. Raw SMTP: disabled.`
-            : "ICP search, verification, sequences, reply sorting, and call prep."
-        }
+        subtitle="Find leads, verify, approve emails, sort replies and prep calls."
         steps={steps}
         connectors={connectors}
         tiles={TILES}
@@ -201,7 +198,6 @@ export default function OutboundWorkspace({ clientId, initialTab }: OutboundWork
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusPill tone="neutral" size="sm">Step 1: L2 | Follow-ups: L3</StatusPill>
             <Button icon={pulling ? Radar : Search} disabled={pulling || overview?.controls.paused} onClick={() => void pullLeads()}>
               {pulling ? "Pulling..." : "Pull & verify leads"}
             </Button>

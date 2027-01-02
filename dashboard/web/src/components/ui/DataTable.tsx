@@ -111,7 +111,7 @@ export default function DataTable<T>({
                 {columns.map((c) => (
                   <td
                     key={c.key}
-                    className={cx("whitespace-nowrap px-3 py-3", c.hideOnMobile && "hidden md:table-cell", c.className)}
+                    className={cx("px-3 py-3 align-top", c.hideOnMobile && "hidden md:table-cell", c.className)}
                   >
                     {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "")}
                   </td>

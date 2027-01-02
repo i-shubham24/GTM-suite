@@ -288,7 +288,7 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
       setIssues([]);
       toast({
         title: "Sent to approval",
-        message: "Waiting for one-tap approval in Schedule & Results and Telegram.",
+        message: "Waiting for one-tap approval in Schedule & results and Telegram.",
         tone: "done",
       });
       onChanged();
@@ -354,9 +354,10 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
     <div className="space-y-6">
       <Panel
         title="Written Posts Quick Draft"
-        subtitle="Generate a LinkedIn post, X thread, Facebook post, or Carousel slides from a topic, then edit in the Composer."
+        tone="sand"
+        subtitle="Draft a post from a topic, then edit it below."
       >
-        <div className="grid gap-3 md:grid-cols-[1fr_200px_auto] md:items-end">
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-end">
           <SelectField
             label="Topic"
             value={writeTopicId}
@@ -405,10 +406,10 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
         )}
       </Panel>
 
-      <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Panel
           title="Multi-Platform Composer"
-          subtitle="Write once, tweak per platform if needed, save a draft, or send for one-tap approval."
+          subtitle="Write once, tweak per platform, then schedule."
           actions={
             <Button size="sm" variant="secondary" icon={Plus} onClick={() => setAcctOpen(true)}>
               Add account
@@ -454,8 +455,8 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
             />
 
             {attachedBuild && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3.5 py-2.5 text-xs">
-                <span className="text-[var(--gtm-ink)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--gtm-tint-mint-line)] bg-[var(--gtm-tint-mint)] px-3.5 py-2.5 text-xs">
+                <span className="min-w-0 break-words text-[var(--gtm-ink)]">
                   Attached video build: <b>{attachedBuild.title}</b> ({attachedBuild.publishable ? "publishable" : attachedBuild.status.replace(/_/g, " ")})
                 </span>
                 <Button size="sm" variant="ghost" onClick={() => setRenderJobId(null)}>
@@ -507,7 +508,7 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
             )}
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-[var(--gtm-muted)]">Thread / Follow-up comment blocks ({thread.length})</p>
                 <Button size="sm" variant="ghost" icon={Plus} onClick={() => setThread((prev) => [...prev, ""])}>
                   Add block
@@ -581,9 +582,9 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
           </div>
         </Panel>
 
-        <Panel title="Live Post Previews" subtitle="Shows exactly what will go to each selected account.">
+        <Panel tone="blue" title="Live Post Previews" subtitle="Shows exactly what will go to each selected account.">
           {selectedAccounts.length === 0 ? (
-            <Notice>Pick one or more accounts on the left to see live previews.</Notice>
+            <Notice>Pick one or more accounts to see live previews.</Notice>
           ) : (
             <div className="space-y-4">
               {selectedAccounts.map((acc) => (
@@ -682,13 +683,13 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
                   }}
                   className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-left hover:bg-[var(--gtm-glass-strong)]"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--gtm-ink)]">{v.title}</p>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-[var(--gtm-ink)]">{v.title}</p>
                     <p className="text-xs text-[var(--gtm-muted)]">
                       {v.channel_label} · {v.mode === "camera" ? "Camera" : "AI voice"}
                     </p>
                   </div>
-                  <StatusPill tone={v.publishable ? "done" : "waiting"} size="sm">
+                  <StatusPill tone={v.publishable ? "good" : "waiting"} size="sm">
                     {v.publishable ? "Publishable" : v.status.replace(/_/g, " ")}
                   </StatusPill>
                 </button>
@@ -708,7 +709,7 @@ export default function ComposerTab({ clientId, toast, refreshKey, seed, onChang
       >
         {tgPreview?.payload ? (
           <div className="space-y-3">
-            <pre className="whitespace-pre-wrap rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5 text-xs text-[var(--gtm-ink)]">
+            <pre className="whitespace-pre-wrap break-words rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3.5 text-xs text-[var(--gtm-ink)]">
               {tgPreview.payload.text
                 .replace(/<[^>]+>/g, "")
                 .replace(/&amp;/g, "&")

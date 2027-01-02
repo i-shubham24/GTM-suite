@@ -113,7 +113,8 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
     <div className="space-y-6">
       <Panel
         title="Time audit"
-        subtitle="Each teammate logs GTM work for 5 working days; this replaces the estimates."
+        tone="blue"
+        subtitle="Log 5 working days to replace the estimates."
         actions={
           <IconCircleButton
             icon={RefreshCw}
@@ -134,10 +135,10 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
         )}
       </Panel>
 
-      <Panel title="Log time" subtitle="Record time spent on a task for this client.">
-        <form onSubmit={submit} className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <Panel title="Log time">
+        <form onSubmit={submit} className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           <TextField
-            className="xl:col-span-1"
+            className="2xl:col-span-1"
             required
             label="Teammate"
             value={teammate}
@@ -145,7 +146,7 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
             placeholder="Teammate name"
           />
           <SelectField
-            className="xl:col-span-2"
+            className="2xl:col-span-2"
             label="Task"
             value={taskKey}
             onChange={setTaskKey}
@@ -167,24 +168,24 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
             placeholder="e.g. Gmail, LinkedIn"
           />
           <TextField
-            className="sm:col-span-2 xl:col-span-4"
+            className="sm:col-span-2 2xl:col-span-4"
             label="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Optional"
           />
-          <Button type="submit" disabled={saving || !taskKey} icon={Clock} className="sm:col-span-2 xl:col-span-2">
+          <Button type="submit" disabled={saving || !taskKey} icon={Clock} className="sm:col-span-2 lg:col-span-1 2xl:col-span-2">
             {saving ? "Saving..." : "Log time"}
           </Button>
         </form>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
         <Panel
           title="Hours per week by task"
           actions={
             summary ? (
-              <StatusPill tone="neutral">
+              <StatusPill tone="info">
                 {fmtHours(summary.total_hours_per_week)} h/week · {summary.entries} entries · {fmtHours(summary.weeks_covered)} weeks
               </StatusPill>
             ) : undefined
@@ -202,7 +203,7 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
               rows={summary.by_task}
               getRowId={(row) => row.task_key}
               columns={[
-                { key: "label", header: "Task" },
+                { key: "label", header: "Task", render: (row) => <span className="block min-w-[10rem] whitespace-normal break-words">{row.label}</span> },
                 {
                   key: "hours",
                   header: "Logged h/week",
@@ -221,7 +222,7 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
           )}
         </Panel>
 
-        <Panel title="Hours per week by person">
+        <Panel title="Hours per week by person" tone="mint">
           {!summary || summary.by_person.length === 0 ? (
             <EmptyState
               icon={Clock}
@@ -233,13 +234,13 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
               {summary.by_person.map((p) => (
                 <div
                   key={p.teammate}
-                  className="flex items-start justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4"
+                  className="flex flex-wrap items-start justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-4"
                 >
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-3">
                     <Avatar name={p.teammate} size="md" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[var(--gtm-ink)]">{p.teammate}</p>
-                      <p className="mt-1 text-xs text-[var(--gtm-muted)]">
+                      <p className="mt-1 break-words text-xs text-[var(--gtm-muted)]">
                         {p.top_tasks.length === 0
                           ? "No tasks yet"
                           : p.top_tasks
@@ -248,7 +249,7 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
                       </p>
                     </div>
                   </div>
-                  <StatusPill tone="neutral" size="sm">{fmtHours(p.hours_per_week)} h/week</StatusPill>
+                  <StatusPill tone="soft" size="sm">{fmtHours(p.hours_per_week)} h/week</StatusPill>
                 </div>
               ))}
             </div>
@@ -283,11 +284,15 @@ export default function TimeAuditPanel({ entityId, onNotify }: TimeAuditPanelPro
               {
                 key: "task",
                 header: "Task",
-                render: (row) => row.task_label || taskLabel[row.task_key] || row.task_key,
+                render: (row) => (
+                  <span className="block min-w-[10rem] whitespace-normal break-words">
+                    {row.task_label || taskLabel[row.task_key] || row.task_key}
+                  </span>
+                ),
               },
               { key: "minutes", header: "Minutes", className: "text-right font-semibold" },
               { key: "tool", header: "Tool", render: (row) => row.tool_used || "-" },
-              { key: "note", header: "Note", render: (row) => row.note || "-" },
+              { key: "note", header: "Note", render: (row) => <span className="block min-w-[10rem] max-w-[20rem] whitespace-normal break-words">{row.note || "-"}</span> },
             ]}
           />
         )}

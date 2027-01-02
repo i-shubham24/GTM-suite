@@ -298,7 +298,8 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
     <div className="space-y-5">
       <Panel
         title="Team Today"
-        subtitle="Personal priority lists (max 15 items), mailbox ingestion, and Telegram approvals."
+        subtitle="Who needs to do what today."
+        tone="blue"
         center={
           <PillNav
             label="Team views"
@@ -307,46 +308,44 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
             onChange={(id) => setSection(id as SectionId)}
           />
         }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={Mail}
-              disabled={busyAction !== null || members.length === 0}
-              onClick={() => void handleGmailIngest()}
-            >
-              {busyAction === "gmail" ? "Checking mail..." : "Check Gmail"}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={CalendarDays}
-              disabled={busyAction !== null || members.length === 0}
-              onClick={() => void handleCalendarSync()}
-            >
-              {busyAction === "calendar" ? "Syncing..." : "Sync calendar"}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={Send}
-              disabled={busyAction !== null || members.length === 0}
-              onClick={() => void handleSendDigests()}
-            >
-              {busyAction === "digests" ? "Sending..." : "Send digests"}
-            </Button>
-            <Button size="sm" icon={UserPlus} onClick={() => setAddOpen(true)}>
-              Add teammate
-            </Button>
-          </div>
-        }
       >
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Mail}
+            disabled={busyAction !== null || members.length === 0}
+            onClick={() => void handleGmailIngest()}
+          >
+            {busyAction === "gmail" ? "Checking mail..." : "Check Gmail"}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={CalendarDays}
+            disabled={busyAction !== null || members.length === 0}
+            onClick={() => void handleCalendarSync()}
+          >
+            {busyAction === "calendar" ? "Syncing..." : "Sync calendar"}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={Send}
+            disabled={busyAction !== null || members.length === 0}
+            onClick={() => void handleSendDigests()}
+          >
+            {busyAction === "digests" ? "Sending..." : "Send digests"}
+          </Button>
+          <Button size="sm" icon={UserPlus} onClick={() => setAddOpen(true)}>
+            Add teammate
+          </Button>
+        </div>
         {members.length === 0 && !loading ? (
           <EmptyState
             icon={Users}
             title="No teammates set up yet"
-            description="Add your team so incoming leads, Gmail threads, and Telegram approval buttons route to the right person."
+            description="Add your team so leads and approvals reach the right person."
             steps={[
               "Load the 5 practice teammates or add your real team",
               "Run Check Gmail to sort alerts, replies, and new leads",
@@ -371,7 +370,7 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
               <StatusPill tone={totalWaiting > 0 ? "waiting" : "done"}>
                 {totalWaiting > 0 ? `${tasks.length} shown of ${totalWaiting} waiting` : "All caught up"}
               </StatusPill>
-              {today?.role_label && <StatusPill tone="neutral">{today.role_label}</StatusPill>}
+              {today?.role_label && <StatusPill tone="info">{today.role_label}</StatusPill>}
             </div>
           </div>
         )}
@@ -380,7 +379,7 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
       {section === "today" && members.length > 0 && (
         <Panel
           title={selectedPerson === "all" ? "Team priority list" : `${today?.user_name || "Personal"} Today list`}
-          subtitle="Ordered by urgency and reply window, capped at 15 items per person."
+          subtitle="Most urgent first, up to 15 per person."
           dense
           actions={
             onNavigate ? (
@@ -419,7 +418,8 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
       {section === "team" && members.length > 0 && (
         <Panel
           title="Teammates and connected mailboxes"
-          subtitle="Each teammate gets their own Gmail check, Telegram approval buttons, and 08:30 local morning digest."
+          subtitle="Mailbox, Telegram and time zone for each person."
+          tone="mint"
           dense
         >
           <ul className="space-y-2.5">
@@ -456,7 +456,8 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
       {section === "telegram" && (
         <Panel
           title="Telegram activity"
-          subtitle="Signed approval cards, fix prompts, and 08:30 morning digests sent per person."
+          subtitle="Messages sent to each person."
+          tone="violet"
           dense
         >
           {telegramLog.length === 0 ? (
@@ -476,16 +477,16 @@ export default function TeamTodayPanel({ clientId, onNavigate }: TeamTodayPanelP
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <Avatar name={entry.user_name || "Team"} size="md" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[var(--gtm-ink)]">
+                      <p className="break-words text-sm font-semibold text-[var(--gtm-ink)]">
                         {entry.user_name || "Teammate"} ({entry.kind})
                       </p>
-                      <p className="mt-1 line-clamp-2 text-xs text-[var(--gtm-muted)]">
+                      <p className="mt-1 line-clamp-2 break-words text-xs text-[var(--gtm-muted)]">
                         {entry.text_preview || entry.error || entry.item_ref}
                       </p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    {entry.has_buttons && <StatusPill tone="neutral" size="sm">Signed buttons</StatusPill>}
+                    {entry.has_buttons && <StatusPill tone="soft" size="sm">Signed buttons</StatusPill>}
                     <StatusPill tone={deliveryTone(entry.delivered_via)} size="sm">
                       {deliveryLabel(entry.delivered_via)}
                     </StatusPill>

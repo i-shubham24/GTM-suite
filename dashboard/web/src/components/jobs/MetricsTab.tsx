@@ -13,15 +13,19 @@ interface Props {
   onChanged: () => void;
 }
 
+// Ordered so neighbouring tiles differ in both the 2 and 4 column grids.
+const STAT_TONES = ["blue", "violet", "mint", "peach", "violet", "mint", "peach", "blue"] as const;
+
 function pct(n: number | undefined): string {
   return `${Math.round((n ?? 0) * 100)}%`;
 }
 
-function statusPillTone(status: string): "done" | "waiting" | "danger" | "neutral" {
-  if (status === "hired" || status === "replied" || status === "interview") return "done";
+function statusPillTone(status: string): "done" | "good" | "waiting" | "danger" | "info" {
+  if (status === "hired") return "good";
+  if (status === "replied" || status === "interview") return "done";
   if (status === "lost") return "danger";
   if (status === "viewed") return "waiting";
-  return "neutral";
+  return "info";
 }
 
 export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: Props) {
@@ -63,7 +67,7 @@ export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: P
       });
       toast({
         title: `Marked as ${status}`,
-        message: res.review_task_id ? "A follow-up review request task was created in Platform Profiles & Monthly Health." : undefined,
+        message: res.review_task_id ? "A follow-up review request task was created in Profiles & health." : undefined,
         tone: "done",
       });
       await load();
@@ -80,9 +84,9 @@ export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: P
   const funnel = metrics?.funnel;
 
   const serviceCols: DataColumn<({ service: string } & WinRateBucket)>[] = [
-    { key: "service", header: "Service line", render: (r) => <span className="font-semibold">{r.service}</span> },
+    { key: "service", header: "Service line", render: (r) => <span className="block min-w-[8rem] max-w-[16rem] whitespace-normal break-words font-semibold">{r.service}</span> },
     { key: "submitted", header: "Sent" },
-    { key: "viewed", header: "Viewed" },
+    { key: "viewed", header: "Viewed", hideOnMobile: true },
     { key: "replied", header: "Replied" },
     { key: "hired", header: "Hired" },
     { key: "win_rate", header: "Win rate", render: (r) => pct(r.win_rate) },
@@ -110,10 +114,10 @@ export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: P
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Panel
           title="Submitted proposals tracker"
-          subtitle="Track sent, viewed, replied, interview, hired, or lost. Marking hired opens a review-request task."
+          subtitle="Marking hired opens a review-request task."
         >
           {tracked && tracked.length === 0 ? (
             <EmptyState
@@ -222,7 +226,7 @@ export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: P
                 <HalfDonutGauge label="Good fits kept" value={funnel.qualified} max={Math.max(1, funnel.found)} tone="periwinkle" />
                 <HalfDonutGauge label="Hired" value={total.hired} max={Math.max(1, total.submitted)} tone="coral" />
               </div>
-              <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
+              <dl className="mt-4 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 2xl:grid-cols-2">
                 {[
                   ["Jobs found", String(funnel.found)],
                   ["Bad fits filtered", `${funnel.skipped} (${pct(funnel.bad_fit_rejected_rate)})`],
@@ -232,8 +236,8 @@ export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: P
                   ["Win rate", pct(total.win_rate)],
                   ["Won value", `$${total.won_value.toLocaleString()}`],
                   ["Light/no-edit rate", pct(funnel.light_or_no_edit_rate)],
-                ].map(([k, v]) => (
-                  <Card key={k} padding="sm" compact>
+                ].map(([k, v], i) => (
+                  <Card key={k} padding="sm" compact tone={STAT_TONES[i % STAT_TONES.length]}>
                     <dt className="text-[var(--gtm-muted)]">{k}</dt>
                     <dd className="mt-0.5 text-base font-semibold text-[var(--gtm-ink)]">{v}</dd>
                   </Card>
@@ -246,7 +250,7 @@ export default function MetricsTab({ clientId, toast, refreshKey, onChanged }: P
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 2xl:grid-cols-2">
         <Panel title="Win rate by service line" subtitle="Which services convert best from submitted proposals.">
           <DataTable
             columns={serviceCols}

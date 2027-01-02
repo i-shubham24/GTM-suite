@@ -43,9 +43,8 @@ export function PlatformAvatar({
 
 export function scoreTone(score: number | null | undefined): StatusTone {
   if (score == null) return "neutral";
-  if (score >= 7) return "done";
   if (score <= 3) return "danger";
-  return "neutral";
+  return "soft";
 }
 
 export function ScorePill({ score }: { score: number | null | undefined }) {
@@ -124,8 +123,8 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warning";
       className={cx(
         "rounded-2xl border px-4 py-3 text-sm text-[var(--gtm-ink)]",
         tone === "warning"
-          ? "border-[var(--gtm-coral)] bg-[var(--gtm-coral)]/10"
-          : "border-[var(--gtm-hairline)] bg-[var(--gtm-glass)]",
+          ? "border-[var(--gtm-coral)] bg-[var(--gtm-tint-peach)]"
+          : "border-[var(--gtm-tint-blue-line)] bg-[var(--gtm-tint-blue)]",
       )}
     >
       {children}

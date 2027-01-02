@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { cx } from "./utils";
+import { cx, TINT_BG, type Tint } from "./utils";
 
 export interface PanelProps {
   title?: ReactNode;
@@ -16,6 +16,8 @@ export interface PanelProps {
   dense?: boolean;
   className?: string;
   bodyClassName?: string;
+  /** Soft background tint to set this section apart (default: frosted white). */
+  tone?: Tint;
 }
 
 /** Large frosted rounded panel (28-32px radius) with a title row and right-side actions. */
@@ -27,6 +29,7 @@ export default function Panel({
   children,
   as: Heading = "h2",
   dense = false,
+  tone,
   className,
   bodyClassName,
 }: PanelProps) {
@@ -37,7 +40,7 @@ export default function Panel({
     <section
       aria-labelledby={title ? headingId : undefined}
       className={cx(
-        "glass-shell relative min-w-0 max-w-full rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)]",
+        tone ? cx(TINT_BG[tone], "relative min-w-0 max-w-full rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)] shadow-sm") : "glass-shell relative min-w-0 max-w-full rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)]",
         dense ? "p-5" : "p-5 sm:p-7",
         className,
       )}
@@ -53,7 +56,7 @@ export default function Panel({
             {subtitle && <p className="mt-0.5 text-sm text-[var(--gtm-muted)]">{subtitle}</p>}
           </div>
           {center && <div className="order-last w-full min-w-0 max-w-full overflow-x-auto lg:order-none lg:w-auto">{center}</div>}
-          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={bodyClassName}>{children}</div>

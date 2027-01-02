@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent } from "react";
-import { cx, FOCUS_RING, MOTION, OBSIDIAN_FILL } from "./utils";
+import { cx, FOCUS_RING, MOTION, OBSIDIAN_FILL, TAB_TINTS, TINT_BG } from "./utils";
 
 export interface PillTab {
   id: string;
@@ -77,7 +77,7 @@ export default function PillTabs({
               size === "sm" ? "h-8 px-3.5 text-xs" : "h-10 px-5 text-sm",
               selected
                 ? cx(OBSIDIAN_FILL, "font-semibold shadow-sm")
-                : "text-[var(--gtm-ink)] hover:bg-[var(--gtm-glass-strong)]",
+                : cx(TINT_BG[TAB_TINTS[i % TAB_TINTS.length]], "text-[var(--gtm-ink)] hover:brightness-[0.97]"),
               MOTION,
               FOCUS_RING,
             )}

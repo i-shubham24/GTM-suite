@@ -12,6 +12,7 @@ import {
   StatusPill,
   TextField,
   SelectField,
+  TINT_BG,
 } from "@/components/ui";
 import outboundApi, { type Campaign, type CampaignQueueItem, type IcpTarget } from "./outboundApi";
 import { errorText, Notice, ScorePill, TruthChips, type PushToast } from "./shared";
@@ -155,10 +156,11 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
+      <div className="grid gap-6 2xl:grid-cols-[360px_minmax(0,1fr)]">
         <Panel
+          tone="sand"
           title="Outbound Campaigns"
-          subtitle="Warmed domains + 20-sample L2 pilot gate before L3 follow-ups."
+          subtitle="Approve the first 20 emails before follow-ups."
           actions={<IconCircleButton icon={Plus} label="New campaign" onClick={() => setCreateOpen(true)} />}
         >
           {campaigns.length === 0 ? (
@@ -169,7 +171,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
               action={{ label: "Create campaign", onClick: () => setCreateOpen(true) }}
             />
           ) : (
-            <ul className="space-y-3">
+            <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-1">
               {campaigns.map((c) => {
                 const isSelected = selectedId === c.id;
                 const pct = Math.min(100, Math.round((c.pilot_approved_count / Math.max(1, c.pilot_sample_size)) * 100));
@@ -188,7 +190,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                               {c.sending_domain || "No domain"} | {c.enrolled_count} enrolled | {c.pending_approval_count} pending
                             </p>
                           </div>
-                          <StatusPill tone={c.pilot_gate_passed ? "done" : isSelected ? "waiting" : "neutral"} size="sm">
+                          <StatusPill tone={c.pilot_gate_passed ? "good" : isSelected ? "waiting" : "soft"} size="sm">
                             {c.pilot_gate_passed ? "Pilot Passed" : `Pilot ${c.pilot_approved_count}/${c.pilot_sample_size}`}
                           </StatusPill>
                         </div>
@@ -211,11 +213,12 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
           title={activeCamp ? activeCamp.name : "Sequence Approval Queue"}
           subtitle={
             activeCamp
-              ? `20-sample pilot: ${activeCamp.pilot_approved_count}/${activeCamp.pilot_sample_size} approved. Step 1 is L2; follow-ups (L3) stop automatically on reply or suppression.`
-              : "Pick a campaign on the left to enroll verified leads and review step-1 drafts."
+              ? "Follow-ups stop automatically on reply or suppression."
+              : "Pick a campaign to enroll leads and review drafts."
           }
-          actions={
-            activeCamp && (
+        >
+          {activeCamp && (
+            <div className="mb-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
@@ -271,13 +274,13 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                   </Button>
                 )}
               </div>
-            )
-          }
-        >
+            </div>
+          )}
+
           {activeCamp && !activeCamp.pilot_gate_passed && (
             <div className="mb-4">
               <Notice>
-                Pilot gate active: approve {activeCamp.pilot_remaining} more first-email draft(s) one by one ({activeCamp.pilot_approved_count}/{activeCamp.pilot_sample_size}) before unlocking L3 follow-ups and batch sending.
+                Approve {activeCamp.pilot_remaining} more draft(s) one by one ({activeCamp.pilot_approved_count}/{activeCamp.pilot_sample_size}) to unlock follow-ups and batch sending.
               </Notice>
             </div>
           )}
@@ -286,7 +289,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
             <EmptyState
               icon={Mail}
               title="No campaign selected"
-              description="Create or select a campaign on the left."
+              description="Create or select a campaign."
             />
           ) : queue.length === 0 ? (
             <EmptyState
@@ -306,7 +309,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                 return (
                   <li key={item.inbox_id} className="glass-card rounded-[28px] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-[1_1_16rem] break-words">
                         <p className="text-sm font-semibold text-[var(--gtm-ink)]">
                           {item.company_name} ({item.contact_email})
                         </p>
@@ -316,7 +319,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <ScorePill score={item.score} />
-                        <StatusPill tone="neutral" size="sm">{item.automation_level}</StatusPill>
+                        <StatusPill tone="info" size="sm">{item.automation_level}</StatusPill>
                         {item.sequence_stopped ? (
                           <StatusPill tone="danger" size="sm">Stopped: {item.stop_reason || "replied"}</StatusPill>
                         ) : isSent ? (
@@ -328,7 +331,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                     </div>
 
                     {item.personal_fact && (
-                      <p className="mt-2 rounded-xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3 py-1.5 text-xs text-[var(--gtm-muted)]">
+                      <p className={`mt-2 break-words rounded-xl px-3 py-1.5 text-xs text-[var(--gtm-muted)] ${TINT_BG.blue}`}>
                         Personal fact used: {item.personal_fact}
                       </p>
                     )}
@@ -343,16 +346,16 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                           onChange={(e) => setEditText(e.target.value)}
                         />
                       ) : (
-                        <p className="whitespace-pre-line rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3.5 text-sm leading-relaxed text-[var(--gtm-ink)]">
+                        <p className="whitespace-pre-line break-words rounded-[20px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3.5 text-sm leading-relaxed text-[var(--gtm-ink)]">
                           {item.body}
                         </p>
                       )}
                     </div>
 
                     {item.violations.length > 0 && (
-                      <div className="mt-2.5 space-y-1">
+                      <div className={`mt-2.5 space-y-1 rounded-xl px-3 py-2 ${TINT_BG.rose}`}>
                         {item.violations.map((v) => (
-                          <p key={`${v.code}-${v.message}`} className="text-xs text-[var(--gtm-coral)]">
+                          <p key={`${v.code}-${v.message}`} className="text-xs text-[var(--gtm-ink)]">
                             Check failed ({v.code}): {v.message}
                           </p>
                         ))}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Eye, ListChecks, Plus, Radar, RotateCw, Search, Sparkles, Trash2, Users } from "lucide-react";
-import { Button, Card, EmptyState, IconCircleButton, ModalForm, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
+import { Button, Card, EmptyState, IconCircleButton, ModalForm, Panel, SelectField, StatusPill, TextField, TINT_BG, cx } from "@/components/ui";
 import communitiesApi, { type SearchQueryPreview, type WatchlistsResponse } from "@/lib/communitiesApi";
 import { errorText, Notice, PlatformAvatar, timeAgo, type PushToast } from "./shared";
 
@@ -62,12 +62,12 @@ export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder,
   const targetType = data?.target_types.find((t) => t.id === tg.platform);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
-      {error && <Notice tone="warning">{error}</Notice>}
+    <div className="grid gap-6 2xl:grid-cols-2">
+      {error && <div className="2xl:col-span-2"><Notice tone="warning">{error}</Notice></div>}
 
       <Panel
         title="Watchlists"
-        subtitle="Keyword sets per service. The Finder searches these with site filters."
+        subtitle="Buyer phrases to search for, per service."
         actions={
           <>
             {onRunFinder && (
@@ -115,7 +115,7 @@ export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder,
                         aria-pressed={w.active}
                         onClick={() => void act(() => communitiesApi.updateWatchlist(clientId, w.id, { active: !w.active }), w.active ? "Watchlist paused" : "Watchlist on")}
                       >
-                        <StatusPill tone={w.active ? "done" : "neutral"} size="sm">{w.active ? "On" : "Paused"}</StatusPill>
+                        <StatusPill tone={w.active ? "good" : "neutral"} size="sm">{w.active ? "On" : "Paused"}</StatusPill>
                       </button>
                       <IconCircleButton icon={Trash2} size="sm" label={`Delete ${w.name}`} onClick={() => {
                         if (window.confirm(`Delete the watchlist "${w.name}"? Threads already found stay.`)) void act(() => communitiesApi.deleteWatchlist(clientId, w.id), "Watchlist deleted");
@@ -124,10 +124,10 @@ export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder,
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {w.keywords.map((k) => (
-                      <span key={k} className="rounded-full bg-[var(--gtm-glass-strong)] px-2.5 py-1 text-[11px] text-[var(--gtm-ink)] border border-[var(--gtm-hairline)]">{k}</span>
+                      <span key={k} className={cx("max-w-full break-words rounded-full px-2.5 py-1 text-[11px] text-[var(--gtm-ink)]", TINT_BG.blue)}>{k}</span>
                     ))}
                     {w.negative_keywords.map((k) => (
-                      <span key={`n-${k}`} className="rounded-full border border-dashed border-[var(--gtm-coral)] px-2.5 py-1 text-[11px] text-[var(--gtm-muted)]">not: {k}</span>
+                      <span key={`n-${k}`} className="rounded-full border border-dashed border-[var(--gtm-coral)] bg-[var(--gtm-tint-rose)] max-w-full break-words px-2.5 py-1 text-[11px] text-[var(--gtm-muted)]">not: {k}</span>
                     ))}
                   </div>
                 </Card>
@@ -136,7 +136,7 @@ export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder,
           </ul>
         )}
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className={cx("mt-5 grid gap-3 rounded-[24px] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end", TINT_BG.sand)}>
           <TextField label="Daily search budget" type="number" min={0} value={budget} onChange={(e) => setBudget(e.target.value)} hint="Searches per day for this client." />
           <TextField label="Only threads newer than (days)" type="number" min={1} max={60} value={freshness} onChange={(e) => setFreshness(e.target.value)} />
           <Button variant="secondary" disabled={busy} onClick={() => void act(() => communitiesApi.updateSettings(clientId, { daily_query_budget: Number(budget), freshness_days: Number(freshness) }), "Settings saved")}>Save</Button>
@@ -158,7 +158,7 @@ export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder,
 
       <Panel
         title="Communities"
-        subtitle="Where to look. Private groups go to the daily manual round instead of search."
+        subtitle="Where to look. Private groups go to the manual round."
         actions={<IconCircleButton icon={Plus} label="Add a community" onClick={() => { setTg(EMPTY_TARGET); setTgOpen(true); }} />}
       >
         {data && data.targets.length === 0 ? (

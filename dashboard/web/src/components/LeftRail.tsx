@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import {
   Briefcase,
   ChevronRight,
   Globe,
-  Handshake,
   Inbox,
   Landmark,
   Layers,
@@ -19,7 +17,8 @@ import {
   Sun,
   Wallet,
 } from "lucide-react";
-import { NAV_DOMAINS, type DomainId } from "@/lib/navigation";
+import { VISIBLE_DOMAINS, type DomainId } from "@/lib/navigation";
+import { cx, PILLAR_TINT, TINT_BG } from "@/components/ui";
 
 export type NavTabId = DomainId;
 
@@ -33,6 +32,8 @@ interface LeftRailProps {
   expanded: boolean;
   onToggleExpanded: () => void;
   activeClientName?: string;
+  /** Pillars switched on for the chosen company; a main pillar not in it is shown as "Off". */
+  pillarsOn?: string[];
 }
 
 const DOMAIN_ICONS: Record<DomainId, typeof LayoutDashboard> = {
@@ -58,6 +59,8 @@ export default function LeftRail({
   onToggleTheme,
   expanded,
   onToggleExpanded,
+  activeClientName,
+  pillarsOn,
 }: LeftRailProps) {
   const labelMotion = `whitespace-nowrap transition-[opacity,transform] duration-[320ms] ios-spring ${
     expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"
@@ -104,16 +107,17 @@ export default function LeftRail({
 
           {/* Primary Domains + Nested Sub-Options when Expanded */}
           <nav className="flex-1 flex flex-col gap-1 overflow-y-auto overflow-x-hidden pt-1.5 pb-1 [&::-webkit-scrollbar]:hidden">
-            {NAV_DOMAINS.map((domain) => {
+            {VISIBLE_DOMAINS.map((domain) => {
               const Icon = DOMAIN_ICONS[domain.id] ?? Layers;
               const isActive = activeDomain === domain.id;
               const badge = domain.id === "inbox" ? pendingCount : 0;
+              const off = Boolean(domain.pillar && pillarsOn && !pillarsOn.includes(domain.pillar));
 
               return (
                 <div key={domain.id} className="relative space-y-1 shrink-0">
                   <button
                     type="button"
-                    title={`${domain.label} (${domain.subtitle})`}
+                    title={off ? `${domain.label}: off for ${activeClientName ?? "this company"} (turn it on in Settings)` : `${domain.label} (${domain.subtitle})`}
                     onClick={() => onSelectDomain(domain.id)}
                     className={`relative h-10 w-full rounded-full flex items-center gap-2.5 px-0.5 shrink-0 ${
                       isActive
@@ -121,11 +125,21 @@ export default function LeftRail({
                         : "text-slate-700 dark:text-slate-200 hover:bg-white/80 hover:text-slate-950 dark:hover:bg-slate-800 dark:hover:text-white"
                     }`}
                   >
-                    <span className="w-9 h-9 shrink-0 flex items-center justify-center">
+                    <span
+                      className={cx(
+                        "w-9 h-9 shrink-0 rounded-full flex items-center justify-center",
+                        // Each pillar keeps its soft colour, matching its screens.
+                        domain.pillar && !isActive && TINT_BG[PILLAR_TINT[domain.pillar]],
+                        off && !isActive && "opacity-40",
+                      )}
+                    >
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className={`flex-1 flex items-center justify-between pr-3 text-xs font-semibold min-w-0 overflow-hidden ${labelMotion}`}>
-                      <span className="truncate">{domain.label}</span>
+                      <span className={`truncate ${off && !isActive ? "opacity-50" : ""}`}>{domain.label}</span>
+                      {off && (
+                        <span className="rounded-full border border-current px-1.5 text-[9px] font-bold uppercase opacity-60">Off</span>
+                      )}
                       {badge > 0 && domain.id === "inbox" && (
                         <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#e17066] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                           {badge}
@@ -174,16 +188,6 @@ export default function LeftRail({
               );
             })}
 
-            <Link
-              href="/partner"
-              title="Partner Portal (/partner)"
-              className="h-10 w-full rounded-full flex items-center gap-2.5 px-0.5 overflow-hidden text-emerald-700 dark:text-emerald-300 hover:bg-white/80 dark:hover:bg-slate-800 shrink-0"
-            >
-              <span className="w-9 h-9 shrink-0 flex items-center justify-center">
-                <Handshake className="h-4 w-4" />
-              </span>
-              <span className={`text-xs font-semibold pr-3 ${labelMotion}`}>20% Partner Portal</span>
-            </Link>
           </nav>
 
           {/* Bottom Unified Theme Toggle */}

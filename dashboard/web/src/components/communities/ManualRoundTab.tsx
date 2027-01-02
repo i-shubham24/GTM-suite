@@ -75,7 +75,7 @@ export default function ManualRoundTab({ clientId, toast, refreshKey, onChanged,
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+    <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <Panel
         title="Today's manual round"
         subtitle={round ? `${round.due_count} to check · ${round.checked_today} checked today · captured ${round.captured_today} today` : "Private groups search cannot reach."}
@@ -91,9 +91,9 @@ export default function ManualRoundTab({ clientId, toast, refreshKey, onChanged,
         ) : (
           <ul className="space-y-2.5">
             {(round?.items ?? []).map((it) => (
-              <li key={it.id} className="glass-card flex items-center gap-3 rounded-full py-2 pl-2 pr-2.5">
+              <li key={it.id} className="glass-card flex flex-wrap items-center gap-3 rounded-[24px] py-2 pl-2 pr-2.5">
                 <PlatformAvatar platform={it.platform.replace("_group", "")} label={it.platform_label} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-[1_1_10rem]">
                   <p className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{it.name}</p>
                   <p className="truncate text-[11px] text-[var(--gtm-muted)]">
                     {it.platform_label} · {it.cadence} · {it.last_checked_at ? `checked ${timeAgo(it.last_checked_at)}` : "never checked"}
@@ -116,7 +116,7 @@ export default function ManualRoundTab({ clientId, toast, refreshKey, onChanged,
                     }
                   }}>Mark checked</Button>
                 ) : (
-                  <StatusPill tone="done" size="sm">Done</StatusPill>
+                  <StatusPill tone="good" size="sm">Done</StatusPill>
                 )}
               </li>
             ))}
@@ -124,8 +124,8 @@ export default function ManualRoundTab({ clientId, toast, refreshKey, onChanged,
         )}
       </Panel>
 
-      <div className="space-y-6">
-        <Panel title="Quick capture" subtitle="Paste a thread link or the post text. It gets scored and a reply is drafted.">
+      <div className="min-w-0 space-y-6">
+        <Panel tone="sand" title="Quick capture" subtitle="Paste a thread link or the post text. It gets scored and a reply is drafted.">
           <div className="space-y-3">
             <TextField label="Thread link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
             <TextField label="Post text (paste it for groups we cannot open)" multiline rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the question and any useful comments" />
@@ -155,7 +155,7 @@ export default function ManualRoundTab({ clientId, toast, refreshKey, onChanged,
           </div>
         </Panel>
 
-        <Panel title="One-click capture from any page" subtitle="Add a bookmark that sends the page you are on (and any text you selected) here.">
+        <Panel tone="blue" title="One-click capture from any page" subtitle="Add a bookmark that sends the page you are on (and any text you selected) here.">
           {bookmarklet ? (
             <div className="space-y-3 text-sm text-[var(--gtm-ink)]">
               <p>Drag this button to your bookmarks bar:</p>

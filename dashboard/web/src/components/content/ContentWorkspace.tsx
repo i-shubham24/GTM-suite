@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import {
   Button,
+  PILLAR_TINT,
   PillTabs,
   StatusPill,
   ToastViewport,
@@ -41,12 +42,12 @@ const HELPERS: Record<string, AvatarData> = {
 };
 
 const TILES: Tile[] = [
-  { id: "plan", label: "Weekly Plan & Prompts" },
-  { id: "topics", label: "Topics & Questions" },
+  { id: "plan", label: "Weekly plan" },
+  { id: "topics", label: "Topics" },
   { id: "competitors", label: "Watch Competitors" },
   { id: "studio", label: "Scripts & Video" },
   { id: "composer", label: "Multi-Post Composer" },
-  { id: "results", label: "Schedule & Results" },
+  { id: "results", label: "Schedule & results" },
 ];
 
 export default function ContentWorkspace({ clientId, initialTab }: ContentWorkspaceProps) {
@@ -181,14 +182,14 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
   };
 
   const tabs = [
-    { id: "plan", label: "Weekly Plan & Prompts" },
-    { id: "topics", label: "Topics & Questions", count: Number(b?.find.count ?? 0) || undefined },
+    { id: "plan", label: "Weekly plan" },
+    { id: "topics", label: "Topics", count: Number(b?.find.count ?? 0) || undefined },
     { id: "competitors", label: "Competitors", count: Number(b?.watch.count ?? 0) || undefined },
     { id: "studio", label: "Scripts & Video", count: Number(b?.video.count ?? 0) || undefined },
     { id: "composer", label: "Composer", count: Number(b?.approve.drafts ?? 0) || undefined },
     {
       id: "results",
-      label: "Schedule & Results",
+      label: "Schedule & results",
       count: Number(b?.approve.count ?? 0) + Number(overview?.pause_rules_status?.counts.pending_operator_reviews ?? 0) || undefined,
     },
   ];
@@ -198,11 +199,12 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
   return (
     <div className="space-y-6">
       <WorkflowBoard
+        tone={PILLAR_TINT.content}
         title="2. Content Machine"
         subtitle={
           overview
-            ? `Topics, camera-first video, multi-platform composer, and 48h/7d results. Postiz: ${overview.modes.postiz}, Telegram: ${overview.modes.telegram}.`
-            : "Topics, camera-first video, multi-platform composer, and 48h/7d results."
+            ? `Plan, write, approve, and measure. Postiz: ${overview.modes.postiz}, Telegram: ${overview.modes.telegram}.`
+            : "Plan, write, approve, and measure."
         }
         steps={steps}
         connectors={connectors}
@@ -213,7 +215,7 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusPill tone={isPaused ? "danger" : "neutral"} size="sm">
+            <StatusPill tone={isPaused ? "danger" : "info"} size="sm">
               {isPaused ? "Paused for review" : "Approval required"}
             </StatusPill>
             <Button icon={Sparkles} disabled={running} onClick={() => void rankNow()}>
@@ -228,7 +230,7 @@ export default function ContentWorkspace({ clientId, initialTab }: ContentWorksp
         <Notice tone="warning">
           {overview?.controls.stop_all_sending
             ? "Global Stop All Sending is active. Content publishing is held until it is turned off."
-            : `Content posting is paused by a guardrail rule (${overview?.controls.pause_reason || "review needed"}). Open Schedule & Results to review and resume.`}
+            : `Content posting is paused by a guardrail rule (${overview?.controls.pause_reason || "review needed"}). Open Schedule & results to review and resume.`}
         </Notice>
       )}
 

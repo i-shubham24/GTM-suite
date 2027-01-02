@@ -22,7 +22,7 @@ interface Props {
 
 const STATUS_TONE: Record<PlatformStatus, StatusTone> = {
   live: "done",
-  ready: "done",
+  ready: "good",
   practice: "waiting",
   needs_setup: "danger",
   off: "neutral",
@@ -62,7 +62,7 @@ function SourceLine({ src }: { src: PlatformJobSource }) {
             </StatusPill>
           )}
         </span>
-        <span className="mt-0.5 block text-[var(--gtm-muted)]">{src.detail}</span>
+        <span className="mt-0.5 block break-words text-[var(--gtm-muted)]">{src.detail}</span>
       </span>
     </li>
   );
@@ -100,9 +100,9 @@ function PlatformCard({ p }: { p: PlatformInfo }) {
       </ul>
 
       {p.next_steps.length > 0 && (
-        <div className="mt-3 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3 py-2">
+        <div className="mt-3 rounded-2xl border border-[var(--gtm-tint-blue-line)] bg-[var(--gtm-tint-blue)] px-3 py-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">Next step</p>
-          <ul className="mt-1 list-disc space-y-1 pl-4 text-sm">
+          <ul className="mt-1 list-disc space-y-1 break-words pl-4 text-sm">
             {p.next_steps.map((n) => (
               <li key={n}>{n}</li>
             ))}
@@ -232,7 +232,7 @@ export default function PlatformsTab({ clientId, toast, refreshKey, onChanged }:
         )}
 
         {settings && (
-          <div className="mt-4 border-t border-[var(--gtm-hairline)] pt-4">
+          <div className="mt-4 rounded-[22px] border border-[var(--gtm-tint-sand-line)] bg-[var(--gtm-tint-sand)] p-4">
             <p className="text-sm font-semibold">Scan sources (every 30 minutes)</p>
             <p className="text-xs text-[var(--gtm-muted)]">
               Switch a source off to stop scanning it. A source that is on still needs its connection set to Real in Settings.

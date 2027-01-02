@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { ApprovalItem } from "@/lib/types";
-import { Button, DataTable, PillTabs, StatusPill } from "@/components/ui";
+import { Button, DataTable, PILLAR_TINT, PillTabs, StatusPill, TINT_BG } from "@/components/ui";
 import BrandLogo from "./BrandLogo";
 import GlassSelect from "./GlassSelect";
 
@@ -250,63 +250,55 @@ export default function ApprovalInboxSplit({
                             <button
                               type="button"
                               onClick={() => selectItem(item)}
-                              className="block w-full rounded-lg text-left text-sm font-semibold leading-snug text-[var(--gtm-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gtm-obsidian)]"
+                              className="block w-full break-words rounded-lg text-left text-sm font-semibold leading-snug text-[var(--gtm-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gtm-obsidian)]"
                             >
                               {item.title}
                             </button>
-                            <p className="mt-1 line-clamp-2 text-xs text-[var(--gtm-muted)]">
+                            <p className="mt-1 line-clamp-2 break-words text-xs text-[var(--gtm-muted)]">
                               {item.context_preview}
                             </p>
-                            <p className="mt-1 text-xs text-[var(--gtm-muted)]">
-                              {item.channel_label || item.platform}
-                            </p>
+                            <span
+                              className={`mt-1.5 inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--gtm-ink)] ${TINT_BG[PILLAR_TINT[item.pillar] ?? "sand"]}`}
+                            >
+                              <span className="truncate">{item.channel_label || item.platform}</span>
+                            </span>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-1.5">
-                          <StatusPill tone="neutral" size="sm">Origin: {item.origin || "manual"}</StatusPill>
-                          <StatusPill tone={item.ai_mode === "real" ? "neutral" : "waiting"} size="sm">{item.ai_mode === "real" ? "AI draft" : "Template draft"}</StatusPill>
-                          <StatusPill tone="neutral" size="sm">Send mode: {item.send_mode || "not_sent"}</StatusPill>
+                        {/* One line to decide; the rest hides behind "Details". */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusPill tone={item.ai_mode === "real" ? "info" : "waiting"} size="sm">{item.ai_mode === "real" ? "AI draft" : "Template draft"}</StatusPill>
+                          <StatusPill tone="soft" size="sm">Fit {item.intent_score}/10</StatusPill>
+                          {item.violations && item.violations.length > 0 && (
+                            <StatusPill tone="danger" size="sm">{item.violations.length} to fix</StatusPill>
+                          )}
+                          {item.second_opinion && !item.second_opinion.agree && (
+                            <StatusPill tone="waiting" size="sm">Second check disagrees</StatusPill>
+                          )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--gtm-muted)]">
-                          <StatusPill tone="neutral" size="sm">
-                            Intent: {item.intent_score}/10
-                          </StatusPill>
-                          <StatusPill tone="neutral" size="sm">
-                            Confidence: {typeof item.confidence === "number" ? `${Math.round(item.confidence * 100)}%` : "Not reported"}
-                          </StatusPill>
-                          <StatusPill tone="neutral" size="sm">
-                            Level: {item.automation_level || "Not set"}
-                          </StatusPill>
-                        </div>
-
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <div className="min-w-0 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs">
-                            <p className="font-semibold text-[var(--gtm-ink)]">Failed checks</p>
-                            {item.violations && item.violations.length > 0 ? (
-                              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--gtm-muted)]">
-                                {item.violations.map((violation, index) => (
-                                  <li key={`${violation.code}-${index}`}>{violation.message || violation.code}</li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="mt-1 text-[var(--gtm-muted)]">
-                                {item.violations ? "None" : "Not reported"}
-                              </p>
+                        <details className="group text-xs text-[var(--gtm-muted)]">
+                          <summary className="cursor-pointer select-none font-semibold text-[var(--gtm-ink)] marker:text-[var(--gtm-muted)]">Details</summary>
+                          <div className="mt-2 space-y-2">
+                            <p>
+                              Source {item.origin || "manual"} · send mode {item.send_mode || "not_sent"} · confidence{" "}
+                              {typeof item.confidence === "number" ? `${Math.round(item.confidence * 100)}%` : "not reported"} · level {item.automation_level || "not set"}
+                            </p>
+                            {item.violations && item.violations.length > 0 && (
+                              <div>
+                                <p className="font-semibold text-[var(--gtm-ink)]">To fix before sending</p>
+                                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                                  {item.violations.map((violation, index) => (
+                                    <li key={`${violation.code}-${index}`}>{violation.message || violation.code}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {item.second_opinion && !item.second_opinion.agree && (
+                              <p>Second check: {(item.second_opinion.reasons ?? []).join("; ") || "no reason given"}</p>
                             )}
                           </div>
-                          <div className="min-w-0 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs">
-                            <p className="font-semibold text-[var(--gtm-ink)]">Second check</p>
-                            <p className="mt-1 whitespace-normal text-[var(--gtm-muted)]">
-                              {!item.second_opinion
-                                ? "Not reported"
-                                : item.second_opinion.agree
-                                  ? "Agrees"
-                                  : (item.second_opinion.reasons ?? []).join("; ") || "No reason given"}
-                            </p>
-                          </div>
-                        </div>
+                        </details>
 
                         {item.matched_case_study_id && (
                           <p className="truncate text-xs text-[var(--gtm-muted)]">
@@ -315,7 +307,7 @@ export default function ApprovalInboxSplit({
                         )}
 
                         {secondCheckBlock?.id === item.id && (
-                          <p className="rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-3 text-xs text-[var(--gtm-ink)]">
+                          <p className={`rounded-2xl p-3 text-xs text-[var(--gtm-ink)] ${TINT_BG.peach}`}>
                             {secondCheckBlock.message}
                           </p>
                         )}
@@ -391,14 +383,14 @@ export default function ApprovalInboxSplit({
         </div>
 
         {/* Right Detail Inspector Pane */}
-        <div className="lg:col-span-7 glass-card rounded-[24px] p-5 space-y-4">
+        <div className="min-w-0 lg:col-span-7 glass-card rounded-[24px] p-5 space-y-4">
           {/* Sub-Tabs inside Detail Pane */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800/70">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {[
-                { id: "draft" as const, label: "Draft & Reply" },
-                { id: "evidence" as const, label: "Thread & Evidence (Diff)" },
-                { id: "history" as const, label: `Action History & Undo (${historyRows.length})` },
+                { id: "draft" as const, label: "Draft" },
+                { id: "evidence" as const, label: "Evidence" },
+                { id: "history" as const, label: `History (${historyRows.length})` },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -428,17 +420,17 @@ export default function ApprovalInboxSplit({
 
           {detailTab === "history" ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  04 · Undo while you still can
+                  Undo recent decisions
                 </p>
                 <span className="text-[11px] text-slate-400">
-                  Copy-ready & rejected actions can be restored to Pending
+                  Restore to Pending
                 </span>
               </div>
               {historyRows.length === 0 ? (
                 <p className="text-xs text-slate-500 py-8 text-center">
-                  No completed or rejected decisions yet. Approve or reject an item to inspect audit & undo history.
+                  No decisions yet.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
@@ -545,7 +537,7 @@ export default function ApprovalInboxSplit({
                 </table>
               </div>
 
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 p-3.5 text-xs whitespace-pre-wrap leading-relaxed">
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 p-3.5 text-xs whitespace-pre-wrap break-words leading-relaxed">
                 <p className="font-semibold mb-1.5 text-slate-500 uppercase tracking-wider text-[10px]">
                   Original Thread Context
                 </p>
@@ -553,98 +545,28 @@ export default function ApprovalInboxSplit({
               </div>
             </div>
           ) : (
-            /* Image 1: Agent Confidence Ring + Tone + Strategy + Amber Safety + Editable Draft */
+            /* Draft and main actions first; the reasoning is collapsed below. */
             <div className="space-y-4">
-              <div className="rounded-2xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-4 space-y-3">
-                <div className="flex flex-wrap items-center gap-5">
-                  {/* Confidence / Intent Ring */}
-                  <div className="flex items-center gap-3">
-                    <div className="relative h-12 w-12 flex items-center justify-center">
-                      <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90">
-                        <circle
-                          cx="24"
-                          cy="24"
-                          r={ringR}
-                          fill="none"
-                          stroke="rgba(148,163,184,0.2)"
-                          strokeWidth="4.5"
-                        />
-                        <circle
-                          cx="24"
-                          cy="24"
-                          r={ringR}
-                          fill="none"
-                          stroke="#10b981"
-                          strokeWidth="4.5"
-                          strokeLinecap="round"
-                          strokeDasharray={`${ringDash} ${ringCirc}`}
-                        />
-                      </svg>
-                      <span className="absolute text-xs font-bold">{activeItem.intent_score}/10</span>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Buyer Intent
-                      </p>
-                      <p className="text-xs font-semibold inline-flex items-center gap-1.5">
-                        <BrandLogo brand="gemini" size={14} bare />
-                        Gemini Triage Pass
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tone</p>
-                    <p className="text-xs font-semibold">Peer-to-peer · 90/10 Help</p>
-                  </div>
-
-                  <div className="flex-1 min-w-[160px]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Strategy</p>
-                    <p className="text-xs font-semibold truncate">
-                      {activeItem.matched_case_study_id
-                        ? `Diagnostic → ${activeItem.matched_case_study_id} → Soft CTA`
-                        : "Direct diagnostic checklist → Soft question"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Soft Amber Safety Notice Strip */}
-                <div className="rounded-xl bg-amber-100/80 dark:bg-amber-500/15 border border-amber-300/60 dark:border-amber-500/30 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                  <span>
-                    {isCopyOnly
-                      ? `${activeItem.platform.toUpperCase()} is protected: 1-Click Approve & Copy copies the draft safely without risking account suspension.`
-                      : `${activeItem.platform.toUpperCase()} supports OAuth auto-post (capped at 5/day, 30m cooldown) or 1-Click Copy.`}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Edit3 className="h-3.5 w-3.5" /> {activeItem.ai_mode === "real" ? "AI draft" : "Template draft"} (you can edit it)
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+                    <ShieldCheck className="h-3.5 w-3.5" /> {activeItem.safety_flags_json.join(" · ") || "Safety OK"}
                   </span>
                 </div>
-
-                {/* Draft confidence, automation level and quality checks (only when present) */}
-                {(typeof activeItem.confidence === "number" || activeItem.automation_level) && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                    {typeof activeItem.confidence === "number" && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                        Confidence: {Math.round(activeItem.confidence * 100)}%
-                      </span>
-                    )}
-                    {activeItem.automation_level && (
-                      <span
-                        className="px-2.5 py-0.5 rounded-full bg-[#8ea9f8]/25 text-indigo-800 dark:text-indigo-200"
-                        title={
-                          activeItem.automation_level === "L1"
-                            ? "Tool prepares, a person acts on the platform"
-                            : activeItem.automation_level === "L2"
-                              ? "One tap approve"
-                              : "Tool acts alone, weekly spot-check"
-                        }
-                      >
-                        Level {activeItem.automation_level}
-                      </span>
-                    )}
-                  </div>
-                )}
+                <textarea
+                  ref={draftTextareaRef}
+                  rows={9}
+                  value={draftEdits[activeItem.id] ?? (activeItem.edited_text || activeItem.draft_text)}
+                  onChange={(e) => onDraftChange(activeItem.id, e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#8ea9f8]"
+                />
+              </div>
 
                 {activeItem.violations && activeItem.violations.length > 0 && (
-                  <div className="rounded-xl bg-rose-500/10 border border-rose-300/60 dark:border-rose-500/30 px-3.5 py-2 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+                  <div className={`rounded-xl px-3.5 py-2 text-xs text-[var(--gtm-ink)] space-y-1 ${TINT_BG.rose}`}>
                     <p className="font-semibold">Checks failed</p>
                     <ul className="list-disc pl-4 space-y-0.5">
                       {activeItem.violations.map((v, i) => (
@@ -655,35 +577,16 @@ export default function ApprovalInboxSplit({
                 )}
 
                 {activeItem.second_opinion && activeItem.second_opinion.agree === false && (
-                  <div className="rounded-xl bg-amber-100/80 dark:bg-amber-500/15 border border-amber-300/60 dark:border-amber-500/30 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                  <div className={`rounded-xl px-3.5 py-2 text-xs text-[var(--gtm-ink)] flex items-start gap-2 ${TINT_BG.peach}`}>
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
                     <span>
                       Second check disagrees: {(activeItem.second_opinion.reasons ?? []).join("; ") || "no reason given"}
                     </span>
                   </div>
                 )}
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <Edit3 className="h-3.5 w-3.5" /> Claude Prepared Reply (Editable)
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
-                    <ShieldCheck className="h-3.5 w-3.5" /> {activeItem.safety_flags_json.join(" · ") || "Safety OK"}
-                  </span>
-                </div>
-                <textarea
-                  ref={draftTextareaRef}
-                  rows={7}
-                  value={draftEdits[activeItem.id] ?? (activeItem.edited_text || activeItem.draft_text)}
-                  onChange={(e) => onDraftChange(activeItem.id, e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#8ea9f8]"
-                />
-              </div>
 
               {secondCheckBlock && secondCheckBlock.id === activeItem.id && (
-                <div className="rounded-xl bg-amber-100/80 dark:bg-amber-500/15 border border-amber-300/60 dark:border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div className={`rounded-xl px-3.5 py-2.5 text-xs text-[var(--gtm-ink)] flex flex-wrap items-center justify-between gap-2 ${TINT_BG.peach}`}>
                   <span className="flex items-start gap-2 min-w-0">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
                     <span>{secondCheckBlock.message}</span>
@@ -715,6 +618,25 @@ export default function ApprovalInboxSplit({
                     <ClipboardCopy className="h-3.5 w-3.5" />
                     Approve & Copy
                   </button>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => draftTextareaRef.current?.focus()}
+                    className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full glass-card px-4 text-xs font-semibold whitespace-nowrap"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" /> Edit
+                  </button>
+
+                {activeItem.status !== "rejected" && (
+                  <button
+                    disabled={busy}
+                    onClick={() => onReject(activeItem.id)}
+                    className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 whitespace-nowrap"
+                  >
+                    <X className="h-3.5 w-3.5" /> Reject
+                  </button>
+                )}
 
                   {!isCopyOnly && (
                     <button
@@ -757,17 +679,95 @@ export default function ApprovalInboxSplit({
                     </button>
                   )}
                 </div>
-
-                {activeItem.status !== "rejected" && (
-                  <button
-                    disabled={busy}
-                    onClick={() => onReject(activeItem.id)}
-                    className="h-10 inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 whitespace-nowrap"
-                  >
-                    <X className="h-3.5 w-3.5" /> Discard
-                  </button>
-                )}
               </div>
+
+              <details className={`rounded-2xl px-4 py-3 ${TINT_BG.sand}`}>
+                <summary className="cursor-pointer select-none text-xs font-semibold text-[var(--gtm-ink)]">Why this draft</summary>
+                <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap items-center gap-5">
+                  {/* Confidence / Intent Ring */}
+                  <div className="flex items-center gap-3">
+                    <div className="relative h-12 w-12 flex items-center justify-center">
+                      <svg width="48" height="48" viewBox="0 0 48 48" className="-rotate-90">
+                        <circle
+                          cx="24"
+                          cy="24"
+                          r={ringR}
+                          fill="none"
+                          stroke="rgba(148,163,184,0.2)"
+                          strokeWidth="4.5"
+                        />
+                        <circle
+                          cx="24"
+                          cy="24"
+                          r={ringR}
+                          fill="none"
+                          stroke="#10b981"
+                          strokeWidth="4.5"
+                          strokeLinecap="round"
+                          strokeDasharray={`${ringDash} ${ringCirc}`}
+                        />
+                      </svg>
+                      <span className="absolute text-xs font-bold">{activeItem.intent_score}/10</span>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Buyer Intent
+                      </p>
+                      <p className="text-xs font-semibold">{activeItem.ai_mode === "real" ? "Scored by AI" : "Scored by rules"}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-[160px]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Strategy</p>
+                    <p className="break-words text-xs font-semibold">
+                      {activeItem.matched_case_study_id
+                        ? `Diagnostic → ${activeItem.matched_case_study_id} → Soft CTA`
+                        : "Direct diagnostic checklist → Soft question"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Soft Amber Safety Notice Strip */}
+                <div className={`rounded-xl px-3.5 py-2 text-xs text-[var(--gtm-ink)] flex items-center gap-2 ${TINT_BG.peach}`}>
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>
+                    {isCopyOnly
+                      ? `${activeItem.platform.toUpperCase()} is protected: 1-Click Approve & Copy copies the draft safely without risking account suspension.`
+                      : `${activeItem.platform.toUpperCase()} supports OAuth auto-post (capped at 5/day, 30m cooldown) or 1-Click Copy.`}
+                  </span>
+                </div>
+
+                {/* Draft confidence, automation level and quality checks (only when present) */}
+                {(typeof activeItem.confidence === "number" || activeItem.automation_level) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                    {typeof activeItem.confidence === "number" && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                        Confidence: {Math.round(activeItem.confidence * 100)}%
+                      </span>
+                    )}
+                    {activeItem.automation_level && (
+                      <span
+                        className="px-2.5 py-0.5 rounded-full bg-[#8ea9f8]/25 text-indigo-800 dark:text-indigo-200"
+                        title={
+                          activeItem.automation_level === "L1"
+                            ? "Tool prepares, a person acts on the platform"
+                            : activeItem.automation_level === "L2"
+                              ? "One tap approve"
+                              : "Tool acts alone, weekly spot-check"
+                        }
+                      >
+                        Level {activeItem.automation_level}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <p className="break-words text-xs text-slate-500 dark:text-slate-400">
+                  Source {activeItem.origin || "manual"} · AI {activeItem.ai_mode || "practice"} · send {activeItem.send_mode || "not_sent"}
+                </p>
+                </div>
+              </details>
             </div>
           )}
         </div>

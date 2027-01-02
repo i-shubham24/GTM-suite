@@ -21,6 +21,10 @@ export interface DomainDef {
   label: string;
   subtitle: string;
   subOptions: SubOptionDef[];
+  /** Pillar key for the four main pillars (used to show "Off for this brand"). */
+  pillar?: "jobs" | "content" | "communities" | "outbound";
+  /** Not in use right now: kept in code, left out of the menu. */
+  hidden?: boolean;
 }
 
 export const NAV_DOMAINS: DomainDef[] = [
@@ -37,64 +41,66 @@ export const NAV_DOMAINS: DomainDef[] = [
   {
     id: "inbox",
     label: "Inbox",
-    subtitle: "Review · Approve · Inbound",
+    subtitle: "Review & approve",
     subOptions: [
-      { id: "queue", label: "Pending Approvals" },
-      { id: "inbound", label: "Inbound Desk" },
-      { id: "calls", label: "Calls & Briefs" },
-      { id: "inbound_settings", label: "Form & Timers" },
+      { id: "queue", label: "Waiting for you" },
     ],
   },
   {
     id: "platform_listing",
-    label: "1. Get Listed & Win Jobs",
+    label: "Jobs",
+    pillar: "jobs",
     subtitle: "Profiles · Jobs · Proposals",
     subOptions: [
-      { id: "jobs", label: "1. Found Jobs & Scores" },
-      { id: "proposals", label: "2. Proposals & Manual Submit" },
-      { id: "metrics", label: "3. Metrics & Win Rates" },
-      { id: "profiles", label: "4. Profiles & Health" },
-      { id: "platforms", label: "5. Platform Support & Setup" },
+      { id: "jobs", label: "Found jobs" },
+      { id: "proposals", label: "Proposals" },
+      { id: "metrics", label: "Win rates" },
+      { id: "profiles", label: "Profiles" },
+      { id: "platforms", label: "Platforms" },
     ],
   },
   {
     id: "content",
-    label: "2. Content",
+    label: "Content",
+    pillar: "content",
     subtitle: "Topics · Video · Posts",
     subOptions: [
-      { id: "miner", label: "1. Find Topics" },
-      { id: "competitors", label: "2. Watch Competitors" },
-      { id: "camera", label: "3. Make & Edit Video" },
-      { id: "non_camera", label: "4. Written Posts" },
-      { id: "calendar", label: "5. Schedule & Results" },
+      { id: "miner", label: "Topics" },
+      { id: "competitors", label: "Competitors" },
+      { id: "camera", label: "Video" },
+      { id: "non_camera", label: "Posts" },
+      { id: "calendar", label: "Schedule" },
     ],
   },
   {
     id: "qa_websites",
-    label: "3. Communities",
+    label: "Communities",
+    pillar: "communities",
     subtitle: "Search Watchlists · Replies",
     subOptions: [
-      { id: "watchlists", label: "1. Watchlists & Sources" },
-      { id: "threads", label: "2. Found Threads" },
-      { id: "replies", label: "3. Replies" },
-      { id: "tracking", label: "4. Tracking" },
-      { id: "manual", label: "5. Manual Round" },
+      { id: "watchlists", label: "Watchlists" },
+      { id: "threads", label: "Threads" },
+      { id: "replies", label: "Replies" },
+      { id: "tracking", label: "Tracking" },
+      { id: "manual", label: "Manual round" },
     ],
   },
   {
     id: "outbound",
-    label: "4. Outbound",
+    label: "Outbound",
+    pillar: "outbound",
     subtitle: "Lead Data · Emails · Calls",
     subOptions: [
-      { id: "scraping", label: "1. Find Leads (AssignX)" },
-      { id: "email", label: "2. Email Sequences" },
-      { id: "replies", label: "3. Reply Sorter" },
-      { id: "calls", label: "4. Call List" },
+      { id: "scraping", label: "Find leads" },
+      { id: "email", label: "Emails" },
+      { id: "replies", label: "Replies" },
+      { id: "calls", label: "Call list" },
     ],
   },
   {
     id: "gem_portal",
-    label: "5. Govt Tenders",
+    label: "Govt Tenders",
+    hidden: true,
     subtitle: "GeM & CPPP Bids",
     subOptions: [
       { id: "tenders", label: "1. Found Bids" },
@@ -105,7 +111,8 @@ export const NAV_DOMAINS: DomainDef[] = [
   },
   {
     id: "offline",
-    label: "6. Offline & Partners",
+    label: "Offline & Partners",
+    hidden: true,
     subtitle: "Cards · Local Stores · 20% Agencies",
     subOptions: [
       { id: "qr", label: "1. QR Campaigns" },
@@ -118,6 +125,7 @@ export const NAV_DOMAINS: DomainDef[] = [
   {
     id: "deals",
     label: "Deals",
+    hidden: true,
     subtitle: "Pipeline · MRR · Commissions",
     subOptions: [
       { id: "crm", label: "Deals & 20% Ledger" },
@@ -126,12 +134,11 @@ export const NAV_DOMAINS: DomainDef[] = [
   },
   {
     id: "foundation",
-    label: "Website & Portfolio",
-    subtitle: "Case Studies · Cash Flow · AI Cost",
+    label: "Business Profile",
+    subtitle: "Services · Buyers · AI Cost",
     subOptions: [
-      { id: "services", label: "1. Cash Flow & Services" },
-      { id: "analytics", label: "2. AI Cost & Usage" },
-      { id: "knowledge", label: "3. Business Profile" },
+      { id: "knowledge", label: "Business Profile" },
+      { id: "analytics", label: "AI Cost & Usage" },
     ],
   },
   {
@@ -139,14 +146,17 @@ export const NAV_DOMAINS: DomainDef[] = [
     label: "Settings",
     subtitle: "Clients · Accounts · Connections",
     subOptions: [
-      { id: "connections", label: "1. Connections (Real / Practice)" },
-      { id: "projects", label: "2. Clients & Accounts" },
-      { id: "settings", label: "3. Reply Rules & Roles" },
-      { id: "time_audit", label: "4. Time Audit" },
-      { id: "automation", label: "5. Automation & AI Accuracy" },
+      { id: "connections", label: "Connections" },
+      { id: "projects", label: "Companies & accounts" },
+      { id: "settings", label: "Reply rules & roles" },
+      { id: "time_audit", label: "Time audit" },
+      { id: "automation", label: "Automation & accuracy" },
     ],
   },
 ];
+
+/** The menu: the four main pillars plus Today, Inbox, Business Profile and Settings. */
+export const VISIBLE_DOMAINS: DomainDef[] = NAV_DOMAINS.filter((d) => !d.hidden);
 
 export function getDomainDef(domainId: DomainId): DomainDef {
   return NAV_DOMAINS.find((d) => d.id === domainId) ?? NAV_DOMAINS[0];

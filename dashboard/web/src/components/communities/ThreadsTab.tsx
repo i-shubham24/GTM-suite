@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, PenLine, RotateCw, Search } from "lucide-react";
-import { Button, EmptyState, Panel, PillTabs, SelectField, cx } from "@/components/ui";
+import { Button, EmptyState, Panel, PillTabs, SelectField, cx, TINT_BG } from "@/components/ui";
 import communitiesApi, { type Thread } from "@/lib/communitiesApi";
 import { ageText, errorText, Notice, PlatformAvatar, ScorePill, TruthChips, type PushToast } from "./shared";
 
@@ -86,7 +86,7 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onTotalChange,
   return (
     <Panel
       title="Found threads"
-      subtitle={`${total} threads found so far. Traps (homework, coding help, self-promo, job seekers, news) are skipped with the reason shown.`}
+      subtitle={`${total} threads found. Skipped ones show the reason.`}
       center={
         <PillTabs
           label="Thread filter"
@@ -97,7 +97,7 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onTotalChange,
         />
       }
     >
-      <div className="mb-4 grid gap-3 sm:grid-cols-[200px_160px]">
+      <div className={cx("mb-4 grid gap-3 rounded-[24px] p-3 sm:grid-cols-[200px_160px]", TINT_BG.sand)}>
         <SelectField
           label="Platform"
           value={platform}
@@ -156,8 +156,8 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onTotalChange,
                 {expanded && (
                   <div className="mt-3 space-y-3 px-1 pb-1 sm:pl-14">
                     <div className="sm:hidden"><ScorePill score={t.score} /></div>
-                    {t.snippet && <p className="whitespace-pre-line text-sm text-[var(--gtm-ink)]">{t.snippet}</p>}
-                    <div>
+                    {t.snippet && <p className="whitespace-pre-line break-words text-sm text-[var(--gtm-ink)]">{t.snippet}</p>}
+                    <div className={cx("rounded-[18px] p-3", TINT_BG.blue)}>
                       <p className="text-xs font-semibold text-[var(--gtm-ink)]">{t.trap ? "Why it was skipped" : "Why this score"}</p>
                       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-[var(--gtm-muted)]">
                         {t.reasons.map((r) => (

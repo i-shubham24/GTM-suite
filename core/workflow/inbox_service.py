@@ -462,7 +462,7 @@ def approve_inbox_item(
 
                 # SMTP sends only when SMTP_SEND_ENABLED is on: an Instantly connection left on
                 # Practice must never turn into real mail just because SMTP credentials exist.
-                if smtp_sending_enabled():
+                if smtp_sending_enabled(item.client_id):
                     subject, in_reply_to = _email_subject_and_thread(db, item)
                     ok, msg_id, err = send_via_smtp_mailbox(
                         to_email=item.channel_label or "",

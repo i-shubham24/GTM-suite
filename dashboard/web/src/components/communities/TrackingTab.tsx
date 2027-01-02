@@ -63,10 +63,10 @@ export default function TrackingTab({ clientId, toast, refreshKey, onChanged }: 
   const tracked = data?.tracked ?? [];
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+    <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Panel
         title="Posted replies"
-        subtitle="Checked at 24 h and 72 h. New replies also land in the Inbox as 'someone replied to you'."
+        subtitle="Checked at 24 h and 72 h; new replies also land in the Inbox."
         actions={
           <>
             <Button size="sm" variant="secondary" icon={RefreshCw} disabled={busy} onClick={() => void runTracker(false)}>Check due now</Button>
@@ -81,23 +81,23 @@ export default function TrackingTab({ clientId, toast, refreshKey, onChanged }: 
           <ul className="space-y-3">
             {tracked.map((t) => (
               <li key={t.tracker_id} className="glass-card rounded-[24px] p-3.5">
-                <div className="flex items-start gap-3">
+                <div className="flex flex-wrap items-start gap-3">
                   <PlatformAvatar platform={t.platform} label={t.platform_label} />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-[1_1_12rem]">
                     <p className="line-clamp-2 text-sm font-semibold text-[var(--gtm-ink)]">{t.title}</p>
-                    <p className="mt-0.5 truncate text-[11px] text-[var(--gtm-muted)]">
+                    <p className="mt-0.5 text-[11px] text-[var(--gtm-muted)]">
                       Posted by {t.posted_by || "a teammate"} {timeAgo(t.posted_at)} ·{" "}
                       {t.next_check ? `${t.next_check.label} check ${t.check_due_now ? "due now" : `at ${new Date(t.next_check.at ?? "").toLocaleString()}`}` : "all checks done"}
                     </p>
                   </div>
-                  {t.replied ? <StatusPill tone="done" size="sm">They replied</StatusPill> : t.check_by_hand ? <StatusPill tone="waiting" size="sm">Check by hand</StatusPill> : <StatusPill tone="neutral" size="sm">Waiting</StatusPill>}
+                  {t.replied ? <StatusPill tone="good" size="sm">They replied</StatusPill> : t.check_by_hand ? <StatusPill tone="waiting" size="sm">Check by hand</StatusPill> : <StatusPill tone="info" size="sm">Waiting</StatusPill>}
                 </div>
                 {t.new_replies.length > 0 && (
                   <ul className="mt-3 space-y-2 sm:pl-14">
                     {t.new_replies.slice(-3).map((nr, i) => (
                       <li key={nr.id ?? i} className="rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-sm text-[var(--gtm-ink)]">
                         <b className="text-xs">{nr.author || "Someone"}</b>
-                        <p className="mt-0.5 whitespace-pre-line">{nr.text}</p>
+                        <p className="mt-0.5 whitespace-pre-line break-words">{nr.text}</p>
                       </li>
                     ))}
                   </ul>
@@ -112,7 +112,7 @@ export default function TrackingTab({ clientId, toast, refreshKey, onChanged }: 
                     </a>
                   )}
                   {t.deal_id ? (
-                    <StatusPill tone="done" size="sm">Deal #{t.deal_id}</StatusPill>
+                    <StatusPill tone="soft" size="sm">Deal #{t.deal_id}</StatusPill>
                   ) : (
                     <Button size="sm" icon={Briefcase} onClick={() => { setDeal({ contact_name: t.new_replies[0]?.author ?? "", company_name: "", notes: "" }); setDealFor(t); }}>Convert to deal</Button>
                   )}
@@ -124,7 +124,7 @@ export default function TrackingTab({ clientId, toast, refreshKey, onChanged }: 
         )}
       </Panel>
 
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6">
         <Panel title="This week" subtitle="Last 7 days for this client." actions={<BarChart3 aria-hidden="true" className="h-5 w-5 text-[var(--gtm-muted)]" />}>
           {metrics ? (
             <>
@@ -140,15 +140,15 @@ export default function TrackingTab({ clientId, toast, refreshKey, onChanged }: 
                   ["Replies posted", `${metrics.replies_posted} (${metrics.replies_per_day}/day)`],
                   ["Reply to conversation", pct(metrics.reply_to_conversation_rate)],
                   ["Conversation to deal", pct(metrics.conversation_to_deal_rate)],
-                ].map(([k, v]) => (
-                  <Card key={k} padding="sm" compact>
+                ].map(([k, v], i) => (
+                  <Card key={k} padding="sm" compact tone={(["blue", "violet", "mint", "peach"] as const)[i % 4]}>
                     <dt className="text-[var(--gtm-muted)]">{k}</dt>
                     <dd className="mt-0.5 text-base font-semibold text-[var(--gtm-ink)]">{v}</dd>
                   </Card>
                 ))}
               </dl>
               {metrics.per_teammate.length > 0 && (
-                <table className="mt-4 w-full text-left text-xs">
+                <table className="mt-4 w-full break-words text-left text-xs">
                   <caption className="sr-only">Replies per teammate</caption>
                   <thead className="text-[var(--gtm-muted)]">
                     <tr><th className="py-1 font-medium">Teammate</th><th className="font-medium">Posted</th><th className="font-medium">Talks</th><th className="font-medium">Deals</th></tr>
@@ -167,7 +167,7 @@ export default function TrackingTab({ clientId, toast, refreshKey, onChanged }: 
           )}
         </Panel>
 
-        <Panel title="Weekly digest" subtitle="Best posted answers as a Substack draft. You publish it by hand." actions={<FileText aria-hidden="true" className="h-5 w-5 text-[var(--gtm-muted)]" />}>
+        <Panel tone="sand" title="Weekly digest" subtitle="Best posted answers as a Substack draft. You publish it by hand." actions={<FileText aria-hidden="true" className="h-5 w-5 text-[var(--gtm-muted)]" />}>
           <Button size="sm" disabled={busy} onClick={async () => {
             setBusy(true);
             try {

@@ -40,6 +40,9 @@ def get_approvals(
     db: Session = Depends(get_db),
     _user: str = Depends(require_auth),
 ) -> dict:
+    # Brand isolation: the Inbox is always one company's. There is no "all companies" view.
+    if not entity_id or entity_id == "all":
+        raise HTTPException(status_code=400, detail="Pick a company first (entity_id is required).")
     items = list_inbox_items(
         db,
         spot_check=spot_check,

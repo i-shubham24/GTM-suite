@@ -358,6 +358,8 @@ export interface EntityProfile {
   target_regions: string[];
   revenue_model: string[];
   active_pillars: string[];
+  /** Live on/off state of pillars for this company (jobs, content, communities, outbound...). */
+  pillars_on?: string[];
   service_lines: Array<{ id: string; name: string; billing_model: string; description: string }>;
   case_studies: Array<{ id: string; title: string; service_line: string; outcome_metric: string }>;
   brand_voice?: { tone?: string; cta_style?: string; avoid?: string[] };

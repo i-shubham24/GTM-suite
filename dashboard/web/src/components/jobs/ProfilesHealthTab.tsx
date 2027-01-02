@@ -66,10 +66,10 @@ function ProfileCard({
   };
 
   const hasFields = p.status !== "not_started" && Object.keys(p.fields).length > 0;
-  const statusTone = p.status === "live" || p.status === "approved" ? "done" : p.status === "draft" ? "waiting" : "neutral";
+  const statusTone = p.status === "live" || p.status === "approved" ? "good" : p.status === "draft" ? "waiting" : "soft";
 
   return (
-    <li className="glass-card rounded-[28px] p-4 space-y-3">
+    <li className="glass-card min-w-0 rounded-[28px] p-4 space-y-3">
       <div className="flex items-start gap-3">
         <PlatformAvatar platform={p.platform} label={p.label} />
         <div className="min-w-0 flex-1">
@@ -98,7 +98,7 @@ function ProfileCard({
               const over = textVal.length > fs.limit;
               return (
                 <div key={fs.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
                     <span className="font-semibold text-[var(--gtm-ink)]">{fs.label}</span>
                     <span className={over ? "font-semibold text-[var(--gtm-coral)]" : "text-[var(--gtm-muted)]"}>
                       {textVal.length} / {fs.limit} chars
@@ -123,7 +123,7 @@ function ProfileCard({
                       />
                     )
                   ) : (
-                    <p className="whitespace-pre-line rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-xs leading-relaxed text-[var(--gtm-ink)]">
+                    <p className="whitespace-pre-line break-words rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-xs leading-relaxed text-[var(--gtm-ink)]">
                       {textVal}
                     </p>
                   )}
@@ -134,7 +134,7 @@ function ProfileCard({
               const tags = Array.isArray(val) ? (val as string[]) : [];
               return (
                 <div key={fs.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
                     <span className="font-semibold text-[var(--gtm-ink)]">{fs.label}</span>
                     <span className="text-[var(--gtm-muted)]">
                       {tags.length} / {fs.limit} items
@@ -363,14 +363,14 @@ function HealthTaskCard({
   return (
     <Card padding="md" compact className="space-y-3">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold text-[var(--gtm-ink)]">{task.title}</p>
+        <div className="min-w-0">
+          <p className="break-words text-sm font-semibold text-[var(--gtm-ink)]">{task.title}</p>
           <p className="text-[11px] text-[var(--gtm-muted)]">
             {task.due_at ? `Due ${new Date(task.due_at).toLocaleDateString()}` : "Monthly review"}
             {task.done && task.done_by ? ` · done by ${task.done_by}` : ""}
           </p>
         </div>
-        <StatusPill tone={task.done ? "done" : task.overdue ? "danger" : "waiting"} size="sm">
+        <StatusPill tone={task.done ? "good" : task.overdue ? "danger" : "waiting"} size="sm">
           {task.done ? "Done" : task.overdue ? "Overdue" : "Open"}
         </StatusPill>
       </div>
@@ -464,10 +464,10 @@ export default function ProfilesHealthTab({ clientId, toast, refreshKey, onChang
 
       <Panel
         title="Platform profiles"
-        subtitle="Profile Writer drafts copy within each platform's character limits using only Business Profile facts. You copy and paste by hand."
+        subtitle="Drafted from Business Profile facts within each platform's limits. You paste by hand."
       >
         {profiles ? (
-          <ul className="grid gap-4 lg:grid-cols-2">
+          <ul className="grid gap-4 2xl:grid-cols-2">
             {profiles.map((p) => (
               <ProfileCard
                 key={p.platform}
@@ -488,7 +488,8 @@ export default function ProfilesHealthTab({ clientId, toast, refreshKey, onChang
 
       <Panel
         title="Monthly listing health review"
-        subtitle="Monthly checklist for every platform so portfolios, packages, response times, and reviews stay fresh."
+        tone="sand"
+        subtitle="Monthly checklist for every platform listing."
         actions={
           <Button size="sm" icon={RefreshCw} disabled={busy} onClick={() => void generateHealthTasks()}>
             Create monthly health tasks
@@ -503,7 +504,7 @@ export default function ProfilesHealthTab({ clientId, toast, refreshKey, onChang
             action={{ label: "Create monthly health tasks", onClick: () => void generateHealthTasks() }}
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {healthTasks.map((t) => (
               <HealthTaskCard
                 key={t.id}
@@ -523,24 +524,25 @@ export default function ProfilesHealthTab({ clientId, toast, refreshKey, onChang
       {reviewTasks.length > 0 && (
         <Panel
           title="Post-hire review requests"
+          tone="mint"
           subtitle="Created automatically when a submitted proposal is marked hired."
         >
           <div className="grid gap-4 md:grid-cols-2">
             {reviewTasks.map((t) => (
               <Card key={t.id} padding="md" compact className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-[var(--gtm-ink)]">{t.title}</p>
-                  <StatusPill tone={t.done ? "done" : "waiting"} size="sm">
+                  <p className="min-w-0 break-words text-sm font-semibold text-[var(--gtm-ink)]">{t.title}</p>
+                  <StatusPill tone={t.done ? "good" : "waiting"} size="sm">
                     {t.done ? "Done" : "Open"}
                   </StatusPill>
                 </div>
                 {typeof t.details?.template === "string" && (
-                  <p className="rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-xs text-[var(--gtm-ink)]">
+                  <p className="break-words rounded-[16px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-xs text-[var(--gtm-ink)]">
                     {t.details.template}
                   </p>
                 )}
                 {!t.done && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
                       variant="secondary"

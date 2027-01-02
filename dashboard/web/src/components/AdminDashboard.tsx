@@ -500,6 +500,7 @@ export default function AdminDashboard() {
         expanded={railExpanded}
         onToggleExpanded={toggleRailExpanded}
         activeClientName={activeEntityProfile?.name}
+        pillarsOn={activeEntityProfile?.pillars_on}
       />
 
       <div className="min-h-screen pl-[72px] sm:pl-[82px] pr-2.5 sm:pr-6 py-3 sm:py-4 pb-32">

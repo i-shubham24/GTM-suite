@@ -50,13 +50,11 @@ const QUICK_ACTIONS: Array<{ id: string; label: string; prompt: string; briefing
   { id: "briefing", label: "Briefing", prompt: "Daily briefing", briefing: true },
   { id: "inbox", label: "Inbox", prompt: "Give me the inbox summary" },
   { id: "today", label: "My tasks", prompt: "What are my tasks today?" },
-  { id: "inbound", label: "Inbound", prompt: "Any new inbound leads or late replies?" },
   { id: "jobs", label: "Scan jobs", prompt: "Scan jobs" },
   { id: "threads", label: "Find threads", prompt: "Find new community threads" },
-  { id: "topics", label: "Topics", prompt: "Rank this week's content topics" },
-  { id: "money", label: "Money", prompt: "Money overview" },
-  { id: "followups", label: "Follow-ups", prompt: "Show stale deals and renewals" },
-  { id: "tenders", label: "Tenders", prompt: "Which tenders are due soon?" },
+  { id: "plan", label: "Weekly plan", prompt: "Show this week's content plan" },
+  { id: "leads", label: "Leads", prompt: "Show outbound leads with a verified email" },
+  { id: "replies", label: "Email replies", prompt: "Check the mailbox for replies to our emails" },
 ];
 
 const STEP_TONE: Record<AgentStepExecution["status"], "done" | "waiting" | "neutral" | "danger"> = {
@@ -414,7 +412,7 @@ export default function AssistantDrawer({
   return (
     <div ref={containerRef} className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-5 sm:right-5">
       {listening && (
-        <div className="glass-card flex max-w-[300px] items-center gap-2 rounded-full px-4 py-1.5 text-xs text-[var(--gtm-ink)] shadow-lg">
+        <div className="flex max-w-[300px] items-center gap-2 rounded-full border border-[var(--gtm-hairline)] bg-white px-4 py-1.5 text-xs text-[var(--gtm-ink)] shadow-lg dark:bg-[#16171c]">
           <Volume2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-pulse" />
           <span className="truncate">{interimText || "Listening..."}</span>
         </div>
@@ -423,7 +421,7 @@ export default function AssistantDrawer({
       {open && (
         <section
           aria-label="Assistant"
-          className="glass-shell flex max-h-[min(640px,calc(100dvh-6rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--gtm-radius-panel,30px)] text-[var(--gtm-ink)] shadow-2xl sm:w-[420px]"
+          className="flex max-h-[min(640px,calc(100dvh-6rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--gtm-radius-panel,30px)] border border-[var(--gtm-hairline)] bg-white text-[var(--gtm-ink)] shadow-[0_24px_60px_-12px_rgba(15,17,26,0.35)] dark:bg-[#16171c] sm:w-[420px]"
         >
           <header className="flex items-center justify-between gap-2 border-b border-[var(--gtm-hairline)] px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">

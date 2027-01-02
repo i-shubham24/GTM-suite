@@ -17,7 +17,7 @@ from core.agent.orchestrator import ClaudeAgentOrchestrator
 from core.assistant.activity import activity_feed
 from core.assistant.confirm import PendingActionError, PendingActionStore
 from core.assistant.practice import match_intent
-from core.assistant.tools import SIDE_EFFECT_TOOLS, TOOLS, AssistantContext, run_tool
+from core.assistant.tools import SIDE_EFFECT_TOOLS, TOOLS, AssistantContext, run_tool, visible_tools
 from core.db.models import AICallRecord, AlertRecord, InboxItemRecord, RunRecord, SendRecord
 from core.workflow.accuracy import is_sending_stopped, is_workflow_paused, set_stop_all_sending
 
@@ -147,10 +147,25 @@ def test_jobs_scan_reports_real_counts(isolated_db: Session, orch: ClaudeAgentOr
 # ---------------------------------------------------------------- 2. confirmation required for every side-effect tool
 
 
-@pytest.mark.parametrize("name", ["tenders_list_bids", "offline_overview", "deals_followups", "automation_levels"])
-def test_new_read_only_tools_run_on_empty_client(isolated_db: Session, name: str) -> None:
-    from core.assistant.tools import AssistantContext, run_tool
+ALL_PILLARS = {"jobs", "content", "communities", "outbound", "money", "tenders", "offline", "inbound"}
 
+
+@pytest.fixture()
+def all_pillars_visible(monkeypatch: pytest.MonkeyPatch) -> None:
+    import core.assistant.tools as tools_mod
+
+    monkeypatch.setattr(tools_mod, "visible_pillars", lambda: set(ALL_PILLARS))
+
+
+@pytest.mark.parametrize("name", ["tenders_list_bids", "offline_overview", "deals_followups"])
+def test_hidden_pillar_tools_are_switched_off_by_default(isolated_db: Session, name: str) -> None:
+    res = run_tool(AssistantContext(db=isolated_db, client_id=CID, user="operator"), name, {})
+    assert res.status == "skipped" and "switched off" in res.text
+    assert name not in {t.name for t in visible_tools()}
+
+
+@pytest.mark.parametrize("name", ["tenders_list_bids", "offline_overview", "deals_followups", "automation_levels"])
+def test_new_read_only_tools_run_on_empty_client(isolated_db: Session, all_pillars_visible: None, name: str) -> None:
     res = run_tool(AssistantContext(db=isolated_db, client_id=CID, user="operator"), name, {})
     assert res.status == "ok", res.text
     assert res.text and "\u2014" not in res.text
@@ -159,12 +174,12 @@ def test_new_read_only_tools_run_on_empty_client(isolated_db: Session, name: str
 
 
 def test_side_effect_tool_set() -> None:
-    assert SIDE_EFFECT_TOOLS == {"inbox_approve", "inbox_reject", "pause_workflow", "resume_workflow", "stop_all_sending", "resume_sending"}
+    assert SIDE_EFFECT_TOOLS == {"inbox_approve", "inbox_reject", "pause_workflow", "resume_workflow", "stop_all_sending", "resume_sending", "mark_reply_posted"}
     for name in SIDE_EFFECT_TOOLS:
         assert TOOLS[name].preview is not None
 
 
-@pytest.mark.parametrize("name", sorted({"inbox_approve", "inbox_reject", "pause_workflow", "resume_workflow", "stop_all_sending", "resume_sending"}))
+@pytest.mark.parametrize("name", sorted({"inbox_approve", "inbox_reject", "pause_workflow", "resume_workflow", "stop_all_sending", "resume_sending", "mark_reply_posted"}))
 def test_side_effect_tools_cannot_run_directly(isolated_db: Session, name: str) -> None:
     with pytest.raises(PermissionError):
         run_tool(AssistantContext(db=isolated_db, client_id=CID), name, {"inbox_id": 1, "workflow": "jobs"})
@@ -395,7 +410,9 @@ def test_real_mode_tool_loop(isolated_db: Session, store: PendingActionStore, mo
     assert len(calls) == 3
     model, _cfg = ClaudeAgentOrchestrator.thinker_model()
     assert calls[0]["model"] == model
-    assert {t["name"] for t in calls[0]["tools"]} == set(TOOLS)
+    sent_tools = {t["name"] for t in calls[0]["tools"]}
+    assert sent_tools == {t.name for t in visible_tools()} and sent_tools < set(TOOLS)
+    assert "money_overview" not in sent_tools and "inbox_summary" in sent_tools  # hidden pillars are not offered to the model
     # tool result fed back to the model is the real count
     tool_msg = calls[1]["messages"][2]["content"][0]["content"]  # same list object, so index the first tool result
     assert '"pending": 1' in tool_msg
@@ -499,7 +516,7 @@ def test_http_command_confirm_cancel_activity(client: TestClient, isolated_db: S
 
     brief = client.post(f"/api/agent/autopilot?entity_id={CID}")
     assert brief.status_code == 200
-    assert [s["tool"] for s in brief.json()["steps_executed"]] == ["inbox_summary", "today_tasks", "inbound_list_leads", "controls_status"]
+    assert [s["tool"] for s in brief.json()["steps_executed"]] == ["inbox_summary", "today_tasks", "controls_status"]  # inbound pillar is hidden by default
 
     mode = client.get(f"/api/agent/mode?entity_id={CID}").json()
     assert mode["mode"] == "practice"

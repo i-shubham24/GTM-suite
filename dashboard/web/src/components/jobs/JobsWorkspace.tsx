@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Radar, Search } from "lucide-react";
 import {
   Button,
+  PILLAR_TINT,
   PillTabs,
   StatusPill,
   ToastViewport,
@@ -209,21 +210,22 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
   );
 
   const tabs = [
-    { id: "jobs", label: "Found Jobs & Scores", count: goodFits },
-    { id: "proposals", label: "Proposals & Manual Submit", count: b?.approve.count },
-    { id: "metrics", label: "Metrics & Win Rates", count: Number(b?.send.count ?? 0) || undefined },
-    { id: "profiles", label: "Platform Profiles & Monthly Health", count: overview?.open_tasks || undefined },
-    { id: "platforms", label: "Platform Support & Setup" },
+    { id: "jobs", label: "Found jobs", count: goodFits },
+    { id: "proposals", label: "Proposals", count: b?.approve.count },
+    { id: "metrics", label: "Win rates", count: Number(b?.send.count ?? 0) || undefined },
+    { id: "profiles", label: "Profiles & health", count: overview?.open_tasks || undefined },
+    { id: "platforms", label: "Platforms & setup" },
   ];
 
   return (
     <div className="space-y-6">
       <WorkflowBoard
+        tone={PILLAR_TINT.jobs}
         title="1. Freelance platforms"
         subtitle={
           overview
-            ? `Find buyer jobs, filter traps, draft L2 proposals with AMC upsell, and submit by hand. Freelancer.com: ${overview.sources.freelancer.mode === "real" ? "live API" : "practice samples"}.`
-            : "Find buyer jobs, filter traps, draft L2 proposals with AMC upsell, and submit by hand."
+            ? `Find, draft, and submit by hand. Freelancer.com: ${overview.sources.freelancer.mode === "real" ? "live API" : "practice samples"}.`
+            : "Find, draft, and submit by hand."
         }
         steps={steps}
         connectors={connectors}
@@ -234,7 +236,7 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusPill tone="neutral" size="sm">Submitting: by hand only</StatusPill>
+            <StatusPill tone="info" size="sm">Submitting: by hand only</StatusPill>
             <Button icon={scanning ? Radar : Search} disabled={scanning || overview?.controls.paused} onClick={() => void runScan()}>
               {scanning ? "Scanning..." : "Scan jobs now"}
             </Button>

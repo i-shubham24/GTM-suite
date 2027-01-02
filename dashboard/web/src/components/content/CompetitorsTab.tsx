@@ -112,7 +112,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
+    <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
       <Panel
         title="Tracked Channels"
         subtitle="Median views use each channel's last 20 videos (minimum 5 videos needed)."
@@ -130,7 +130,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
         {error && <Notice tone="warning">{error}</Notice>}
 
         {suggestOpen && (
-          <div className="mb-4 space-y-3 rounded-[24px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+          <div className="mb-4 space-y-3 rounded-[24px] border border-[var(--gtm-tint-sand-line)] bg-[var(--gtm-tint-sand)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[var(--gtm-ink)]">Discover competitor channels automatically</p>
               {suggestMode && <StatusPill tone={suggestMode === "real" ? "done" : "waiting"} size="sm">{suggestMode === "real" ? "Live search" : "Sample"}</StatusPill>}
@@ -144,7 +144,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
                 ))}
               </Notice>
             )}
-            <div className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
+            <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end">
               <SelectField
                 label="Platform"
                 value={suggestPlatform}
@@ -170,11 +170,11 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
             {suggestions.length > 0 && (
               <ul className="space-y-2 pt-1">
                 {suggestions.map((s) => (
-                  <li key={`${s.platform}-${s.profile_handle}`} className="glass-card flex items-center justify-between gap-3 rounded-2xl p-3">
-                    <div className="min-w-0 flex-1">
+                  <li key={`${s.platform}-${s.profile_handle}`} className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
+                    <div className="min-w-0 flex-[1_1_12rem]">
                       <div className="flex items-center gap-2">
                         <p className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{s.profile_handle}</p>
-                        <StatusPill tone={s.origin === "live" ? "done" : "neutral"} size="sm">{s.origin === "live" ? "Live" : "Sample"}</StatusPill>
+                        <StatusPill tone={s.origin === "live" ? "good" : "info"} size="sm">{s.origin === "live" ? "Live" : "Sample"}</StatusPill>
                       </div>
                       <p className="truncate text-xs text-[var(--gtm-muted)]">{s.title}</p>
                     </div>
@@ -200,7 +200,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
           </div>
         )}
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3.5 py-2.5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--gtm-tint-blue-line)] bg-[var(--gtm-tint-blue)] px-3.5 py-2.5">
           <label className="flex items-center gap-2 text-xs font-medium text-[var(--gtm-ink)]">
             <input type="checkbox" checked={useRss} onChange={(e) => setUseRss(e.target.checked)} />
             Fetch YouTube videos via free public RSS (works for @handles &amp; UC links)
@@ -228,7 +228,7 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
                     <p className="mt-0.5 text-xs text-[var(--gtm-muted)]">
                       {c.platform_label} · Median views: {c.median_views > 0 ? c.median_views.toLocaleString() : "Not measured yet"}
                     </p>
-                    {c.notes && <p className="mt-1 text-xs text-[var(--gtm-muted)]">{c.notes}</p>}
+                    {c.notes && <p className="mt-1 break-words text-xs text-[var(--gtm-muted)]">{c.notes}</p>}
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -298,17 +298,17 @@ export default function CompetitorsTab({ clientId, toast, refreshKey, onChanged,
                 <div className="flex flex-wrap items-start gap-3">
                   <PlatformAvatar platform={o.platform} label={o.platform_label} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[var(--gtm-ink)]">{o.video_title}</p>
+                    <p className="break-words text-sm font-semibold text-[var(--gtm-ink)]">{o.video_title}</p>
                     <p className="mt-0.5 text-xs text-[var(--gtm-muted)]">
                       {o.profile_handle} · {o.views.toLocaleString()} views
                     </p>
                   </div>
-                  <StatusPill tone="done" size="sm">
+                  <StatusPill tone="soft" size="sm">
                     {o.multiplier}x median
                   </StatusPill>
                 </div>
 
-                <div className="mt-3 space-y-1.5 rounded-[18px] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-3 text-xs text-[var(--gtm-ink)]">
+                <div className="mt-3 space-y-1.5 rounded-[18px] border border-[var(--gtm-tint-violet-line)] bg-[var(--gtm-tint-violet)] p-3 text-xs text-[var(--gtm-ink)]">
                   <p>
                     <span className="font-semibold text-[var(--gtm-muted)]">Hook pattern: </span>
                     {o.hook_pattern}

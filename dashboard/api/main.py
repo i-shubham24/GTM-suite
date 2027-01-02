@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from core.config import assert_production_safe, get_settings
 from core.db.connection import init_db
 from dashboard.api.auth import auth_router
+from dashboard.api.routes.mcp import router as mcp_router
 from dashboard.api.routes.accuracy import router as accuracy_router
 from dashboard.api.routes.agent import router as agent_router
 from dashboard.api.routes.analytics import router as analytics_router
@@ -104,6 +105,7 @@ def create_app() -> FastAPI:
     app.include_router(team_router)
     app.include_router(inbound_router)
     app.include_router(public_inbound_router)
+    app.include_router(mcp_router)  # Claude / Antigravity connector (POST /mcp)
 
     dist_dir = settings.dashboard_dist_dir
     assets_dir = dist_dir / "assets"

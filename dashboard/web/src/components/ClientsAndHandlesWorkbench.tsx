@@ -190,12 +190,12 @@ export default function ClientsAndHandlesWorkbench({
 
   if (mode === "settings") {
     return (
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-12">
         <Panel
-          className="xl:col-span-7"
+          className="2xl:col-span-7"
           title={`Tool Settings for ${activeEntity?.name ?? activeClientId}`}
-          subtitle="Changes apply ONLY to this client workspace without affecting your other clients."
-          actions={<StatusPill tone="neutral">Isolated Scope: {activeClientId}</StatusPill>}
+          subtitle="Applies to this client only."
+          actions={<StatusPill tone="info">Isolated Scope: {activeClientId}</StatusPill>}
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <TextField
@@ -234,7 +234,7 @@ export default function ClientsAndHandlesWorkbench({
               onClick={() => setWorkerEnabled((v) => !v)}
               className={`flex items-center justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 text-left hover:bg-[var(--gtm-glass-strong)] ${MOTION} ${FOCUS_RING}`}
             >
-              <span>
+              <span className="min-w-0">
                 <span className="block text-sm font-semibold text-[var(--gtm-ink)]">Background Auto-Finder Worker</span>
                 <span className="mt-1 block text-xs text-[var(--gtm-muted)]">Check feeds every 15 minutes for this client</span>
               </span>
@@ -247,7 +247,7 @@ export default function ClientsAndHandlesWorkbench({
               onClick={() => setRequireRegion((v) => !v)}
               className={`flex items-center justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 text-left hover:bg-[var(--gtm-glass-strong)] ${MOTION} ${FOCUS_RING}`}
             >
-              <span>
+              <span className="min-w-0 break-words">
                 <span className="block text-sm font-semibold text-[var(--gtm-ink)]">Strict Target Region Filter</span>
                 <span className="mt-1 block text-xs text-[var(--gtm-muted)]">
                   Only queue buyers matching {activeEntity?.target_regions.join(", ") || "target geos"}
@@ -280,8 +280,9 @@ export default function ClientsAndHandlesWorkbench({
         </Panel>
 
         <Panel
-          className="xl:col-span-5"
+          className="2xl:col-span-5"
           title="Active Client Brand Strategy &amp; Voice"
+          tone="violet"
           subtitle={activeEntity?.name ?? activeClientId}
         >
           {activeEntity ? (
@@ -294,7 +295,7 @@ export default function ClientsAndHandlesWorkbench({
                       : "border-[var(--gtm-coral)] bg-[var(--gtm-glass)] text-[var(--gtm-ink)]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusPill tone={offerCheck.ready_for_live ? "done" : "waiting"}>
                       {offerCheck.ready_for_live ? "Ready for live" : "Needs details"}
                     </StatusPill>
@@ -310,29 +311,29 @@ export default function ClientsAndHandlesWorkbench({
                   )}
                 </div>
               )}
-              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">Positioning</p>
                 <p className="mt-2 text-base font-semibold text-[var(--gtm-ink)]">{activeEntity.name}</p>
                 <p className="mt-1 text-sm text-[var(--gtm-muted)]">{activeEntity.tagline || "Custom GTM workspace"}</p>
               </div>
-              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
                   Target Markets &amp; Services ({activeEntity.service_lines.length})
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {activeEntity.target_regions.map((geo) => (
-                    <StatusPill key={geo} tone="neutral" size="sm">{geo}</StatusPill>
+                    <StatusPill key={geo} tone="info" size="sm">{geo}</StatusPill>
                   ))}
                 </div>
                 <ul className="mt-3 space-y-2 text-sm text-[var(--gtm-muted)]">
                   {activeEntity.service_lines.map((s) => (
-                    <li key={s.id} className="truncate">
+                    <li key={s.id} className="break-words">
                       <strong className="text-[var(--gtm-ink)]">{s.name}</strong> ({s.billing_model})
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-4">
+              <div className="rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--gtm-muted)]">
                   AI Reply &amp; Content Voice
                 </p>
@@ -354,7 +355,8 @@ export default function ClientsAndHandlesWorkbench({
     <div className="space-y-6">
       <Panel
         title="Client workspaces"
-        subtitle="Every client keeps its own handles, leads, scripts, and AI data."
+        tone="blue"
+        subtitle="Each client's data is kept separate."
         actions={
           <IconCircleButton
             icon={Plus}
@@ -365,7 +367,7 @@ export default function ClientsAndHandlesWorkbench({
         }
       >
         {showCreateForm && (
-          <form onSubmit={submitNewClient} className="mb-6 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5">
+          <form onSubmit={submitNewClient} className="mb-6 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] p-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <TextField
                 required
@@ -400,7 +402,7 @@ export default function ClientsAndHandlesWorkbench({
                 placeholder="Helpful, peer-to-peer, practical, non-spammy"
               />
             </div>
-            <div className="mt-5 grid grid-cols-1 items-end gap-4 md:grid-cols-[1fr_2fr_auto]">
+            <div className="mt-5 grid grid-cols-1 items-end gap-4 lg:grid-cols-[1fr_2fr_auto]">
               <SelectField
                 label="Starter handle platform"
                 value={starterPlatform}
@@ -420,7 +422,7 @@ export default function ClientsAndHandlesWorkbench({
           </form>
         )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {entities.map((ent) => {
             const isSelected = ent.id === activeClientId;
             const isBuiltin = ent.id === "humble_solutions" || ent.id === "assignxperts";
@@ -429,15 +431,15 @@ export default function ClientsAndHandlesWorkbench({
               <div
                 key={ent.id}
                 className={`flex flex-col justify-between gap-4 rounded-[var(--gtm-radius-card,24px)] border p-5 transition ${
-                  isSelected ? "border-[var(--gtm-ink)] bg-[var(--gtm-glass-strong)]" : "border-[var(--gtm-hairline)] bg-[var(--gtm-glass)]"
+                  isSelected ? "border-[var(--gtm-ink)] bg-[var(--gtm-glass-strong)]" : "border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)]"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <Avatar name={ent.name} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{ent.name}</h3>
-                      <StatusPill tone={isSelected ? "done" : "neutral"} size="sm">{handleCount} handles</StatusPill>
+                      <h3 className="min-w-0 truncate text-sm font-semibold text-[var(--gtm-ink)]">{ent.name}</h3>
+                      <StatusPill tone={isSelected ? "good" : "info"} size="sm">{handleCount} handles</StatusPill>
                     </div>
                     <p className="mt-1 truncate text-xs text-[var(--gtm-muted)]">{ent.website_url || `${ent.id}.yaml`}</p>
                     <p className="mt-2 line-clamp-2 text-sm text-[var(--gtm-muted)]">
@@ -446,7 +448,7 @@ export default function ClientsAndHandlesWorkbench({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button
                     variant={isSelected ? "primary" : "secondary"}
                     size="sm"
@@ -481,10 +483,10 @@ export default function ClientsAndHandlesWorkbench({
 
       <Panel
         title={`Handles and channels for ${activeEntity?.name ?? activeClientId}`}
-        subtitle="Manage social, community, freelance, and outbound handles owned by this client."
-        actions={<StatusPill tone={activeHandles.length > 0 ? "done" : "neutral"}>{activeHandles.length} connected</StatusPill>}
+        subtitle="Accounts this client posts and sends from."
+        actions={<StatusPill tone={activeHandles.length > 0 ? "good" : "info"}>{activeHandles.length} connected</StatusPill>}
       >
-        <form onSubmit={submitNewHandle} className="mb-6 grid grid-cols-1 items-end gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 md:grid-cols-2 xl:grid-cols-5">
+        <form onSubmit={submitNewHandle} className="mb-6 grid grid-cols-1 items-end gap-4 rounded-[var(--gtm-radius-card,24px)] border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] p-5 md:grid-cols-2 2xl:grid-cols-5">
           <SelectField
             label="Platform"
             value={handlePlatform}
@@ -517,7 +519,7 @@ export default function ClientsAndHandlesWorkbench({
           <EmptyState
             icon={Users}
             title="No handles added yet"
-            description={`Add the first handle for ${activeEntity?.name ?? activeClientId} so scripts and queues stay mapped cleanly.`}
+            description={`Add the first handle for ${activeEntity?.name ?? activeClientId}.`}
           />
         ) : (
           <DataTable
@@ -531,7 +533,7 @@ export default function ClientsAndHandlesWorkbench({
                 render: (h) => (
                   <div className="flex items-center gap-3">
                     <Avatar name={h.platform} size="md" />
-                    <span className="min-w-0">
+                    <span className="min-w-0 max-w-[14rem] xl:max-w-[24rem]">
                       <span className="block truncate font-semibold text-[var(--gtm-ink)]">{h.account_label}</span>
                       <span className="block truncate text-xs text-[var(--gtm-muted)]">{h.handle_or_url}</span>
                     </span>
@@ -542,7 +544,7 @@ export default function ClientsAndHandlesWorkbench({
                 key: "publish_mode",
                 header: "Publishing mode",
                 render: (h) => (
-                  <StatusPill tone="neutral" size="sm">
+                  <StatusPill tone="info" size="sm">
                     {h.publish_mode === "copy_only"
                       ? "Safe 1-click copy"
                       : h.publish_mode === "postiz_queue"

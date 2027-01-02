@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Avatar, { type AvatarData, type BadgeTone } from "./Avatar";
 import ConnectorLines, { type ConnectorLink } from "./ConnectorLines";
 import Panel from "./Panel";
 import StepColumn, { type StepColumnProps } from "./StepColumn";
 import type { TaskItem } from "./TaskCard";
 import TileGrid, { type Tile } from "./TileGrid";
-import { cx, FOCUS_RING } from "./utils";
+import { cx, FOCUS_RING, type Tint } from "./utils";
 
 /** The seven steps every pillar runs through. */
 export const WORKFLOW_STEPS = ["Find", "Check", "Write", "Approve", "Send", "Track", "Learn"] as const;
@@ -43,6 +43,8 @@ export interface WorkflowBoardProps {
   onMore?: StepColumnProps["onMore"];
   onAdd?: StepColumnProps["onAdd"];
   className?: string;
+  /** The pillar's soft colour for the header panel. */
+  tone?: Tint;
 }
 
 /** Team avatars with small count badges, in a rounded pill container. */
@@ -91,17 +93,38 @@ export default function WorkflowBoard({
   onMore,
   onAdd,
   className,
+  tone,
 }: WorkflowBoardProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  // The step board is reference, not the work itself: collapsed by default so the tabs and the
+  // work below come first. One click shows it.
+  const [showSteps, setShowSteps] = useState(false);
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => setShowSteps((v) => !v)}
+      aria-expanded={showSteps}
+      className={cx("rounded-full border border-[var(--gtm-hairline)] px-3.5 py-1.5 text-xs font-semibold text-[var(--gtm-ink)]", FOCUS_RING)}
+    >
+      {showSteps ? "Hide steps" : "Show steps"}
+    </button>
+  );
 
   return (
     <Panel
       title={title}
       subtitle={subtitle}
-      actions={actions}
-      center={team && team.length > 0 ? <TeamStrip team={team} className="sm:-mt-14" /> : undefined}
+      actions={
+        <>
+          {actions}
+          {toggle}
+        </>
+      }
+      center={showSteps && team && team.length > 0 ? <TeamStrip team={team} className="sm:-mt-14" /> : undefined}
       className={className}
+      tone={tone}
     >
+      {showSteps && (
       <div
         role="region"
         aria-label="Workflow steps, scroll sideways for more"
@@ -136,6 +159,7 @@ export default function WorkflowBoard({
           )}
         </div>
       </div>
+      )}
     </Panel>
   );
 }

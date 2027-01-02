@@ -14,6 +14,7 @@ import {
   StatusPill,
   TextField,
   type DataColumn,
+  TINT_BG,
 } from "@/components/ui";
 import outboundApi, { type IcpInput, type IcpTarget, type OutboundLeadRow } from "./outboundApi";
 import { errorText, Notice, ScorePill, SELECT_CLASS, TruthChips, type PushToast } from "./shared";
@@ -249,7 +250,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "company",
       header: "Company & Contact",
       render: (r) => (
-        <div className="min-w-[125px] max-w-[175px]">
+        <div className="min-w-[125px] max-w-[175px] whitespace-normal lg:max-w-[240px] 2xl:max-w-[175px]">
           <p className="truncate font-semibold text-[var(--gtm-ink)]">{r.company_name}</p>
           <p className="truncate text-xs text-[var(--gtm-muted)]">
             {r.contact_name || "Contact"} {r.contact_title ? `(${r.contact_title})` : ""}
@@ -262,17 +263,17 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "verify",
       header: "Verification & Dedup",
       render: (r) => (
-        <div className="min-w-[100px] space-y-1">
+        <div className="min-w-[100px] max-w-[210px] space-y-1 whitespace-normal break-words">
           <div className="flex flex-wrap gap-1.5">
             {r.email_verified ? (
-              <StatusPill tone="done" size="sm">Verified</StatusPill>
+              <StatusPill tone="good" size="sm">Verified</StatusPill>
             ) : (
               <StatusPill tone="danger" size="sm">{r.email_status || "Unverified"}</StatusPill>
             )}
             {r.suppressed && <StatusPill tone="danger" size="sm">Suppressed</StatusPill>}
             {r.dedup_matched && <StatusPill tone="waiting" size="sm">Duplicate domain</StatusPill>}
           </div>
-          {r.dedup_note && <p className="text-[11px] text-[var(--gtm-muted)]">{r.dedup_note}</p>}
+          {r.dedup_note && <p className="line-clamp-2 text-[11px] text-[var(--gtm-muted)]" title={r.dedup_note}>{r.dedup_note}</p>}
         </div>
       ),
     },
@@ -281,7 +282,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       header: "Website Facts & Signals",
       hideOnMobile: true,
       render: (r) => (
-        <div className="min-w-[130px] max-w-[185px] space-y-1">
+        <div className="min-w-[130px] max-w-[320px] space-y-1 whitespace-normal 2xl:max-w-[185px]">
           <p className="line-clamp-2 break-words text-xs text-[var(--gtm-ink)]">{r.facts[0] || r.signals || "No facts captured"}</p>
           <TruthChips origin={r.origin} aiMode={r.ai_mode} />
         </div>
@@ -305,10 +306,12 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(280px,315px)_minmax(0,1fr)]">
+      {/* Side by side only on wide screens; below 1536px the ICP list sits above a full-width table. */}
+      <div className="grid gap-6 2xl:grid-cols-[minmax(280px,315px)_minmax(0,1fr)]">
         <Panel
+          tone="sand"
           title="Ideal Customer Profiles"
-          subtitle="Define industries, geo, headcount, titles, and pain triggers per client."
+          subtitle="Who you want to reach."
           actions={<IconCircleButton icon={Plus} label="New ICP" onClick={openNewIcp} />}
         >
           {icps.length === 0 ? (
@@ -319,7 +322,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
               action={{ label: "Create first ICP", onClick: openNewIcp }}
             />
           ) : (
-            <ul className="space-y-3">
+            <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-1">
               {icps.map((icp) => {
                 const selected = selectedIcpId === icp.id;
                 return (
@@ -353,7 +356,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
                           {icp.signals.slice(0, 4).map((sig) => (
                             <span
                               key={sig}
-                              className="rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass-strong)] px-2.5 py-0.5 text-[11px] text-[var(--gtm-ink)]"
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] text-[var(--gtm-ink)] ${TINT_BG.blue}`}
                             >
                               {sig}
                             </span>
@@ -369,7 +372,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gtm-hairline)] pt-4">
             <p className="text-xs text-[var(--gtm-muted)]">
-              Find companies via live Web + 3-page Site Reader + free DNS MX check, or pull from Apollo.
+              Find companies on the web, or pull from Apollo.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="secondary" icon={Globe} disabled={webPulling || pulling} onClick={() => void findCompaniesWeb()}>
@@ -384,7 +387,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
 
         <Panel
           title="Discovered & Verified Leads"
-          subtitle="Gate 1 deduplicates across all pillars. Zero unverified emails can enter a campaign."
+          subtitle="Only verified, de-duplicated emails can enter a campaign."
           center={
             <PillTabs
               label="Lead filter"

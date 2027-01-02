@@ -115,7 +115,7 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
     setBusyId(job.find_id);
     try {
       await jobsApi.draftProposal(clientId, job.opportunity_id, { force });
-      toast({ title: "Proposal drafted", message: "Open Proposals & Manual Submit to review, copy, and submit.", tone: "done" });
+      toast({ title: "Proposal drafted", message: "Open Proposals to review, copy, and submit.", tone: "done" });
       await load();
       onDrafted();
     } catch (e) {
@@ -183,7 +183,7 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
   return (
     <Panel
       title="Found jobs and scores"
-      subtitle={`${total} jobs recorded. Full-time payroll roles, clerical gigs, unpaid work, and tiny budgets are capped at score 3 before drafting.`}
+      subtitle={`${total} jobs recorded. Payroll, unpaid, and tiny-budget work is capped at score 3.`}
       center={
         <PillTabs
           label="Job status filter"
@@ -210,7 +210,7 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
         </div>
       }
     >
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[22px] border border-[var(--gtm-tint-sand-line)] bg-[var(--gtm-tint-sand)] p-3.5">
         <div className="w-full sm:w-52">
           <SelectField
             label="Platform"
@@ -299,7 +299,7 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
                       {j.trap && <StatusPill tone="danger" size="sm">Trap</StatusPill>}
                       <ScorePill score={j.score} />
                     </div>
-                    {j.snippet && <p className="whitespace-pre-line text-sm text-[var(--gtm-ink)]">{j.snippet}</p>}
+                    {j.snippet && <p className="whitespace-pre-line break-words text-sm text-[var(--gtm-ink)]">{j.snippet}</p>}
 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div>
@@ -311,7 +311,7 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
                         </ul>
                       </div>
                       {j.red_flags.length > 0 && (
-                        <div>
+                        <div className="rounded-[16px] border border-[var(--gtm-tint-peach-line)] bg-[var(--gtm-tint-peach)] p-3">
                           <p className="text-xs font-semibold text-[var(--gtm-ink)]">Watch outs</p>
                           <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-[var(--gtm-muted)]">
                             {j.red_flags.map((rf) => (

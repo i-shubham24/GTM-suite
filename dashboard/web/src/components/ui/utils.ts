@@ -24,3 +24,27 @@ export const TEXT_MUTED = "text-[var(--gtm-muted)]";
 
 /** Motion: short, eased, and off for reduced motion. */
 export const MOTION = "transition duration-200 ease-out motion-reduce:transition-none";
+
+
+/** Soft section tints (light pastel in light mode, faint glow in dark mode). */
+export type Tint = "blue" | "violet" | "mint" | "peach" | "rose" | "sand";
+
+export const TINT_BG: Record<Tint, string> = {
+  blue: "bg-[var(--gtm-tint-blue)] border border-[var(--gtm-tint-blue-line)]",
+  violet: "bg-[var(--gtm-tint-violet)] border border-[var(--gtm-tint-violet-line)]",
+  mint: "bg-[var(--gtm-tint-mint)] border border-[var(--gtm-tint-mint-line)]",
+  peach: "bg-[var(--gtm-tint-peach)] border border-[var(--gtm-tint-peach-line)]",
+  rose: "bg-[var(--gtm-tint-rose)] border border-[var(--gtm-tint-rose-line)]",
+  sand: "bg-[var(--gtm-tint-sand)] border border-[var(--gtm-tint-sand-line)]",
+};
+
+/** Each main pillar keeps one colour everywhere (menu, header panel, tabs). */
+export const PILLAR_TINT: Record<string, Tint> = {
+  jobs: "blue",
+  content: "violet",
+  communities: "mint",
+  outbound: "peach",
+};
+
+/** Colour rhythm for tab rows: each tab gets its own soft tint so they are easy to tell apart. */
+export const TAB_TINTS: Tint[] = ["blue", "violet", "mint", "peach", "sand", "rose"];

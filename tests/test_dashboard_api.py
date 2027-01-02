@@ -48,7 +48,7 @@ def test_dashboard_api_full_workflow(api_client: TestClient) -> None:
     assert scan.json()["drafted_count"] == 5
 
     # Inspect pending queue
-    approvals = api_client.get("/api/approvals?status=pending")
+    approvals = api_client.get("/api/approvals?status=pending&entity_id=humble_solutions")
     assert approvals.status_code == 200
     items = approvals.json()["items"]
     assert len(items) == 5
@@ -144,13 +144,13 @@ def test_subdomain_auth_enforcement(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
     app = create_app()
     with TestClient(app) as client:
-        assert client.get("/api/approvals").status_code == 401
+        assert client.get("/api/approvals?entity_id=humble_solutions").status_code == 401
         bad = client.post("/api/auth/login", json={"password": "wrong"})
         assert bad.status_code == 401
 
         ok = client.post("/api/auth/login", json={"password": "super-secret-gtm-pass"})
         assert ok.status_code == 200
-        assert client.get("/api/approvals").status_code == 200
+        assert client.get("/api/approvals?entity_id=humble_solutions").status_code == 200
 
     eng.dispose()
     get_settings.cache_clear()
