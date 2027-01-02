@@ -158,7 +158,11 @@ def fetch_freelancer(db: Session, client_id: str) -> tuple[list[dict[str, Any]],
     warnings: list[str] = [] if backend.token else [backend.detail]
     for q in queries:
         try:
-            jobs.extend(_freelancer_live(backend, q, limit))
+            q_words = [w for w in q.lower().split() if len(w) > 2]
+            for item in _freelancer_live(backend, q, min(limit, 8)):
+                hay = f"{item.get('title', '')} {item.get('body', '')}".lower()
+                if not q_words or any(w in hay for w in q_words):
+                    jobs.append(item)
         except Exception as exc:  # noqa: BLE001
             warnings.append(f"Freelancer search failed for '{q}': {str(exc)[:120]}")
     return jobs, "real", warnings
@@ -270,12 +274,15 @@ def ingest_jobs(
         counts.setdefault(k, 0)
     settings = get_settings(db, cid)
     min_score = int(settings.get("min_score", 7))
-    max_drafts = int(settings.get("max_drafts_per_run", 10))
+    max_drafts = int(settings.get("max_drafts_per_run", 5))
+    max_new = int(settings.get("max_new_per_scan", 20))
     engine = WorkflowEngine(db, cid)
     runner = HelperRunner(db, cid)
     seen: set[tuple[str, str]] = set()
     to_draft: list[int] = []
     for job in jobs:
+        if counts["new_finds"] >= max_new:
+            break
         counts["received"] += 1
         platform = str(job.get("platform") or "job_board").lower()
         ext = str(job.get("external_id") or "").strip()
