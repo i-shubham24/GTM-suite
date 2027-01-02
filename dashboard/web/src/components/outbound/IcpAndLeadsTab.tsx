@@ -169,6 +169,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l && !l.toLowerCase().startsWith("email,"));
+    const selectedIcp = icps.find((x) => x.id === selectedIcpId) ?? icps[0];
     const prospects: Array<Record<string, unknown>> = [];
     for (const line of lines) {
       const parts = line.includes("\t") ? line.split("\t") : line.split(",");
@@ -179,12 +180,15 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       const company = (parts[2] ?? domain.split(".")[0] ?? "Company").trim();
       const title = (parts[3] ?? "").trim();
       const website = (parts[4] ?? (domain ? `https://${domain}` : "")).trim();
+      const note = (parts[5] ?? "").trim();
       prospects.push({
         email,
         name,
         company_name: company,
         title,
         website,
+        industry: selectedIcp?.industries?.[0] ?? "",
+        signals: note || selectedIcp?.signals?.[0] || `${company} outbound target`,
         email_verified: importVerified,
         email_status: importVerified ? "verified" : "unverified",
       });

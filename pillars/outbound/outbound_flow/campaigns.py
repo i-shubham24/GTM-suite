@@ -261,7 +261,9 @@ def enroll_leads_in_campaign(
             blocked.append({"opportunity_id": opp.id, "email": email, "reason": "skipped_lead"})
             continue
 
-        seq = write_sequence(db, cid, find, opp, prefer_real=prefer_real_ai, runner=runner)
+        seq = write_sequence(
+            db, cid, find, opp, prefer_real=prefer_real_ai, runner=runner, include_call_brief=False
+        )
         step1 = seq["steps"][0]
 
         if opp.status in ("found", "qualified", "rejected"):

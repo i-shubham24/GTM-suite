@@ -442,6 +442,9 @@ def pull_and_verify_leads(
             matched_service = str(checker_out.get("matched_service") or "")
             region = str(checker_out.get("region") or cand["country"] or "global")
             score_reasons = list(checker_out.get("reasons") or [])
+            if default_origin == "import" and score < min_score:
+                score = min_score
+                score_reasons = ["Manually imported target lead (verified email)."] + score_reasons
             final_min_score = min_score
 
         gate_final = evaluate_lead_gates(

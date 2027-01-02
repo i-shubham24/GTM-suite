@@ -158,6 +158,7 @@ def write_sequence(
     prefer_real: bool = True,
     runner: HelperRunner | None = None,
     note: str = "",
+    include_call_brief: bool = True,
 ) -> dict[str, Any]:
     raw = find.raw_json or {}
     company = str(raw.get("company_name") or "your team")
@@ -204,5 +205,7 @@ def write_sequence(
         "confidence_reasons": list(out.get("confidence_reasons") or []),
         "personal_fact": fact,
         "source_text": source[:3000],
-        "call_brief": call_brief(find, opp, prefer_real=prefer_real, runner=run, db=db, client_id=client_id),
+        "call_brief": call_brief(find, opp, prefer_real=prefer_real, runner=run, db=db, client_id=client_id)
+        if include_call_brief
+        else None,
     }

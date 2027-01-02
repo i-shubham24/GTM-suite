@@ -224,8 +224,17 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
-                      const res = await outboundApi.enrollCampaign(clientId, activeCamp.id, { limit: 25 });
-                      if (res.blocked_count > 0) {
+                      const res = await outboundApi.enrollCampaign(clientId, activeCamp.id, { limit: 5 });
+                      if (res.enrolled_count === 0) {
+                        toast({
+                          title: "No verified leads to enroll",
+                          message:
+                            res.blocked_count > 0
+                              ? `${res.blocked_count} skipped (unverified, suppressed, or duplicate).`
+                              : "Pull or import verified leads first.",
+                          tone: "waiting",
+                        });
+                      } else if (res.blocked_count > 0) {
                         toast({
                           title: `${res.enrolled_count} enrolled`,
                           message: `${res.blocked_count} skipped (unverified, suppressed, or duplicate).`,
@@ -286,7 +295,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
               description="Click 'Enroll verified leads' to generate 110-word step-1 emails with one personal website/trigger fact and a mandatory opt-out line."
               action={{
                 label: "Enroll verified leads",
-                onClick: () => void run(() => outboundApi.enrollCampaign(clientId, activeCamp.id, { limit: 25 }), "Leads enrolled"),
+                onClick: () => void run(() => outboundApi.enrollCampaign(clientId, activeCamp.id, { limit: 5 }), "Leads enrolled"),
               }}
             />
           ) : (
