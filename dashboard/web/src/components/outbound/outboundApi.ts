@@ -279,7 +279,7 @@ export const outboundApi = {
   deleteIcp: (clientId: string, icpId: number) =>
     request<{ deleted: boolean; id: number }>(withClient(`/icps/${icpId}`, clientId), { method: "DELETE" }),
 
-  discoverLeads: (clientId: string, body: { icp_id?: number | null; limit?: number } = {}) =>
+  discoverLeads: (clientId: string, body: { icp_id?: number | null; limit?: number; prospects?: Array<Record<string, unknown>> } = {}) =>
     post<{ run_id: number; status: string; mode: string; summary: string; counts: Record<string, number | string>; warnings: string[] }>(
       "/leads/discover",
       clientId,

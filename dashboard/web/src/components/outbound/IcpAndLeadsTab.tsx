@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Plus, Search, ShieldAlert, Trash2, Users } from "lucide-react";
+import { CheckCircle2, Plus, Search, ShieldAlert, Trash2, Upload, Users } from "lucide-react";
 import {
   Button,
   Card,
@@ -27,12 +27,12 @@ interface Props {
 
 const EMPTY_ICP: IcpInput = {
   name: "",
-  industries: "Healthcare, Logistics",
-  regions: "United States, United Kingdom",
-  titles: "Head of Operations, COO, Operations Director",
-  size_bands: ["51,200", "201,500"],
-  signals: "spreadsheet handoffs, hiring coordinators, SLA escalations",
-  exclude_keywords: "student, intern, agency",
+  industries: "Software, SaaS, E-commerce, Digital Agencies",
+  regions: "United States, United Kingdom, Canada, Australia, India",
+  titles: "Founder, CTO, Head of Engineering, Operations Director",
+  size_bands: ["11,50", "51,200"],
+  signals: "hiring React developer, Shopify store build, web app delivery, freelance bottlenecks",
+  exclude_keywords: "student, intern, job seeker",
 };
 
 const LEAD_STATUS_TABS = [
@@ -53,6 +53,9 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<IcpInput>(EMPTY_ICP);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importVerified, setImportVerified] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [error, setError] = useState("");
@@ -161,6 +164,54 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
     }
   };
 
+  const importLeads = async () => {
+    const lines = importText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.toLowerCase().startsWith("email,"));
+    const prospects: Array<Record<string, unknown>> = [];
+    for (const line of lines) {
+      const parts = line.includes("\t") ? line.split("\t") : line.split(",");
+      const email = (parts[0] ?? "").trim();
+      if (!email.includes("@")) continue;
+      const domain = email.split("@")[1] ?? "";
+      const name = (parts[1] ?? "").trim();
+      const company = (parts[2] ?? domain.split(".")[0] ?? "Company").trim();
+      const title = (parts[3] ?? "").trim();
+      const website = (parts[4] ?? (domain ? `https://${domain}` : "")).trim();
+      prospects.push({
+        email,
+        name,
+        company_name: company,
+        title,
+        website,
+        email_verified: importVerified,
+        email_status: importVerified ? "verified" : "unverified",
+      });
+    }
+    if (prospects.length === 0) {
+      toast({ title: "No valid emails found", message: "Paste at least one line starting with an email address.", tone: "waiting" });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await outboundApi.discoverLeads(clientId, {
+        icp_id: selectedIcpId,
+        prospects,
+        limit: Math.min(100, prospects.length),
+      });
+      toast({ title: `Imported ${prospects.length} lead(s)`, message: res.summary, tone: "done" });
+      setImportText("");
+      setImportOpen(false);
+      await load();
+      onChanged();
+    } catch (e) {
+      toast({ title: "Import failed", message: errorText(e), tone: "waiting" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleBand = (band: string) => {
     const cur = Array.isArray(form.size_bands) ? form.size_bands : [];
     const next = cur.includes(band) ? cur.filter((b) => b !== band) : [...cur, band];
@@ -228,7 +279,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[380px_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_1fr]">
         <Panel
           title="Ideal Customer Profiles"
           subtitle="Define industries, geo, headcount, titles, and pain triggers per client."
@@ -315,14 +366,19 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
             />
           }
           actions={
-            <Button
-              size="sm"
-              variant={verifiedOnly ? "primary" : "secondary"}
-              icon={verifiedOnly ? CheckCircle2 : ShieldAlert}
-              onClick={() => setVerifiedOnly((v) => !v)}
-            >
-              {verifiedOnly ? "Verified only: ON" : "Show all statuses"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>
+                Import / Paste leads
+              </Button>
+              <Button
+                size="sm"
+                variant={verifiedOnly ? "primary" : "secondary"}
+                icon={verifiedOnly ? CheckCircle2 : ShieldAlert}
+                onClick={() => setVerifiedOnly((v) => !v)}
+              >
+                {verifiedOnly ? "Verified only: ON" : "Show all statuses"}
+              </Button>
+            </div>
           }
         >
           {leads.length === 0 ? (
@@ -415,6 +471,36 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
             onChange={(e) => setForm({ ...form, exclude_keywords: e.target.value })}
             placeholder="student, intern, agency"
           />
+        </div>
+      </ModalForm>
+
+      <ModalForm
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import or paste email leads"
+        description="One lead per line: email, name, company, title, website (comma or tab separated). Gate 1 dedup, website enrichment, and fit scoring run automatically."
+        submitLabel={busy ? "Importing..." : "Import & score leads"}
+        submitDisabled={busy || !importText.trim()}
+        onSubmit={() => void importLeads()}
+        width={580}
+      >
+        <div className="space-y-4">
+          <TextField
+            label="Leads (email, name, company, title, website)"
+            multiline
+            rows={6}
+            value={importText}
+            onChange={(e) => setImportText(e.target.value)}
+            placeholder={"alex@acme-saas.io, Alex Rivera, Acme SaaS, CTO, https://acme-saas.io\npriya@craftshop.co, Priya Nair, CraftShop, Founder"}
+          />
+          <label className="flex items-center gap-2 text-xs font-medium text-[var(--gtm-ink)]">
+            <input
+              type="checkbox"
+              checked={importVerified}
+              onChange={(e) => setImportVerified(e.target.checked)}
+            />
+            Treat pasted emails as verified (skip Hunter check)
+          </label>
         </div>
       </ModalForm>
     </div>

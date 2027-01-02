@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Mail, PenLine, Play, Plus, RefreshCw, Send, ShieldCheck, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Mail, PenLine, Play, Plus, RefreshCw, Send, ShieldCheck, X } from "lucide-react";
 import {
   Button,
   Card,
@@ -44,6 +44,7 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
   const [editText, setEditText] = useState("");
   const [noteOpenId, setNoteOpenId] = useState<number | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [copiedId, setCopiedId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -97,6 +98,34 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
     } finally {
       setBusy(false);
     }
+  };
+
+  const copyEmail = async (item: CampaignQueueItem) => {
+    try {
+      await navigator.clipboard.writeText(`Subject: ${item.subject}\n\n${item.body}`);
+      setCopiedId(item.inbox_id);
+      toast({ title: "Email copied", message: `Ready to paste for ${item.contact_email}.`, tone: "done" });
+      setTimeout(() => setCopiedId((cur) => (cur === item.inbox_id ? null : cur)), 1800);
+    } catch {
+      toast({ title: "Copy failed", message: "Select and copy the email text manually.", tone: "waiting" });
+    }
+  };
+
+  const exportCsv = () => {
+    if (queue.length === 0) return;
+    const esc = (v: string) => `"${(v || "").replace(/"/g, '""')}"`;
+    const header = ["company", "contact_email", "subject", "body", "personal_fact", "status"].join(",");
+    const rows = queue.map((q) =>
+      [esc(q.company_name), esc(q.contact_email), esc(q.subject), esc(q.body), esc(q.personal_fact), esc(q.decision)].join(","),
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeCamp?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "outbound"}-emails.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "CSV exported", message: `${queue.length} email(s) exported.`, tone: "done" });
   };
 
   const createCamp = async () => {
@@ -217,6 +246,11 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                 >
                   Run L3 follow-ups
                 </Button>
+                {queue.length > 0 && (
+                  <Button size="sm" variant="secondary" icon={Download} onClick={exportCsv}>
+                    Export CSV
+                  </Button>
+                )}
                 {activeCamp.pilot_gate_passed && activeCamp.pending_approval_count > 0 && (
                   <Button
                     size="sm"
@@ -337,60 +371,76 @@ export default function CampaignsTab({ clientId, toast, refreshKey, onChanged, s
                             <Button size="sm" variant="ghost" onClick={() => setEditingInboxId(null)}>Cancel</Button>
                           </>
                         ) : (
-                          !isSent &&
-                          item.decision === "pending" && (
-                            <>
-                              <Button
-                                size="sm"
-                                icon={Send}
-                                disabled={busy || sendingStopped}
-                                onClick={() =>
-                                  void run(
-                                    () => outboundApi.approveEmail(clientId, activeCamp.id, item.inbox_id),
-                                    "Approved & pushed to Instantly",
-                                  )
-                                }
-                              >
-                                Approve & send
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                icon={PenLine}
-                                onClick={() => {
-                                  setEditText(item.body);
-                                  setEditingInboxId(item.inbox_id);
-                                }}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={RefreshCw}
-                                onClick={() => {
-                                  setNoteText("");
-                                  setNoteOpenId(item.inbox_id);
-                                }}
-                              >
-                                Redraft
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={X}
-                                disabled={busy}
-                                onClick={() =>
-                                  void run(
-                                    () => outboundApi.rejectEmail(clientId, activeCamp.id, item.inbox_id, "Skipped by operator"),
-                                    "Draft skipped",
-                                  )
-                                }
-                              >
-                                Skip
-                              </Button>
-                            </>
-                          )
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={copiedId === item.inbox_id ? Check : Copy}
+                              onClick={() => void copyEmail(item)}
+                            >
+                              {copiedId === item.inbox_id ? "Copied" : "Copy email"}
+                            </Button>
+                            <a
+                              href={`mailto:${encodeURIComponent(item.contact_email)}?subject=${encodeURIComponent(item.subject)}&body=${encodeURIComponent(item.body)}`}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--gtm-hairline)] bg-[var(--gtm-glass)] px-3 text-xs font-medium text-[var(--gtm-ink)] transition hover:bg-[var(--gtm-glass-strong)]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              Open in Mail
+                            </a>
+                            {!isSent && item.decision === "pending" && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  icon={Send}
+                                  disabled={busy || sendingStopped}
+                                  onClick={() =>
+                                    void run(
+                                      () => outboundApi.approveEmail(clientId, activeCamp.id, item.inbox_id),
+                                      "Approved & pushed to Instantly",
+                                    )
+                                  }
+                                >
+                                  Approve & send
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  icon={PenLine}
+                                  onClick={() => {
+                                    setEditText(item.body);
+                                    setEditingInboxId(item.inbox_id);
+                                  }}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  icon={RefreshCw}
+                                  onClick={() => {
+                                    setNoteText("");
+                                    setNoteOpenId(item.inbox_id);
+                                  }}
+                                >
+                                  Redraft
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  icon={X}
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void run(
+                                      () => outboundApi.rejectEmail(clientId, activeCamp.id, item.inbox_id, "Skipped by operator"),
+                                      "Draft skipped",
+                                    )
+                                  }
+                                >
+                                  Skip
+                                </Button>
+                              </>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
