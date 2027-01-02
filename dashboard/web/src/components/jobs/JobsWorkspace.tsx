@@ -17,16 +17,17 @@ import {
 import FoundJobsTab from "./FoundJobsTab";
 import jobsApi, { type JobsOverview } from "./jobsApi";
 import MetricsTab from "./MetricsTab";
+import PlatformsTab from "./PlatformsTab";
 import ProfilesHealthTab from "./ProfilesHealthTab";
 import ProposalsTab from "./ProposalsTab";
 import { errorText, Notice } from "./shared";
 
-export type JobsTabId = "jobs" | "proposals" | "metrics" | "profiles";
+export type JobsTabId = "jobs" | "proposals" | "metrics" | "profiles" | "platforms";
 
 export interface JobsWorkspaceProps {
   /** Active client (entity) id, e.g. "humble_solutions". */
   clientId: string;
-  /** Optional tab to open first: jobs | proposals | metrics | profiles. */
+  /** Optional tab to open first: jobs | proposals | metrics | profiles | platforms. */
   initialTab?: JobsTabId;
 }
 
@@ -211,6 +212,7 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
     { id: "proposals", label: "Proposals & Manual Submit", count: b?.approve.count },
     { id: "metrics", label: "Metrics & Win Rates", count: Number(b?.send.count ?? 0) || undefined },
     { id: "profiles", label: "Platform Profiles & Monthly Health", count: overview?.open_tasks || undefined },
+    { id: "platforms", label: "Platform Support & Setup" },
   ];
 
   return (
@@ -276,6 +278,9 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
         )}
         {tab === "profiles" && (
           <ProfilesHealthTab clientId={clientId} toast={push} refreshKey={refreshKey} onChanged={refresh} />
+        )}
+        {tab === "platforms" && (
+          <PlatformsTab clientId={clientId} toast={push} refreshKey={refreshKey} onChanged={refresh} />
         )}
       </div>
 

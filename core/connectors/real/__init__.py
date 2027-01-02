@@ -8,6 +8,7 @@ from core.connectors.real.discovery import (
     UpworkRealConnector,
     WebSearchRealConnector,
 )
+from core.connectors.real.jobs_sources import JobBoardsRealConnector, UpworkApiRealConnector
 from core.connectors.real.outbound import (
     ApolloRealConnector,
     Crawl4AIWebsiteReader,
@@ -22,9 +23,11 @@ __all__ = [
     "FreelancerRealConnector",
     "GeMRealConnector",
     "InstantlyRealConnector",
+    "JobBoardsRealConnector",
     "PlacesRealConnector",
     "PostizRealConnector",
     "TelegramRealConnector",
+    "UpworkApiRealConnector",
     "UpworkRealConnector",
     "WebSearchRealConnector",
     "YouTubeRealConnector",

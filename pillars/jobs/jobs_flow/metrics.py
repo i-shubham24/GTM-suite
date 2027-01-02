@@ -60,6 +60,12 @@ def overview(db: Session, client_id: str) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         scan_level = "L2"
     fl = resolve_freelancer(db, cid)
+    from pillars.jobs.email_alerts import EMAIL_PLATFORMS
+    from pillars.jobs.jobs_flow.sources import connector_if_real
+
+    boards_real = connector_if_real(db, cid, "job_boards", "JobBoardsRealConnector") is not None
+    upwork_api_real = connector_if_real(db, cid, "upwork_api", "UpworkApiRealConnector") is not None
+    alert_names = ", ".join(spec.label for spec in EMAIL_PLATFORMS.values())
     runs = latest_runs(db, cid, limit=5)
     last_alert = next((r for r in runs if r["kind"] == "alerts"), None)
     settings = get_settings(db, cid)
@@ -77,8 +83,15 @@ def overview(db: Session, client_id: str) -> dict[str, Any]:
         },
         "sources": {
             "freelancer": {"mode": fl.mode, "detail": fl.detail},
-            "upwork_fiverr_alerts": {"mode": "gmail", "detail": "Read from Upwork / Fiverr alert emails by the Gmail ingest job.", "last_run": last_alert},
-            "job_boards": {"mode": "practice", "detail": "Practice samples, labelled 'Job board'."},
+            "upwork_fiverr_alerts": {"mode": "gmail", "detail": f"Read from {alert_names} alert emails by the Gmail ingest job.", "last_run": last_alert},
+            "job_boards": (
+                {"mode": "real", "detail": "Live Remotive and HN Who is hiring jobs, labelled 'Job board'."} if boards_real
+                else {"mode": "practice", "detail": "Practice samples, labelled 'Job board'. Switch 'Public job boards' to Real in Connections."}
+            ),
+            "upwork_api": (
+                {"mode": "real", "detail": "Upwork API job search (approved key)."} if upwork_api_real
+                else {"mode": "off", "detail": "Needs an approved Upwork API key; Upwork jobs come from alert emails until then."}
+            ),
         },
         "settings": settings,
         "open_tasks": len(tasks),

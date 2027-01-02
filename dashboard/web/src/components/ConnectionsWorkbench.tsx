@@ -85,6 +85,11 @@ export default function ConnectionsWorkbench({
                       Env: {item.requires_env_vars.join(", ")}
                     </p>
                   )}
+                  {(item.optional_env_vars ?? []).length > 0 && (
+                    <p className="mt-3 text-xs font-mono text-[var(--gtm-muted)]">
+                      Optional: {(item.optional_env_vars ?? []).join(", ")}
+                    </p>
+                  )}
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--gtm-hairline)] pt-4">
                     <Button

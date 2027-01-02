@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from jobs_helpers import CID, OTHER, alert_messages, scanned
+from jobs_helpers import CID, OTHER, UPWORK_FIVERR, alert_messages, scanned
 from sqlalchemy.orm import Session
 
 from core.db.models import FindRecord, OpportunityRecord
@@ -83,7 +83,7 @@ def test_scan_labels_platforms_honestly_dedupes_and_keeps_bad_fit_rejection(db: 
 def test_upwork_and_fiverr_alert_ingest_creates_finds_and_dedupes(db: Session) -> None:
     from pillars.jobs.jobs_flow.sources import ingest_alert_messages
 
-    out = ingest_alert_messages(db, CID, alert_messages(), prefer_real_ai=False)
+    out = ingest_alert_messages(db, CID, alert_messages(UPWORK_FIVERR), prefer_real_ai=False)
     db.commit()
     c = out["counts"]
     assert c["emails"] == 3 and c["job_emails"] == 2 and c["ignored_emails"] == 1
@@ -96,9 +96,9 @@ def test_upwork_and_fiverr_alert_ingest_creates_finds_and_dedupes(db: Session) -
     assert db.query(OpportunityRecord).filter_by(find_id=trap.id).one().score <= 3
     fv = next(f for f in finds.values() if f.platform == "fiverr")
     assert fv.raw_json["client_region"] == "Canada"
-    again = ingest_alert_messages(db, CID, alert_messages(), prefer_real_ai=False)
+    again = ingest_alert_messages(db, CID, alert_messages(UPWORK_FIVERR), prefer_real_ai=False)
     assert again["counts"]["new_finds"] == 0 and again["counts"]["duplicates"] == 4
-    assert ingest_alert_messages(db, OTHER, alert_messages()[:1], prefer_real_ai=False)["counts"]["new_finds"] == 3
+    assert ingest_alert_messages(db, OTHER, alert_messages(UPWORK_FIVERR)[:1], prefer_real_ai=False)["counts"]["new_finds"] == 3
 
 
 def test_paused_workflow_skips_scan(db: Session) -> None:

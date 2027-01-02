@@ -9,7 +9,9 @@ from pydantic import BaseModel
 
 
 class JobListing(BaseModel):
-    platform: Literal["upwork", "fiverr", "freelancer", "toptal", "job_board"]
+    platform: Literal[
+        "upwork", "fiverr", "freelancer", "toptal", "peopleperhour", "contra", "wellfound", "remotive", "hn", "job_board",
+    ]
     external_id: str
     title: str
     description: str

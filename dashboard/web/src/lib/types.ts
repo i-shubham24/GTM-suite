@@ -546,6 +546,8 @@ export interface ConnectionItem {
   health_status: "healthy" | "practice" | "missing_key" | "error";
   health_detail: string;
   requires_env_vars: string[];
+  /** Keys that add detail but are not needed to switch to Real (e.g. the Freelancer.com token). */
+  optional_env_vars?: string[];
   notes: string;
   has_saved_key: boolean;
   last_checked_at: string | null;

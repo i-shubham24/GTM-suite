@@ -65,12 +65,14 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
-from typing import Any, Literal
+from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 from pydantic import BaseModel, Field
 
-AlertKind = Literal["upwork_job_alert", "fiverr_brief", "fiverr_buyer_message", "not_a_job_alert"]
+# "upwork_job_alert" | "fiverr_brief" | "fiverr_buyer_message" | "<platform>_job_alert" | "not_a_job_alert".
+# A plain string so a platform added to ``EMAIL_PLATFORMS`` needs no type change.
+AlertKind = str
 
 TITLE_MAX = 200
 DESCRIPTION_MAX = 2000
@@ -101,6 +103,90 @@ _BODY_ALERT_SIGNAL = re.compile(
     r"job alert|saved search|new jobs?\b|jobs? (?:matching|for you)|recommended jobs?|\bbriefs?\b|buyer request",
     re.I,
 )
+
+@dataclass(frozen=True)
+class EmailPlatform:
+    """One platform whose job leads arrive by email. Add a platform = add one entry to ``EMAIL_PLATFORMS``.
+
+    ``link_patterns`` are matched against the path of a link to that platform's hosts; group 1 is the
+    job's stable id. Upwork and Fiverr keep their own link rules in ``classify_link`` (cipher ids,
+    Briefs vs buyer messages); the rest use these patterns.
+
+    !!! Patterns for PeoplePerHour, Contra and Wellfound were written from their public job-page URL shapes
+    without real alert emails. Validate on 10+ real emails each (see the module notes) before trusting them.
+    """
+
+    key: str
+    label: str
+    domains: tuple[str, ...]
+    channel_label: str
+    alert_subject: re.Pattern[str]
+    negative_subject: re.Pattern[str]
+    body_signal: re.Pattern[str]
+    link_patterns: tuple[re.Pattern[str], ...] = ()
+    canonical_host: str = ""
+    # job_type given to every job from this platform ("" = read it from the email text).
+    default_job_type: str = "contract"
+
+
+_GENERIC_NEGATIVE = (
+    r"payment|invoice|receipt|withdraw|password|security|verify|verification|sign[- ]?in|log[- ]?in|"
+    r"new message|sent you a message|message from|review|feedback|tax|dispute|welcome to"
+)
+
+EMAIL_PLATFORMS: dict[str, EmailPlatform] = {
+    "upwork": EmailPlatform(
+        key="upwork", label="Upwork", domains=("upwork.com",), channel_label="Upwork saved-search alert (email)",
+        alert_subject=_UPWORK_ALERT_SUBJECT, negative_subject=_UPWORK_NEGATIVE_SUBJECT, body_signal=_BODY_ALERT_SIGNAL,
+        canonical_host="www.upwork.com",
+    ),
+    "fiverr": EmailPlatform(
+        key="fiverr", label="Fiverr", domains=("fiverr.com",), channel_label="Fiverr Brief (email)",
+        alert_subject=_FIVERR_BRIEF_SUBJECT, negative_subject=_FIVERR_NEGATIVE_SUBJECT,
+        body_signal=re.compile(r"\bbriefs?\b|buyer request", re.I), canonical_host="www.fiverr.com",
+    ),
+    "peopleperhour": EmailPlatform(
+        key="peopleperhour", label="PeoplePerHour", domains=("peopleperhour.com",),
+        channel_label="PeoplePerHour project alert (email)",
+        alert_subject=re.compile(r"new (?:jobs?|projects?)|projects? (?:matching|for you|you might like)|job alert|project alert|recommended (?:jobs?|projects?)|jobs? for you", re.I),
+        negative_subject=re.compile(_GENERIC_NEGATIVE + r"|proposal (?:accepted|declined|viewed)|awarded|workstream|offer\b|hourlie", re.I),
+        body_signal=re.compile(r"new (?:jobs?|projects?)|projects? (?:matching|for you)|job alert|project alert|send (?:a )?proposal", re.I),
+        link_patterns=(
+            re.compile(r"/freelance-jobs/(?:[^/]+/)*[^/]*?-(\d{5,})/?$", re.I),
+            re.compile(r"/(?:jobs?|projects?)/(\d{5,})(?:[/-]|$)", re.I),
+        ),
+        canonical_host="www.peopleperhour.com",
+    ),
+    "contra": EmailPlatform(
+        key="contra", label="Contra", domains=("contra.com",), channel_label="Contra opportunity (email)",
+        alert_subject=re.compile(r"opportunit|new (?:jobs?|projects?|gigs?)|matches? for you|recommended (?:jobs?|projects?)|clients? (?:looking|hiring)", re.I),
+        negative_subject=re.compile(_GENERIC_NEGATIVE + r"|paid\b|contract|proposal (?:accepted|declined|viewed)|invited you", re.I),
+        body_signal=re.compile(r"opportunit|new (?:jobs?|projects?)|matches? for you", re.I),
+        link_patterns=(re.compile(r"/opportunit(?:y|ies)/([A-Za-z0-9_]{6,})", re.I),),
+        canonical_host="contra.com",
+    ),
+    "wellfound": EmailPlatform(
+        key="wellfound", label="Wellfound", domains=("wellfound.com", "angel.co"), channel_label="Wellfound job alert (email)",
+        alert_subject=re.compile(r"new (?:jobs?|roles?)|(?:jobs?|roles?) (?:for you|matching|you might like)|job alert|recommended (?:jobs?|roles?)|startups? (?:hiring|are hiring|looking)", re.I),
+        negative_subject=re.compile(_GENERIC_NEGATIVE + r"|application|applied|interview|offer\b|intro request", re.I),
+        body_signal=re.compile(r"new (?:jobs?|roles?)|jobs? (?:for you|matching)|job alert|is hiring", re.I),
+        link_patterns=(re.compile(r"/jobs/(\d{4,})(?:[/-]|$)", re.I),),
+        canonical_host="wellfound.com",
+        default_job_type="",  # a job board: many roles are full-time; read it from the email
+    ),
+}
+
+# Platforms the generic (table-driven) link and subject rules handle.
+_TABLE_PLATFORMS = tuple(k for k in EMAIL_PLATFORMS if k not in ("upwork", "fiverr"))
+
+
+def _host_platform(host: str) -> str | None:
+    host = (host or "").lower()
+    for key, spec in EMAIL_PLATFORMS.items():
+        if any(host == d or host.endswith("." + d) for d in spec.domains):
+            return key
+    return None
+
 
 # ---------------------------------------------------------------------------
 # Line patterns
@@ -149,15 +235,15 @@ _META_LINE_RE = re.compile("|".join(f"(?:{p})" for p in _META_LINE_PATTERNS), re
 
 _GENERIC_LINK_TEXT = re.compile(
     r"^(?:(?:view|see|apply|open|read|check|reply|respond)"
-    r"(?:\s+(?:the|this|job|brief|request|details|message|it|now|more|all|offer|proposal|post(?:ing)?|on upwork|on fiverr|&\s*apply))*"
-    r"|apply now|submit (?:a |an )?(?:proposal|offer)|send (?:an )?offer|learn more|click here|more|details|here|link"
+    r"(?:\s+(?:the|this|job|brief|request|project|opportunity|role|details|message|it|now|more|all|offer|proposal|post(?:ing)?|on upwork|on fiverr|on peopleperhour|on contra|on wellfound|&\s*apply))*"
+    r"|apply now|submit (?:a |an )?(?:proposal|offer)|send (?:an? )?(?:offer|proposal)|learn more|click here|more|details|here|link"
     r"|see more jobs|view all(?: jobs| briefs)?|see all(?: jobs| briefs)?)\s*[›»>→]*$",
     re.I,
 )
 _HEADER_LINE_RE = re.compile(
     r"^(?:hi|hello|hey|dear)\b|\b(?:new|recent|latest|recommended)\b.{0,40}\bjobs?\b|\bjob alert|saved search|"
     r"\bmatch(?:es|ing)?\b.{0,30}\b(?:search|gig|profile|skills)\b|^here (?:are|is)\b|\bbriefs?\b.{0,30}\b(?:for you|match|new)\b|"
-    r"^we found\b|^(?:upwork|fiverr)$|^\d+\s+new\b",
+    r"^we found\b|^(?:upwork|fiverr|peopleperhour|contra|wellfound)$|^\d+\s+new\b",
     re.I,
 )
 _FOOTER_RE = re.compile(
@@ -195,7 +281,6 @@ _TRACKING_PARAMS = {
 _KEEP_PARAMS = {"id", "brief_id", "briefid", "request_id", "requestid"}
 _REDIRECT_PARAMS = ("url", "u", "q", "target", "redirect", "redirect_url", "redirect_uri", "dest", "destination", "link", "to", "r")
 _EMBEDDED_URL_RE = re.compile(r"/(https?(?::|%3A)(?://|%2F%2F)[^/]+)", re.I)
-_PLATFORM_HOSTS = {"upwork.com", "www.upwork.com", "fiverr.com", "www.fiverr.com"}
 _UPWORK_CIPHER_RE = re.compile(r"(~0[0-9a-z]{8,24})", re.I)
 _URL_IN_TEXT_RE = re.compile(r"<?(https?://[^\s<>\"')\]]+)>?")
 
@@ -206,7 +291,7 @@ _URL_IN_TEXT_RE = re.compile(r"<?(https?://[^\s<>\"')\]]+)>?")
 
 
 class ParsedAlert(BaseModel):
-    platform: Literal["upwork", "fiverr"] | None = None
+    platform: str | None = None  # a key of EMAIL_PLATFORMS
     kind: AlertKind = "not_a_job_alert"
     jobs: list[dict[str, Any]] = Field(default_factory=list)
     strategy: str = "none"  # html_links | text_links | text_blocks | none
@@ -225,7 +310,7 @@ def unwrap_url(url: str, _depth: int = 0) -> str:
         return candidate
     parts = urlsplit(candidate)
     host = (parts.hostname or "").lower()
-    if host in _PLATFORM_HOSTS:
+    if _host_platform(host) is not None:
         return candidate
     for key, value in parse_qsl(parts.query, keep_blank_values=False):
         if key.lower() in _REDIRECT_PARAMS and value.lower().startswith(("http://", "https://")):
@@ -288,6 +373,14 @@ def classify_link(url: str) -> JobLink | None:
             return None
         canonical = urlunsplit(("https", "www.fiverr.com", lowered, urlencode(sorted(params)), ""))
         return JobLink("fiverr", kind, canonical, canonical)
+    platform = _host_platform(host)
+    if platform in _TABLE_PLATFORMS:
+        spec = EMAIL_PLATFORMS[platform]
+        for pattern in spec.link_patterns:
+            match = pattern.search(path)
+            if match:
+                canonical = urlunsplit(("https", spec.canonical_host or host, path.rstrip("/"), "", ""))
+                return JobLink(platform, "job", f"{platform}:{match.group(1).lower()}", canonical)
     return None
 
 
@@ -752,24 +845,29 @@ def _domain_of(from_addr: str) -> str:
     return match.group(1).lower() if match else ""
 
 
-def detect_platform(from_addr: str, subject: str, text_body: str, html_body: str) -> Literal["upwork", "fiverr"] | None:
-    domain = _domain_of(from_addr)
-    if domain == "upwork.com" or domain.endswith(".upwork.com"):
-        return "upwork"
-    if domain == "fiverr.com" or domain.endswith(".fiverr.com"):
-        return "fiverr"
-    # Forwarded alerts: decide by which platform's job links or forwarded sender headers appear.
+def detect_platform(from_addr: str, subject: str, text_body: str, html_body: str) -> str | None:
+    """Which ``EMAIL_PLATFORMS`` key sent this email (directly or forwarded), or ``None``."""
+    platform = _host_platform(_domain_of(from_addr))
+    if platform is not None:
+        return platform
+    # Forwarded alerts: decide by which platform's job links appear most, then by forwarded sender headers.
     blob = f"{text_body}\n{html_body}"
-    upwork_hits = len(re.findall(r"upwork\.com/(?:jobs|freelance-jobs)", blob, re.I))
-    fiverr_hits = len(re.findall(r"fiverr\.com/[^\s\"'<>]*(?:brief|request|inbox|conversations)", blob, re.I))
-    if upwork_hits and upwork_hits >= fiverr_hits:
-        return "upwork"
-    if fiverr_hits:
-        return "fiverr"
-    if re.search(r"From:\s*[^\n]*@(?:[a-z0-9.-]*\.)?upwork\.com", blob, re.I):
-        return "upwork"
-    if re.search(r"From:\s*[^\n]*@(?:[a-z0-9.-]*\.)?fiverr\.com", blob, re.I):
-        return "fiverr"
+    hits: dict[str, int] = {
+        "upwork": len(re.findall(r"upwork\.com/(?:jobs|freelance-jobs)", blob, re.I)),
+        "fiverr": len(re.findall(r"fiverr\.com/[^\s\"'<>]*(?:brief|request|inbox|conversations)", blob, re.I)),
+    }
+    hits.update({key: 0 for key in _TABLE_PLATFORMS})
+    for url in _URL_IN_TEXT_RE.findall(blob):
+        link = classify_link(url)
+        if link is not None and link.platform in _TABLE_PLATFORMS:
+            hits[link.platform] += 1
+    best = max(hits, key=lambda k: hits[k])  # dict order breaks ties: Upwork first, as before
+    if hits[best]:
+        return best
+    for key, spec in EMAIL_PLATFORMS.items():
+        domains = "|".join(re.escape(d) for d in spec.domains)
+        if re.search(rf"From:\s*[^\n]*@(?:[a-z0-9.-]*\.)?(?:{domains})", blob, re.I):
+            return key
     return None
 
 
@@ -798,14 +896,42 @@ def classify_email(platform: str | None, subject: str, body_text: str) -> tuple[
         if re.search(r"\bbriefs?\b|buyer request", body_text[:3000], re.I):
             return "fiverr_brief", 0.9, []
         return "fiverr_brief", 0.6, ["Unrecognised Fiverr email wording; treated as a Brief only if Brief links are found."]
+    spec = EMAIL_PLATFORMS.get(platform or "")
+    if spec is not None:
+        kind = f"{spec.key}_job_alert"
+        if spec.alert_subject.search(subj):
+            return kind, 1.0, []
+        if spec.negative_subject.search(subj):
+            return "not_a_job_alert", 0.0, []
+        if spec.body_signal.search(body_text[:3000]):
+            return kind, 0.9, []
+        return kind, 0.6, [f"Unrecognised {spec.label} email wording; treated as a job alert only if job links are found."]
     return "not_a_job_alert", 0.0, []
 
 
 _CHANNEL_LABELS = {
-    "upwork_job_alert": "Upwork saved-search alert (email)",
+    **{f"{k}_job_alert": spec.channel_label for k, spec in EMAIL_PLATFORMS.items() if k != "fiverr"},
     "fiverr_brief": "Fiverr Brief (email)",
     "fiverr_buyer_message": "Fiverr buyer message (email)",
 }
+
+_JOB_TYPE_RES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("contract", re.compile(r"\b(?:contract(?:or)?|freelance|fixed[- ]term|project[- ]based)\b", re.I)),
+    ("full_time", re.compile(r"\bfull[- ]time\b|\bpermanent\b", re.I)),
+    ("part_time", re.compile(r"\bpart[- ]time\b", re.I)),
+    ("internship", re.compile(r"\binternship\b", re.I)),
+)
+
+
+def extract_job_type(block: str, platform: str) -> str:
+    """Job type for scoring: the platform's fixed type, else the first type named in the job's text."""
+    spec = EMAIL_PLATFORMS.get(platform)
+    if spec is not None and spec.default_job_type:
+        return spec.default_job_type
+    for job_type, pattern in _JOB_TYPE_RES:
+        if pattern.search(block):
+            return job_type
+    return ""
 
 
 def _job_dict(
@@ -848,6 +974,7 @@ def _job_dict(
         "budget_max": budget["budget_max"],
         "budget_currency": budget["budget_currency"],
         "skills": extract_skills(lines),
+        "job_type": extract_job_type(block, platform),
         "alert_kind": "buyer_message" if kind == "fiverr_buyer_message" else "job",
         "parse_strategy": strategy,
         "parse_confidence": round(max(0.05, min(1.0, confidence)), 2),

@@ -13,9 +13,11 @@ from core.connectors.real import (
     FreelancerRealConnector,
     GeMRealConnector,
     InstantlyRealConnector,
+    JobBoardsRealConnector,
     PlacesRealConnector,
     PostizRealConnector,
     TelegramRealConnector,
+    UpworkApiRealConnector,
     UpworkRealConnector,
     WebSearchRealConnector,
     YouTubeRealConnector,
@@ -60,6 +62,10 @@ def resolve_connector(db: Session, client_id: str, service: str) -> BaseConnecto
             gmail_label=_resolve_secret("UPWORK_ALERT_GMAIL_LABEL", cfg),
             gmail_token=_resolve_secret("GMAIL_ACCESS_TOKEN", cfg),
         )
+    if service == "upwork_api":
+        return UpworkApiRealConnector(_resolve_secret("UPWORK_API_ACCESS_TOKEN", cfg))
+    if service == "job_boards":
+        return JobBoardsRealConnector()
     if service == "search_api":
         return WebSearchRealConnector(
             brave_key=_resolve_secret("BRAVE_SEARCH_API_KEY", cfg),

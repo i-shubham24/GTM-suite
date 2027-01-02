@@ -1,11 +1,17 @@
-"""Job sources: Freelancer.com API, Upwork / Fiverr alert emails (Gmail), and job boards (labelled honestly).
+"""Job sources: Freelancer.com API, the Upwork API, public job boards, and alert emails (Gmail).
 
-* Freelancer: real only when the ``freelancer`` connection is real AND passed a live check; else practice fixtures.
-  We call the project search here (not ``FreelancerRealConnector.fetch``) because scoring needs the budget,
-  job type and client details that the connector drops. Mode still comes from ``resolve_connector``.
-* Upwork / Fiverr: no scraping. ``ingest_alert_messages(db, client_id, messages)`` takes Gmail message dicts
-  (wired by the Gmail ingest job) and parses them with ``pillars.jobs.email_alerts``.
-* Job boards: practice fixtures only in this package; every item says "Job board", never "Upwork".
+Scanned sources are listed in ``SCAN_SOURCES``; each is switched on or off in Jobs settings (``sources``)
+and is Real only when its Connections row is Real AND passed a live check, else it uses practice samples.
+
+* Freelancer: project search works without a token (public search, no client details); with
+  ``FREELANCER_OAUTH_TOKEN`` it adds client country, payment status and hire history. We call the search
+  here (not ``FreelancerRealConnector.fetch``) because scoring needs the budget, job type and client details.
+* Upwork API: only with an approved key (``upwork_api`` connection); otherwise Upwork comes from alert emails.
+* Job boards (Remotive, HN "Who is hiring"): free public feeds; every item says "Job board", never "Upwork".
+  With ``job_board_contract_only`` (default on) full-time and internship roles are dropped before scoring.
+* Alert emails (Upwork, Fiverr, PeoplePerHour, Contra, Wellfound): no scraping.
+  ``ingest_alert_messages(db, client_id, messages)`` takes Gmail message dicts (wired by the Gmail ingest
+  job) and parses them with ``pillars.jobs.email_alerts``.
 * Dedupe by (platform, external_id) through ``WorkflowEngine.ingest_find``.
 """
 
@@ -13,6 +19,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -59,9 +66,13 @@ def resolve_freelancer(db: Session, client_id: str) -> FreelancerBackend:
         from core.connectors.real import FreelancerRealConnector
 
         conn = resolve_connector(db, client_id, "freelancer")
-        if isinstance(conn, FreelancerRealConnector) and conn.token:
-            return FreelancerBackend(mode="real", token=conn.token, detail="Freelancer.com API (live)")
-        return FreelancerBackend(mode="practice", detail="Freelancer.com not connected; using recorded practice jobs.")
+        if isinstance(conn, FreelancerRealConnector):
+            if conn.token:
+                return FreelancerBackend(mode="real", token=conn.token, detail="Freelancer.com API (live)")
+            return FreelancerBackend(
+                mode="real", detail="Freelancer.com public search (live). Add a token to see client country, payment status and hires.",
+            )
+        return FreelancerBackend(mode="practice", detail="Freelancer.com is in Practice; using recorded practice jobs. Switch it to Real in Connections (no token needed).")
     except Exception as exc:  # noqa: BLE001
         return FreelancerBackend(mode="practice", detail=f"Freelancer check failed ({str(exc)[:80]}); using practice jobs.")
 
@@ -94,7 +105,7 @@ def default_queries(client_id: str) -> list[str]:
 
 
 def _freelancer_live(backend: FreelancerBackend, query: str, limit: int) -> list[dict[str, Any]]:
-    headers = {"freelancer-oauth-v1": backend.token}
+    headers = {"freelancer-oauth-v1": backend.token} if backend.token else {}
     params = {
         "query": query, "limit": min(50, limit), "compact": "true", "full_description": "true", "job_details": "true",
         "user_details": "true", "user_country_details": "true", "user_status": "true", "user_employer_reputation": "true",
@@ -143,7 +154,7 @@ def fetch_freelancer(db: Session, client_id: str) -> tuple[list[dict[str, Any]],
     queries = list(settings.get("freelancer_queries") or []) or default_queries(client_id)
     limit = int(settings.get("freelancer_limit", 20))
     jobs: list[dict[str, Any]] = []
-    warnings: list[str] = []
+    warnings: list[str] = [] if backend.token else [backend.detail]
     for q in queries:
         try:
             jobs.extend(_freelancer_live(backend, q, limit))
@@ -152,9 +163,81 @@ def fetch_freelancer(db: Session, client_id: str) -> tuple[list[dict[str, Any]],
     return jobs, "real", warnings
 
 
-def fetch_job_boards(client_id: str) -> tuple[list[dict[str, Any]], str, list[str]]:
-    rows = _load_fixture_jobs(client_id, ("job_board",))
-    return rows, "practice", ["Job boards: practice samples. Many board posts are full-time roles; they are filtered as traps."]
+def connector_if_real(db: Session, client_id: str, service: str, cls_name: str) -> Any:
+    """The Real connector when this service is Real and passed its live check, else ``None``."""
+    try:
+        from core.connectors import real as real_mod
+        from core.connectors.factory import resolve_connector
+
+        conn = resolve_connector(db, client_id, service)
+        return conn if isinstance(conn, getattr(real_mod, cls_name)) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def fetch_job_boards(db: Session, client_id: str) -> tuple[list[dict[str, Any]], str, list[str]]:
+    """Remotive + HN "Who is hiring" when the ``job_boards`` connection is Real; practice samples otherwise."""
+    from pillars.jobs.jobs_flow import feeds
+
+    if connector_if_real(db, client_id, "job_boards", "JobBoardsRealConnector") is None:
+        rows = _load_fixture_jobs(client_id, ("job_board",))
+        return rows, "practice", ["Job boards: practice samples. Switch 'Public job boards' to Real in Connections for live Remotive and HN jobs (no account needed)."]
+    settings = get_settings(db, client_id)
+    queries = list(settings.get("freelancer_queries") or []) or default_queries(client_id)
+    limit = int(settings.get("job_board_limit", 30))
+    contract_only = bool(settings.get("job_board_contract_only", True))
+    jobs: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    fetchers: list[tuple[str, Callable[..., list[dict[str, Any]]]]] = [("Remotive", feeds.fetch_remotive_live), ("HN Who is hiring", feeds.fetch_hn_live)]
+    for name, fn in fetchers:
+        try:
+            jobs.extend(fn(queries, limit))
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"{name} failed: {str(exc)[:120]}")
+    if contract_only:
+        kept = [j for j in jobs if str(j.get("job_type") or "") in feeds.TAKEABLE_TYPES]
+        dropped = len(jobs) - len(kept)
+        if dropped:
+            warnings.append(f"Job boards: {dropped} full-time or internship roles left out (contract-only is on in Jobs settings).")
+        jobs = kept
+    return jobs, "real", warnings
+
+
+def fetch_upwork_api(db: Session, client_id: str) -> tuple[list[dict[str, Any]], str, list[str]]:
+    """Upwork job search through the approved API. Off (no practice samples) until the key is approved and live."""
+    from pillars.jobs.jobs_flow import feeds
+
+    conn = connector_if_real(db, client_id, "upwork_api", "UpworkApiRealConnector")
+    if conn is None or not getattr(conn, "token", ""):
+        return [], "off", []
+    settings = get_settings(db, client_id)
+    queries = list(settings.get("upwork_queries") or settings.get("freelancer_queries") or []) or default_queries(client_id)
+    limit = int(settings.get("upwork_limit", 20))
+    jobs: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    for q in queries:
+        try:
+            jobs.extend(feeds.fetch_upwork_api_live(conn.token, q, limit))
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"Upwork API search failed for '{q}': {str(exc)[:160]}")
+    return jobs, "real", warnings
+
+
+@dataclass(frozen=True)
+class ScanSource:
+    """A job source the 30-minute scan pulls from. Add a source = add one entry to ``SCAN_SOURCES``."""
+
+    key: str  # Jobs settings ``sources`` key
+    counts_key: str  # run counts: ``<counts_key>_mode`` and ``<counts_key>_found``
+    label: str
+    fetch: Callable[[Session, str], tuple[list[dict[str, Any]], str, list[str]]]
+
+
+SCAN_SOURCES: tuple[ScanSource, ...] = (
+    ScanSource("freelancer", "freelancer", "Freelancer.com", lambda db, cid: fetch_freelancer(db, cid)),
+    ScanSource("job_boards", "job_board", "Job boards (Remotive, HN)", lambda db, cid: fetch_job_boards(db, cid)),
+    ScanSource("upwork_api", "upwork_api", "Upwork API", lambda db, cid: fetch_upwork_api(db, cid)),
+)
 
 
 # ---------------------------------------------------------------- ingest + score
@@ -213,6 +296,7 @@ def ingest_jobs(
             "skills": job.get("skills", []),
             "posted_at": job.get("posted_at"),
             "alert_kind": job.get("alert_kind", ""),
+            "bid_count": job.get("bid_count"),
             "parse_confidence": job.get("parse_confidence"),
             "parse_warnings": job.get("warnings", []),
             "gmail_message_id": job.get("gmail_message_id", ""),
@@ -288,35 +372,48 @@ def run_job_scan(
     trigger: str = "button",
     include_freelancer: bool = True,
     include_job_boards: bool = True,
+    sources: list[str] | None = None,
     prefer_real_ai: bool = True,
     auto_draft: bool = True,
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """Scheduler entry point (every 30 min): Freelancer + job boards -> dedupe -> score -> draft."""
+    """Scheduler entry point (every 30 min): every switched-on ``SCAN_SOURCES`` entry -> dedupe -> score -> draft.
+
+    ``sources`` limits the run to those keys; ``include_freelancer`` / ``include_job_boards`` are kept for
+    older callers. A source switched off in Jobs settings is skipped and reported as ``off``.
+    """
     cid = require_client_id(client_id)
     cur = as_utc(now) or utcnow()
     started = time.perf_counter()
-    counts: dict[str, Any] = {"freelancer_mode": "off", "job_board_mode": "off"}
+    counts: dict[str, Any] = {f"{src.counts_key}_mode": "off" for src in SCAN_SOURCES}
     warnings: list[str] = []
     if _paused(db, cid):
         warnings.append("Jobs is paused. Resume it to scan again.")
         return _finish(db, cid, SCAN_RUN, trigger, counts, warnings, "skipped", "Paused; nothing scanned.", started, cur)
+    enabled = dict(get_settings(db, cid).get("sources") or {})
+    wanted = set(sources) if sources is not None else {src.key for src in SCAN_SOURCES}
+    if not include_freelancer:
+        wanted.discard("freelancer")
+    if not include_job_boards:
+        wanted.discard("job_boards")
     jobs: list[dict[str, Any]] = []
-    if include_freelancer:
-        fl, mode, w = fetch_freelancer(db, cid)
-        counts["freelancer_mode"] = mode
-        counts["freelancer_found"] = len(fl)
-        jobs += fl
-        warnings += w
-    if include_job_boards:
-        jb, mode, w = fetch_job_boards(cid)
-        counts["job_board_mode"] = mode
-        counts["job_board_found"] = len(jb)
-        jobs += jb
+    for src in SCAN_SOURCES:
+        if src.key not in wanted or not enabled.get(src.key, True):
+            continue
+        found, mode, w = src.fetch(db, cid)
+        counts[f"{src.counts_key}_mode"] = mode
+        counts[f"{src.counts_key}_found"] = len(found)
+        jobs += found
         warnings += w
     ingest_jobs(db, cid, jobs, prefer_real_ai=prefer_real_ai, auto_draft=auto_draft, counts=counts, warnings=warnings)
     summary = f"{counts['new_finds']} new jobs, {counts['qualified']} good fits (score 7+), {counts['traps']} traps filtered, {counts['drafted']} proposals drafted."
     return _finish(db, cid, SCAN_RUN, trigger, counts, warnings, "completed", summary, started, cur)
+
+
+def _alert_counts() -> dict[str, Any]:
+    from pillars.jobs.email_alerts import EMAIL_PLATFORMS
+
+    return {"emails": 0, "job_emails": 0, "ignored_emails": 0, "parsed_jobs": 0, **{k: 0 for k in EMAIL_PLATFORMS}}
 
 
 def ingest_alert_messages(
@@ -339,7 +436,7 @@ def ingest_alert_messages(
     cid = require_client_id(client_id)
     cur = utcnow()
     started = time.perf_counter()
-    counts: dict[str, Any] = {"emails": 0, "job_emails": 0, "ignored_emails": 0, "parsed_jobs": 0, "upwork": 0, "fiverr": 0}
+    counts: dict[str, Any] = _alert_counts()
     warnings: list[str] = []
     if _paused(db, cid):
         warnings.append("Jobs is paused. Alert emails were not read.")
@@ -386,7 +483,8 @@ def ingest_alert_messages(
                 "origin": origin,
                 "source": f"{job['platform']}_alert_email",
                 "gmail_message_id": str(data.get("id", "")),
-                "job_type": "contract",
+                # Marketplaces are contract work; job boards (Wellfound) say their type in the email, or leave it blank.
+                "job_type": job.get("job_type", "contract"),
             })
     ingest_jobs(db, cid, jobs, prefer_real_ai=prefer_real_ai, auto_draft=auto_draft, counts=counts, warnings=warnings)
     summary = f"{counts['emails']} emails read, {counts['parsed_jobs']} jobs found, {counts['new_finds']} new, {counts['qualified']} good fits."
@@ -413,7 +511,7 @@ def ingest_pending_gmail_alerts(
     cid = require_client_id(client_id)
     cur = utcnow()
     started = time.perf_counter()
-    counts: dict[str, Any] = {"emails": 0, "job_emails": 0, "ignored_emails": 0, "parsed_jobs": 0, "upwork": 0, "fiverr": 0}
+    counts: dict[str, Any] = _alert_counts()
     warnings: list[str] = []
     if _paused(db, cid):
         warnings.append("Jobs is paused. Buffered alerts were not ingested.")
@@ -430,7 +528,7 @@ def ingest_pending_gmail_alerts(
             "origin": job.get("origin") or "live",
             "source": job.get("source") or f"{plat}_alert_email",
             "gmail_message_id": str(job.get("source_message_id") or job.get("gmail_message_id") or ""),
-            "job_type": "contract",
+            "job_type": job.get("job_type", "contract"),
         })
     ingest_jobs(db, cid, jobs, prefer_real_ai=prefer_real_ai, auto_draft=auto_draft, counts=counts, warnings=warnings)
     summary = f"{counts['parsed_jobs']} buffered alert jobs checked, {counts['new_finds']} new, {counts['qualified']} good fits."

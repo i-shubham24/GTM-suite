@@ -13,8 +13,15 @@ OTHER = "assignxperts"
 ALERTS = Path(__file__).resolve().parents[2] / "pillars" / "jobs" / "jobs_flow" / "fixtures" / "practice_alert_emails.json"
 
 
-def alert_messages() -> list[dict[str, Any]]:
-    return json.loads(ALERTS.read_text(encoding="utf-8"))["messages"]
+def alert_messages(platforms: tuple[str, ...] | None = None) -> list[dict[str, Any]]:
+    """Practice alert emails; ``platforms`` keeps only those whose id is ``practice-<platform>-N``."""
+    msgs = json.loads(ALERTS.read_text(encoding="utf-8"))["messages"]
+    if platforms is None:
+        return msgs
+    return [m for m in msgs if m["id"].split("-")[1] in platforms]
+
+
+UPWORK_FIVERR = ("upwork", "fiverr")
 
 
 def scanned(db: Session, cid: str = CID) -> dict[str, Any]:

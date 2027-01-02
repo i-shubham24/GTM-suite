@@ -13,12 +13,59 @@ export interface BoardStep {
   [extra: string]: unknown;
 }
 
+export type ScanSourceKey = "freelancer" | "job_boards" | "upwork_api";
+
 export interface JobsSettings {
   min_score: number;
   freelancer_queries: string[];
   freelancer_limit: number;
   max_drafts_per_run: number;
   target_regions: string[];
+  /** Scan sources switched on. Each still needs its connection set to Real to go live. */
+  sources: Record<ScanSourceKey, boolean>;
+  upwork_queries: string[];
+  job_board_limit: number;
+  job_board_contract_only: boolean;
+}
+
+export type PlatformStatus = "live" | "ready" | "practice" | "needs_setup" | "off";
+
+export interface PlatformJobSource {
+  via: "api" | "public_feed" | "email_alert" | "none";
+  connection: string;
+  scan_source: string;
+  needs_account: boolean;
+  detail: string;
+  state: PlatformStatus | "none";
+  missing: string[];
+}
+
+export interface PlatformInfo {
+  key: string;
+  label: string;
+  group: "marketplace" | "job_board" | "talent_network" | "directory";
+  status: PlatformStatus;
+  status_label: string;
+  sources: PlatformJobSource[];
+  needs_account: boolean;
+  live_jobs_recent: number;
+  has_sample_jobs: boolean;
+  last_live_job_at: string | null;
+  profile: { key: string; status: string } | null;
+  can: string;
+  cannot: string;
+  alternative: string;
+  setup: string[];
+  next_steps: string[];
+  notes: string[];
+  signup_url: string;
+}
+
+export interface PlatformsOverview {
+  platforms: PlatformInfo[];
+  totals: Partial<Record<PlatformStatus, number>>;
+  live_window_days: number;
+  status_labels: Record<PlatformStatus, string>;
 }
 
 export interface JobsRun {
@@ -42,6 +89,7 @@ export interface JobsOverview {
     freelancer: { mode: "real" | "practice"; detail: string };
     upwork_fiverr_alerts: { mode: string; detail: string; last_run: JobsRun | null };
     job_boards: { mode: string; detail: string };
+    upwork_api?: { mode: string; detail: string };
   };
   settings: JobsSettings;
   open_tasks: number;
@@ -318,11 +366,23 @@ export const jobsApi = {
   getSettings: (clientId: string) => request<JobsSettings>(withClient("/settings", clientId)),
   updateSettings: (
     clientId: string,
-    body: Partial<{ min_score: number; freelancer_queries: string[] | string; max_drafts_per_run: number; target_regions: string[] | string }>,
+    body: Partial<{
+      min_score: number;
+      freelancer_queries: string[] | string;
+      max_drafts_per_run: number;
+      target_regions: string[] | string;
+      sources: Partial<Record<ScanSourceKey, boolean>>;
+      upwork_queries: string[] | string;
+      job_board_limit: number;
+      job_board_contract_only: boolean;
+    }>,
   ) => put<JobsSettings>("/settings", clientId, body),
+  platforms: (clientId: string) => request<PlatformsOverview>(withClient("/platforms", clientId)),
 
-  scan: (clientId: string, opts: { include_freelancer?: boolean; include_job_boards?: boolean } = {}) =>
-    post<JobsRun>("/scan", clientId, opts),
+  scan: (
+    clientId: string,
+    opts: { include_freelancer?: boolean; include_job_boards?: boolean; sources?: ScanSourceKey[] } = {},
+  ) => post<JobsRun>("/scan", clientId, opts),
   ingestAlerts: (clientId: string, body: { messages?: Record<string, unknown>[]; raw_emls?: string[] }) =>
     post<JobsRun>("/alerts/ingest", clientId, body),
   practiceAlerts: (clientId: string) => post<JobsRun>("/alerts/practice", clientId),

@@ -92,6 +92,38 @@ PLATFORM_SPECS: dict[str, dict[str, Any]] = {
         ],
         "health": ["Hours and categories correct", "1 post this month", "New reviews answered", "Photos added this quarter"],
     },
+    "peopleperhour": {
+        "label": "PeoplePerHour", "edit_url": "https://www.peopleperhour.com/dashboard",
+        "fields": [
+            {"key": "headline", "label": "Profile headline", "kind": "text", "limit": 60},
+            {"key": "about", "label": "About", "kind": "text", "limit": 2000},
+            {"key": "skills", "label": "Skills", "kind": "tags", "limit": 10, "item_limit": 40},
+            {"key": "offer_title", "label": "Fixed-price offer title", "kind": "text", "limit": 100},
+            {"key": "offer_description", "label": "Fixed-price offer description", "kind": "text", "limit": 1500},
+        ],
+        "health": ["Profile approved by PeoplePerHour", "Portfolio has 3+ items", "A fixed-price offer is live", "Project alerts on and landing in Gmail"],
+        "limit_note": "PeoplePerHour limits are our estimate (not yet checked on the site); re-check when the account is made.",
+    },
+    "contra": {
+        "label": "Contra", "edit_url": "https://contra.com/",
+        "fields": [
+            {"key": "headline", "label": "Headline", "kind": "text", "limit": 80},
+            {"key": "bio", "label": "Bio", "kind": "text", "limit": 600},
+            {"key": "services", "label": "Services", "kind": "tags", "limit": 10, "item_limit": 40},
+        ],
+        "health": ["Profile has 3+ projects", "At least one service with a starting price", "Opportunity emails on and landing in Gmail"],
+        "limit_note": "Contra limits are our estimate (not yet checked on the site); re-check when the account is made.",
+    },
+    "designrush": {
+        "label": "DesignRush", "edit_url": "https://www.designrush.com/",
+        "fields": [
+            {"key": "tagline", "label": "Tagline", "kind": "text", "limit": 60},
+            {"key": "description", "label": "Agency description", "kind": "text", "limit": 2000},
+            {"key": "services", "label": "Services", "kind": "tags", "limit": 8, "item_limit": 60},
+        ],
+        "health": ["Services and budgets set", "Portfolio items added", "Reviews requested this quarter"],
+        "limit_note": "DesignRush limits are our estimate (not yet checked on the site); re-check when the listing is made.",
+    },
     "linkedin_page": {
         "label": "LinkedIn company page", "edit_url": "https://www.linkedin.com/company/admin/",
         "fields": [
@@ -180,6 +212,22 @@ def _practice_fields(platform: str, f: dict[str, Any]) -> dict[str, Any]:
         out = {"description": overview, "services": names[:10]}
     elif platform == "linkedin_page":
         out = {"tagline": short, "about": overview, "specialties": kw[:20] or names}
+    elif platform == "peopleperhour":
+        out = {
+            "headline": short, "about": overview, "skills": kw[:10] or names[:10],
+            "offer_title": f"I will fix and maintain your {main.lower()}",
+            "offer_description": f"A fixed-price {main.lower()} fix with a short report, then optional monthly support (AMC) for updates, speed and security."
+            + (f"\n\nRecent result: {proof[0]}" if proof else ""),
+        }
+    elif platform == "contra":
+        out = {
+            "headline": short,
+            "bio": f"We help {who} with {', '.join(n.lower() for n in names[:3])}. Every project can continue on a monthly support plan."
+            + (f" Recent result: {proof[0]}" if proof else ""),
+            "services": names[:10],
+        }
+    elif platform == "designrush":
+        out = {"tagline": short, "description": overview, "services": names[:8]}
     return out
 
 
@@ -240,7 +288,7 @@ def profile_dict(row: SourceRecord) -> dict[str, Any]:
         "origin": "manual" if cfg.get("edited") else "sample" if cfg.get("ai_mode") == "practice" else "live",
         "send_mode": "manual" if cfg.get("pasted_at") else "not_sent", "versions": len(cfg.get("versions", [])),
         "approved_by": cfg.get("approved_by", ""), "approved_at": cfg.get("approved_at"), "pasted_at": cfg.get("pasted_at"),
-        "updated_at": cfg.get("updated_at"), "limit_note": LIMIT_NOTE, "health_items": spec.get("health", []),
+        "updated_at": cfg.get("updated_at"), "limit_note": spec.get("limit_note", LIMIT_NOTE), "health_items": spec.get("health", []),
     }
 
 
@@ -345,7 +393,7 @@ def list_profiles(db: Session, client_id: str) -> list[dict[str, Any]]:
         else:
             out.append({"id": None, "platform": platform, "label": spec["label"], "edit_url": spec["edit_url"], "field_specs": spec["fields"], "fields": {}, "counts": {},
                         "status": "not_started", "violations": [], "warnings": [], "ai_mode": "none", "origin": "manual", "send_mode": "not_sent", "versions": 0,
-                        "approved_by": "", "approved_at": None, "pasted_at": None, "updated_at": None, "limit_note": LIMIT_NOTE, "health_items": spec["health"]})
+                        "approved_by": "", "approved_at": None, "pasted_at": None, "updated_at": None, "limit_note": spec.get("limit_note", LIMIT_NOTE), "health_items": spec["health"]})
     return out
 
 

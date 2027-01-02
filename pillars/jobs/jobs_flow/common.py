@@ -30,6 +30,8 @@ PLATFORM_LABELS: dict[str, str] = {
     "upwork": "Upwork",
     "fiverr": "Fiverr",
     "freelancer": "Freelancer.com",
+    "peopleperhour": "PeoplePerHour",
+    "contra": "Contra",
     "job_board": "Job board",
     "remotive": "Job board (Remotive)",
     "hn": "Job board (HN Who's hiring)",
@@ -43,7 +45,14 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "freelancer_limit": 20,
     "max_drafts_per_run": 10,
     "target_regions": ["US", "UK", "CA", "AU", "EU", "IE", "NZ", "DE", "NL"],
+    # Scan sources switched on (keys of sources.SCAN_SOURCES). Each still needs its connection Real to go live.
+    "sources": {"freelancer": True, "job_boards": True, "upwork_api": True},
+    "upwork_queries": [],  # empty = same as freelancer_queries
+    "job_board_limit": 30,
+    "job_board_contract_only": True,
 }
+
+SCAN_SOURCE_KEYS = ("freelancer", "job_boards", "upwork_api")
 
 
 def platform_label(platform: str) -> str:
@@ -87,7 +96,11 @@ def clean_copy(text: str) -> str:
 def get_settings(db: Session, client_id: str) -> dict[str, Any]:
     cid = require_client_id(client_id)
     row = db.scalars(scoped_select(SourceRecord, cid, SourceRecord.pillar == PILLAR, SourceRecord.source_type == SRC_SETTINGS)).first()
-    return {**DEFAULT_SETTINGS, **((row.config_json or {}) if row else {})}
+    saved = (row.config_json or {}) if row else {}
+    out = {**DEFAULT_SETTINGS, **saved}
+    # A source added after the settings were saved is on by default.
+    out["sources"] = {**DEFAULT_SETTINGS["sources"], **dict(saved.get("sources") or {})}
+    return out
 
 
 def save_settings(db: Session, client_id: str, patch: dict[str, Any]) -> dict[str, Any]:
@@ -108,6 +121,19 @@ def save_settings(db: Session, client_id: str, patch: dict[str, Any]) -> dict[st
         cur["freelancer_queries"] = [str(q).strip() for q in items if str(q).strip()][:12]
     if "max_drafts_per_run" in patch and patch["max_drafts_per_run"] is not None:
         cur["max_drafts_per_run"] = max(1, min(50, int(patch["max_drafts_per_run"])))
+    if "upwork_queries" in patch and patch["upwork_queries"] is not None:
+        raw = patch["upwork_queries"]
+        items = raw.split(",") if isinstance(raw, str) else list(raw)
+        cur["upwork_queries"] = [str(q).strip() for q in items if str(q).strip()][:12]
+    if "sources" in patch and patch["sources"] is not None:
+        unknown = [k for k in dict(patch["sources"]) if k not in SCAN_SOURCE_KEYS]
+        if unknown:
+            raise ValueError(f"Unknown job source: {', '.join(unknown)}. Pick from: {', '.join(SCAN_SOURCE_KEYS)}.")
+        cur["sources"] = {**DEFAULT_SETTINGS["sources"], **dict(cur.get("sources") or {}), **{k: bool(v) for k, v in dict(patch["sources"]).items()}}
+    if "job_board_contract_only" in patch and patch["job_board_contract_only"] is not None:
+        cur["job_board_contract_only"] = bool(patch["job_board_contract_only"])
+    if "job_board_limit" in patch and patch["job_board_limit"] is not None:
+        cur["job_board_limit"] = max(1, min(100, int(patch["job_board_limit"])))
     if "target_regions" in patch and patch["target_regions"] is not None:
         raw = patch["target_regions"]
         items = raw.split(",") if isinstance(raw, str) else list(raw)

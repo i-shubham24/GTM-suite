@@ -18,6 +18,7 @@ from core.db.models import DraftRecord, EntityRecord, FindRecord, InboxItemRecor
 from core.models.scope import scoped_select
 from dashboard.api.auth import require_auth
 from pillars.jobs.jobs_flow import metrics as met
+from pillars.jobs.jobs_flow import platforms as plat
 from pillars.jobs.jobs_flow import profiles as prof
 from pillars.jobs.jobs_flow import proposals as prop
 from pillars.jobs.jobs_flow import sources as src
@@ -110,6 +111,10 @@ class SettingsIn(BaseModel):
     freelancer_queries: list[str] | str | None = None
     max_drafts_per_run: int | None = None
     target_regions: list[str] | str | None = None
+    sources: dict[str, bool] | None = None
+    upwork_queries: list[str] | str | None = None
+    job_board_contract_only: bool | None = None
+    job_board_limit: int | None = None
 
 
 @router.get("/overview")
@@ -120,6 +125,12 @@ def overview(cid: str = Depends(client_scope), db: Session = Depends(get_db), _u
 @router.get("/metrics")
 def metrics_route(cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
     return met.win_rate_metrics(db, cid)
+
+
+@router.get("/platforms")
+def platforms_route(cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
+    """Every Pillar 1 platform with its live status, what it can and cannot do, and the next setup steps."""
+    return _run(db, lambda: plat.platforms_overview(db, cid))
 
 
 @router.get("/settings")
@@ -138,6 +149,7 @@ def put_settings(payload: SettingsIn, cid: str = Depends(client_scope), db: Sess
 class ScanIn(BaseModel):
     include_freelancer: bool = True
     include_job_boards: bool = True
+    sources: list[str] | None = None  # keys of sources.SCAN_SOURCES; None = every switched-on source
 
 
 class AlertsIn(BaseModel):
@@ -148,7 +160,9 @@ class AlertsIn(BaseModel):
 @router.post("/scan")
 def scan(payload: ScanIn | None = None, cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
     p = payload or ScanIn()
-    return _run(db, lambda: src.run_job_scan(db, cid, include_freelancer=p.include_freelancer, include_job_boards=p.include_job_boards))
+    return _run(db, lambda: src.run_job_scan(
+        db, cid, include_freelancer=p.include_freelancer, include_job_boards=p.include_job_boards, sources=p.sources,
+    ))
 
 
 @router.post("/alerts/ingest")

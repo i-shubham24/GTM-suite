@@ -7,7 +7,7 @@ from collections.abc import Generator
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from jobs_helpers import CID, alert_messages
+from jobs_helpers import CID, UPWORK_FIVERR, alert_messages
 from sqlalchemy.orm import Session
 
 from core.db.connection import get_db
@@ -41,7 +41,7 @@ def test_client_required(client: TestClient) -> None:
 def test_full_flow_over_http(client: TestClient) -> None:
     run = client.post(f"/api/jobs/scan{q()}", json={}).json()
     assert run["status"] == "completed" and run["counts"]["qualified"] >= 1
-    assert client.post(f"/api/jobs/alerts/ingest{q()}", json={"messages": alert_messages()}).json()["counts"]["new_finds"] == 4
+    assert client.post(f"/api/jobs/alerts/ingest{q()}", json={"messages": alert_messages(UPWORK_FIVERR)}).json()["counts"]["new_finds"] == 4
     jobs = client.get(f"/api/jobs/list{q()}&min_score=7").json()["jobs"]
     assert jobs and all(j["score"] >= 7 for j in jobs)
     assert any(j["platform_label"] == "Upwork" and j["origin"] == "live" for j in jobs)
@@ -65,8 +65,10 @@ def test_full_flow_over_http(client: TestClient) -> None:
     prof = client.post(f"/api/jobs/profiles/linkedin_page/draft{q()}", json={}).json()
     assert prof["counts"]["tagline"] <= 120
     assert client.post(f"/api/jobs/profiles/linkedin_page/approve{q()}").json()["status"] == "approved"
-    assert client.post(f"/api/jobs/profiles/health-tasks{q()}").json()["created"] == 8
-    assert len(client.get(f"/api/jobs/tasks{q()}").json()["tasks"]) >= 9
+    from pillars.jobs.jobs_flow.profiles import PLATFORM_SPECS
+
+    assert client.post(f"/api/jobs/profiles/health-tasks{q()}").json()["created"] == len(PLATFORM_SPECS)
+    assert len(client.get(f"/api/jobs/tasks{q()}").json()["tasks"]) >= len(PLATFORM_SPECS) + 1
     assert client.get(f"/api/jobs/proposals{q('assignxperts')}").json()["proposals"] == []
 
 

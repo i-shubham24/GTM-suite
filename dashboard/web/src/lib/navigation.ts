@@ -54,6 +54,7 @@ export const NAV_DOMAINS: DomainDef[] = [
       { id: "proposals", label: "2. Proposals & Manual Submit" },
       { id: "metrics", label: "3. Metrics & Win Rates" },
       { id: "profiles", label: "4. Profiles & Health" },
+      { id: "platforms", label: "5. Platform Support & Setup" },
     ],
   },
   {

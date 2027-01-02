@@ -1,5 +1,5 @@
 {
- "note": "Practice sample alert emails (hand-written, not real Upwork/Fiverr emails). Jobs from these are labelled sample.",
+ "note": "Practice sample alert emails (hand-written, not real Upwork/Fiverr/PeoplePerHour/Contra/Wellfound emails). Jobs from these are labelled sample.",
  "messages": [
   {
    "id": "practice-upwork-1",
@@ -23,6 +23,30 @@
    "subject": "Your proposal was viewed",
    "date": "2026-12-29T11:00:00+00:00",
    "text_body": "A client viewed your proposal for Shopify speed work.",
+   "html_body": ""
+  },
+  {
+   "id": "practice-peopleperhour-1",
+   "from": "PeoplePerHour <noreply@peopleperhour.com>",
+   "subject": "New projects matching your skills",
+   "date": "2026-12-29T09:00:00+00:00",
+   "text_body": "Hi Priya,\n\nNew projects matching your skills:\n\nWordPress site speed fix and monthly care plan\nhttps://www.peopleperhour.com/freelance-jobs/technology-programming/website-development/wordpress-site-speed-fix-and-monthly-4123456?utm_source=alert\nBudget: $400\nPosted 2 hours ago\nClient location: United Kingdom\nOur WordPress shop loads slowly on mobile. Need a speed fix and then ongoing monthly maintenance.\n\nData entry from PDF invoices\nhttps://www.peopleperhour.com/freelance-jobs/admin/data-entry/data-entry-from-pdf-invoices-4123999\nBudget: $60\nPosted 4 hours ago\nCopy-paste invoice totals into a spreadsheet.\n\nUnsubscribe from project alerts\n",
+   "html_body": "<html><body><p>Hi Priya,</p><p>New projects matching your skills:</p>\n<table>\n<tr><td><a href=\"https://www.peopleperhour.com/freelance-jobs/technology-programming/website-development/wordpress-site-speed-fix-and-monthly-4123456?utm_source=alert\">WordPress site speed fix and monthly care plan</a></td></tr>\n<tr><td>Budget: $400</td></tr><tr><td>Posted 2 hours ago</td></tr><tr><td>Client location: United Kingdom</td></tr>\n<tr><td>Our WordPress shop loads slowly on mobile. Need a speed fix and then ongoing monthly maintenance.</td></tr>\n<tr><td><a href=\"https://www.peopleperhour.com/freelance-jobs/technology-programming/website-development/wordpress-site-speed-fix-and-monthly-4123456\">Send proposal</a></td></tr>\n<tr><td><a href=\"https://www.peopleperhour.com/freelance-jobs/admin/data-entry/data-entry-from-pdf-invoices-4123999\">Data entry from PDF invoices</a></td></tr>\n<tr><td>Budget: $60</td></tr><tr><td>Posted 4 hours ago</td></tr>\n<tr><td>Copy-paste invoice totals into a spreadsheet.</td></tr>\n</table><p><a href=\"https://www.peopleperhour.com/settings/notifications\">Unsubscribe from project alerts</a></p></body></html>\n"
+  },
+  {
+   "id": "practice-contra-1",
+   "from": "Contra <hello@contra.com>",
+   "subject": "2 new opportunities for you",
+   "date": "2026-12-29T09:30:00+00:00",
+   "text_body": "Hey Priya,\n\nHere are 2 new opportunities that match your services.\n\nNext.js landing page for a fintech startup\nhttps://contra.com/opportunity/Xk29LmQp7-nextjs-landing-page-for-a-fintech?utm_campaign=digest\nBudget: $2,000 - $3,500\nClient location: United States\nWe need a fast Next.js marketing site with a CMS and a monthly retainer for updates.\n\nLogo illustration for a bakery\nhttps://contra.com/opportunity/Pq81ZzTy3-logo-illustration-bakery\nBudget: $150\nA hand-drawn logo illustration for our bakery.\n\nManage your email preferences\n",
+   "html_body": ""
+  },
+  {
+   "id": "practice-wellfound-1",
+   "from": "Wellfound <jobs@wellfound.com>",
+   "subject": "New jobs for you at startups",
+   "date": "2026-12-29T08:00:00+00:00",
+   "text_body": "Hi Priya,\n\nStartups are hiring for roles that match you:\n\nContract Shopify developer (3 months)\nhttps://wellfound.com/jobs/3051122-contract-shopify-developer\nContract - Remote - $60/hr\nLocation: United States\nHelp us rebuild our Shopify theme and keep it maintained after launch.\n\nSenior Backend Engineer\nhttps://wellfound.com/jobs/3051999-senior-backend-engineer\nFull-time - $150k - $180k\nLocation: United States\nJoin our platform team full-time with equity and a benefits package.\n\nUnsubscribe\n",
    "html_body": ""
   }
  ]

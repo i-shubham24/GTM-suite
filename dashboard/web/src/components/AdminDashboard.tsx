@@ -920,7 +920,7 @@ export default function AdminDashboard() {
               <JobsWorkspace
                 clientId={activeClient}
                 initialTab={
-                  (["jobs", "proposals", "metrics", "profiles"].includes(subOption)
+                  (["jobs", "proposals", "metrics", "profiles", "platforms"].includes(subOption)
                     ? subOption
                     : subOption === "rates"
                     ? "profiles"

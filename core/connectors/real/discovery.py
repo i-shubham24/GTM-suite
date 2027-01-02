@@ -26,7 +26,13 @@ class FreelancerRealConnector(BaseConnector):
     def health(self) -> ConnectorHealth:
         env = ["FREELANCER_OAUTH_TOKEN"]
         if not self.token:
-            return ConnectorHealth(service=self.service, display_name=self.display_name, category=self.category, mode="real", healthy=False, status="missing_key", detail="FREELANCER_OAUTH_TOKEN missing.", requires_env_vars=env)
+            # Project search is public: check it works, and say what a token would add.
+            return probe(
+                service=self.service, display_name=self.display_name, category=self.category, env_vars=[],
+                method="GET", url="https://www.freelancer.com/api/projects/0.1/projects/active/",
+                params={"limit": 1, "compact": "true"},
+                success_detail="Freelancer.com public job search works (no token). Add FREELANCER_OAUTH_TOKEN to see client country, payment status and hire history.",
+            )
         return probe(
             service=self.service, display_name=self.display_name, category=self.category, env_vars=env,
             method="GET", url="https://www.freelancer.com/api/users/0.1/self/",

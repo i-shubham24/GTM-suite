@@ -1,0 +1,11 @@
+From: PeoplePerHour <noreply@peopleperhour.com>
+To: sales@example-agency.test
+Subject: Payment received for your project
+Date: Tue, 29 Dec 2026 10:00:00 +0000
+Message-ID: <pph_payment@mail.example.test>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+You received a payment of $400. View it in your PeoplePerHour dashboard: http=
+s://www.peopleperhour.com/dashboard

@@ -22,8 +22,10 @@ CONNECTOR_CATALOG: list[dict[str, Any]] = [
     {"service": "claude", "display_name": "Claude API", "category": "ai", "env_vars": ["ANTHROPIC_API_KEY"], "notes": "High-nuance writing & Assistant"},
     {"service": "gemini", "display_name": "Gemini API", "category": "ai", "env_vars": ["GEMINI_API_KEY"], "notes": "Fast scoring, extraction & bulk checks"},
     {"service": "search_api", "display_name": "Web Search API", "category": "discovery", "env_vars": ["TAVILY_API_KEY", "BRAVE_SEARCH_API_KEY"], "notes": "Tavily / Brave search for community buyer threads"},
-    {"service": "freelancer", "display_name": "Freelancer.com API", "category": "discovery", "env_vars": ["FREELANCER_OAUTH_TOKEN"], "notes": "Official public project search"},
+    {"service": "freelancer", "display_name": "Freelancer.com API", "category": "discovery", "env_vars": [], "optional_env_vars": ["FREELANCER_OAUTH_TOKEN"], "notes": "Official project search. Works without a token (public search); add a token for client country, payment status and hire history"},
     {"service": "upwork", "display_name": "Upwork Email Alerts / GraphQL", "category": "discovery", "env_vars": ["UPWORK_ALERT_GMAIL_LABEL", "GMAIL_ACCESS_TOKEN"], "notes": "RSS ended Aug 2024; reads saved-search alert emails from a Gmail label (GraphQL later)"},
+    {"service": "upwork_api", "display_name": "Upwork API (GraphQL, approved key)", "category": "discovery", "env_vars": ["UPWORK_API_ACCESS_TOKEN"], "notes": "Official job search after Upwork approves API access; bids stay manual"},
+    {"service": "job_boards", "display_name": "Public job boards (Remotive, HN)", "category": "discovery", "env_vars": [], "notes": "Free public feeds, no account; labelled Job board, full-time roles filtered out"},
     {"service": "youtube", "display_name": "YouTube Data API v3", "category": "discovery", "env_vars": ["YOUTUBE_API_KEY"], "notes": "Real channel medians and topic stats"},
     {"service": "postiz", "display_name": "Postiz Social Scheduler", "category": "delivery", "env_vars": ["POSTIZ_API_URL", "POSTIZ_API_KEY"], "notes": "Publishes YT, TikTok, IG, LinkedIn, X, FB"},
     {"service": "apollo", "display_name": "Apollo Lead Data", "category": "discovery", "env_vars": ["APOLLO_API_KEY"], "notes": "Verified B2B ICP companies and contacts"},
@@ -175,14 +177,16 @@ def sync_client_connections(db: Session, client_id: str) -> list[ConnectionRecor
         svc = entry["service"]
         row = existing_rows.get(svc)
         if row is None:
-            has_keys = all(_resolve_secret(v, {}) for v in entry["env_vars"]) if entry["env_vars"] else False
+            # A required key, or for key-optional services (Freelancer) the optional one, switches a new row to Real.
+            key_vars = list(entry["env_vars"]) or list(entry.get("optional_env_vars", []))
+            has_keys = all(_resolve_secret(v, {}) for v in key_vars) if key_vars else False
             row = ConnectionRecord(
                 client_id=cid,
                 service=svc,
                 display_name=entry["display_name"],
                 category=entry["category"],
-                mode="real" if has_keys and entry["env_vars"] else "practice",
-                health_status="unverified" if has_keys and entry["env_vars"] else "practice",
+                mode="real" if has_keys else "practice",
+                health_status="unverified" if has_keys else "practice",
                 health_detail=entry["notes"],
                 config_json={},
             )
@@ -212,6 +216,7 @@ def list_client_connections(db: Session, client_id: str) -> list[dict[str, Any]]
             "health_status": r.health_status,
             "health_detail": r.health_detail,
             "requires_env_vars": CATALOG_BY_SERVICE.get(r.service, {}).get("env_vars", []),
+            "optional_env_vars": CATALOG_BY_SERVICE.get(r.service, {}).get("optional_env_vars", []),
             "notes": CATALOG_BY_SERVICE.get(r.service, {}).get("notes", ""),
             "has_saved_key": bool(r.config_json),
             "last_checked_at": r.last_checked_at.isoformat() if r.last_checked_at else None,
