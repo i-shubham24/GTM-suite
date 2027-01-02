@@ -249,12 +249,12 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "company",
       header: "Company & Contact",
       render: (r) => (
-        <div className="min-w-[180px]">
-          <p className="font-semibold text-[var(--gtm-ink)]">{r.company_name}</p>
-          <p className="text-xs text-[var(--gtm-muted)]">
+        <div className="min-w-[140px] max-w-[190px]">
+          <p className="truncate font-semibold text-[var(--gtm-ink)]">{r.company_name}</p>
+          <p className="truncate text-xs text-[var(--gtm-muted)]">
             {r.contact_name || "Contact"} {r.contact_title ? `(${r.contact_title})` : ""}
           </p>
-          <p className="text-[11px] text-[var(--gtm-muted)]">{r.contact_email || "No email"}</p>
+          <p className="truncate text-[11px] text-[var(--gtm-muted)]">{r.contact_email || "No email"}</p>
         </div>
       ),
     },
@@ -262,7 +262,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "verify",
       header: "Verification & Dedup",
       render: (r) => (
-        <div className="space-y-1">
+        <div className="min-w-[110px] space-y-1">
           <div className="flex flex-wrap gap-1.5">
             {r.email_verified ? (
               <StatusPill tone="done" size="sm">Verified</StatusPill>
@@ -281,7 +281,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       header: "Website Facts & Signals",
       hideOnMobile: true,
       render: (r) => (
-        <div className="max-w-xs space-y-1">
+        <div className="min-w-[150px] max-w-[205px] space-y-1">
           <p className="line-clamp-2 text-xs text-[var(--gtm-ink)]">{r.facts[0] || r.signals || "No facts captured"}</p>
           <TruthChips origin={r.origin} aiMode={r.ai_mode} />
         </div>
@@ -291,9 +291,9 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "score",
       header: "Fit Score",
       render: (r) => (
-        <div className="space-y-1">
+        <div className="min-w-[100px] space-y-1">
           <ScorePill score={r.score} />
-          <p className="max-w-[200px] truncate text-[11px] text-[var(--gtm-muted)]">{r.reasons[0] || r.status}</p>
+          <p className="max-w-[140px] truncate text-[11px] text-[var(--gtm-muted)]">{r.reasons[0] || r.status}</p>
         </div>
       ),
     },
@@ -305,7 +305,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(290px,330px)_minmax(0,1fr)]">
         <Panel
           title="Ideal Customer Profiles"
           subtitle="Define industries, geo, headcount, titles, and pain triggers per client."

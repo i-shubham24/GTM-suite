@@ -172,6 +172,47 @@ def verify_lead_email(
     return ok, status, {"mode": "live", "deliverable": ok, "status": status, "score": score}
 
 
+_NOISE_HTML_RE = re.compile(
+    r"<!--[\s\S]*?-->|<(?P<tag>script|style|noscript|svg|template)\b[\s\S]*?</(?P=tag)>|<[^>]+>",
+    re.I,
+)
+_CSS_RULE_RE = re.compile(r"[^{}\n]{0,160}\{[^{}]{0,4000}\};?")
+_CODE_MARKER_RE = re.compile(
+    r"(\{|\}|<!--|-->|/\*|\*/|--[a-z0-9-]+:|@(?:media|import|keyframes|font-face)|"
+    r"\b(?:var|const|let)\s+[a-z_$]|\bfunction\s*\(|\b(?:window|document)\.[a-z_]|"
+    r"(?:px|rem|em|vw|vh)\s*;)",
+    re.I,
+)
+
+
+def extract_clean_facts(raw_text: str, *, max_facts: int = 2) -> list[str]:
+    """Extract readable company sentences from scraped HTML/text, rejecting CSS/JS/comment noise."""
+    cleaned = _NOISE_HTML_RE.sub(" ", raw_text or "")
+    # Strip CSS declaration blocks in case rules leaked outside <style>.
+    for _ in range(3):
+        next_cleaned = _CSS_RULE_RE.sub(" ", cleaned)
+        if next_cleaned == cleaned:
+            break
+        cleaned = next_cleaned
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return []
+    out: list[str] = []
+    for raw_sent in re.split(r"(?<=[.!?])\s+|\n+", cleaned):
+        s = raw_sent.strip(" \t\r\n;:,|-")
+        if not (30 <= len(s) <= 220) or len(s.split()) < 5:
+            continue
+        if _CODE_MARKER_RE.search(s):
+            continue
+        alpha_chars = sum(1 for ch in s if ch.isalpha() or ch == " ")
+        if alpha_chars / max(1, len(s)) < 0.65:
+            continue
+        out.append(s[:180])
+        if len(out) >= max_facts:
+            break
+    return out
+
+
 def _fetch_website_facts(
     db: Session,
     client_id: str,
@@ -190,12 +231,8 @@ def _fetch_website_facts(
             title = str(it.get("title") or "").strip()
             excerpt = str(it.get("excerpt") or "").strip()
             stack = [str(s) for s in (it.get("stack") or []) if str(s).strip()]
-            facts: list[str] = []
-            if excerpt:
-                first_sent = excerpt.split(".")[0].strip()[:180]
-                if first_sent:
-                    facts.append(first_sent)
-            if title and not facts:
+            facts = extract_clean_facts(excerpt, max_facts=1)
+            if title and not facts and not _CODE_MARKER_RE.search(title):
                 facts.append(title[:140])
             return facts, stack, title, "live"
 

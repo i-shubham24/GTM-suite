@@ -63,6 +63,14 @@ def test_substack_comment_collapses_to_post() -> None:
     assert canonicalize("https://somepub.substack.com/p/post/comment/123").url == "https://somepub.substack.com/p/post"
 
 
+def test_x_status_replies_collapse_to_canonical_status() -> None:
+    a = canonicalize("https://x.com/Manashwebdev/status/2136766147769094283")
+    b = canonicalize("https://twitter.com/Manashwebdev/status/2136766147769094283/replies?s=20")
+    assert a.platform == "x" and b.platform == "x"
+    assert a.url == b.url == "https://x.com/Manashwebdev/status/2136766147769094283"
+    assert a.dedupe_key == b.dedupe_key == "x:2136766147769094283"
+
+
 def test_text_key_is_stable() -> None:
     assert text_dedupe_key("Hello   World") == text_dedupe_key("hello world")
 

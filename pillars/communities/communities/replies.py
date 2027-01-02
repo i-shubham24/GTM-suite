@@ -260,7 +260,7 @@ def draft_for_opportunity(
         raise ValueError("Score this thread before drafting.")
 
     previous = ""
-    if existing is not None:
+    if existing is not None and note.strip() and existing.ai_mode == "real":
         previous = (existing.edited_text or "").strip() or existing.draft_text
     text, ai_mode, checks = write_reply(db, cid, find, opp, note=note, previous=previous, prefer_real=prefer_real, runner=runner)
     flags = sorted({v["code"] for v in checks["violations"]})

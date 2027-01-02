@@ -186,6 +186,13 @@ def canonicalize(raw_url: str) -> CanonicalUrl:
         g = re.match(r"^/groups/([^/]+)", path)
         if g:
             community = f"group {g.group(1)}"
+    elif platform == "x":
+        host = "x.com"
+        query_pairs = []
+        m = re.match(r"^/([^/]+)/status/(\d+)", path, re.IGNORECASE)
+        if m:
+            path = f"/{m.group(1)}/status/{m.group(2)}"
+            key = f"x:{m.group(2)}"
 
     if len(path) > 1:
         path = path.rstrip("/") + ("/" if platform == "reddit" else "")

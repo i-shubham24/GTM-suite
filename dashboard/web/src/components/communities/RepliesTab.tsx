@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, MessageSquareText, PenLine, Send, X } from "lucide-react";
+import { Check, Copy, ExternalLink, MessageSquareText, PenLine, RotateCw, Send, X } from "lucide-react";
 import { Button, EmptyState, ModalForm, Panel, PillTabs, StatusPill, TextField } from "@/components/ui";
 import communitiesApi, { type Reply } from "@/lib/communitiesApi";
 import { copyToClipboard, errorText, Notice, PlatformAvatar, ScorePill, timeAgo, TruthChips, type PushToast } from "./shared";
@@ -15,13 +15,13 @@ interface Props {
   sendingStopped: boolean;
 }
 
-const WORD_LIMITS: Record<string, number> = { reddit: 160, linkedin: 150, quora: 180, indiehackers: 150, hackernews: 120, stackoverflow: 180, discord: 80, facebook: 120, substack: 120 };
+const WORD_LIMITS: Record<string, number> = { x: 50, reddit: 160, linkedin: 150, quora: 180, indiehackers: 150, hackernews: 120, stackoverflow: 180, discord: 80, facebook: 120, substack: 120 };
 
 function words(text: string): number {
   return (text.match(/\S+/g) ?? []).length;
 }
 
-function ReplyCard({ r, clientId, toast, onChanged, sendingStopped }: { r: Reply; clientId: string; toast: PushToast; onChanged: () => void; sendingStopped: boolean }) {
+function ReplyCard({ r, clientId, toast, onChanged }: { r: Reply; clientId: string; toast: PushToast; onChanged: () => void }) {
   const [text, setText] = useState(r.reply_text);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,13 +123,24 @@ function ReplyCard({ r, clientId, toast, onChanged, sendingStopped }: { r: Reply
             </>
           ) : (
             <>
-              <Button size="sm" icon={Copy} onClick={() => void copy()} disabled={sendingStopped}>Copy reply</Button>
+              <Button size="sm" icon={Copy} onClick={() => void copy()}>Copy reply</Button>
               {r.thread_url && (
                 <a href={r.thread_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gtm-hairline)] px-3.5 py-1.5 text-xs font-semibold text-[var(--gtm-ink)]">
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Open thread
                 </a>
               )}
               <Button size="sm" variant="secondary" icon={Send} onClick={() => { setPostError(""); setLiveUrl(""); setPostOpen(true); }}>Mark posted</Button>
+              {r.opportunity_id && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={RotateCw}
+                  disabled={busy}
+                  onClick={() => void run(() => communitiesApi.draft(clientId, r.opportunity_id as number, { note: "" }), "Reply regenerated")}
+                >
+                  {r.ai_mode === "practice" ? "Regenerate with AI" : "Regenerate"}
+                </Button>
+              )}
               <Button size="sm" variant="ghost" icon={PenLine} onClick={() => setEditing(true)}>Edit</Button>
               <Button size="sm" variant="ghost" onClick={() => setNoteOpen(true)}>Redraft with a note</Button>
               <Button size="sm" variant="ghost" icon={X} onClick={() => void run(() => communitiesApi.skipReply(clientId, r.inbox_id, "Not worth answering"), "Skipped")}>Skip</Button>
@@ -231,7 +242,7 @@ export default function RepliesTab({ clientId, toast, refreshKey, onChanged, onF
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {(replies ?? []).map((r) => (
-            <ReplyCard key={r.inbox_id} r={r} clientId={clientId} toast={toast} onChanged={() => { void load(); onChanged(); }} sendingStopped={sendingStopped} />
+            <ReplyCard key={r.inbox_id} r={r} clientId={clientId} toast={toast} onChanged={() => { void load(); onChanged(); }} />
           ))}
         </ul>
       )}

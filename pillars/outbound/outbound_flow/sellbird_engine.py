@@ -18,12 +18,12 @@ from sqlalchemy.orm import Session
 
 from core.models.scope import require_client_id
 from pillars.outbound.outbound_flow.icp import get_icp, list_icps
-from pillars.outbound.outbound_flow.leads import pull_and_verify_leads
+from pillars.outbound.outbound_flow.leads import extract_clean_facts, pull_and_verify_leads
 
 # Patched in tests if needed.
 HttpClient = httpx.Client
 
-_TAG_RE = re.compile(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>|<[^>]+>", re.I)
+_TAG_RE = re.compile(r"<!--[\s\S]*?-->|<(?P<tag>script|style|noscript|svg|template)\b[\s\S]*?</(?P=tag)>|<[^>]+>", re.I)
 _TITLE_RE = re.compile(r"<title[^>]*>([\s\S]*?)</title>", re.I)
 _EMAIL_FIND_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _BLOCKED_DOMAINS = frozenset({
@@ -126,9 +126,11 @@ def read_company_site(website_url: str, *, timeout: float = 4.5) -> dict[str, An
                         if kw in clean.lower() and kw not in signals:
                             signals.append(kw)
                     if clean and len(facts) < 2:
-                        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if 35 <= len(s.strip()) <= 200]
-                        if sentences:
-                            facts.append(sentences[0][:180])
+                        for sent in extract_clean_facts(html_lib.unescape(body), max_facts=2):
+                            if sent not in facts:
+                                facts.append(sent)
+                                if len(facts) >= 2:
+                                    break
                 except Exception:  # noqa: BLE001
                     continue
     except Exception:  # noqa: BLE001

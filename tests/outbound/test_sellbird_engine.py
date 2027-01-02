@@ -44,6 +44,19 @@ def test_read_company_site_extracts_title_facts_signals_and_emails(monkeypatch: 
     assert any("logistics" in f.lower() for f in out["facts"])
 
 
+def test_extract_clean_facts_rejects_css_comments_and_js() -> None:
+    from pillars.outbound.outbound_flow.leads import extract_clean_facts
+
+    dirty = (
+        ":root{--ast-post-nav-space:0;color:#111;} "
+        "<!-- Astra header --> "
+        "var ct_local = { ajaxurl: '/wp-admin' }; "
+        "<p>AssignXperts provides dedicated remote product engineering squads for scaling startups.</p>"
+    )
+    facts = extract_clean_facts(dirty)
+    assert facts == ["AssignXperts provides dedicated remote product engineering squads for scaling startups."]
+
+
 def test_discover_companies_web_wires_into_leads_with_mx(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     from pillars.outbound.outbound_flow import icp as ob_icp
 
