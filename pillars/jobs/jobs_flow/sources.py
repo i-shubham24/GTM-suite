@@ -43,6 +43,7 @@ from pillars.jobs.jobs_flow.common import (
     platform_label,
     utcnow,
 )
+from pillars.jobs.jobs_flow.money import fmt_money, job_currency
 from pillars.jobs.jobs_flow.scoring import apply_score, score_job
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -288,7 +289,7 @@ def ingest_jobs(
             "budget_min": job.get("budget_min"),
             "budget_max": job.get("budget_max"),
             "budget_type": job.get("budget_type", ""),
-            "currency": job.get("currency", "USD"),
+            "currency": job_currency(job),
             "client_region": job.get("client_region", ""),
             "client_payment_verified": job.get("client_payment_verified"),
             "client_hires": job.get("client_hires"),
@@ -341,9 +342,9 @@ def _budget_text(job: dict[str, Any]) -> str:
     lo, hi, bt = job.get("budget_min"), job.get("budget_max"), str(job.get("budget_type") or "")
     if not lo and not hi:
         return ""
-    cur = job.get("currency") or "USD"
-    rng = f"{lo:,.0f}-{hi:,.0f}" if lo and hi and lo != hi else f"{(hi or lo):,.0f}"
-    return f"{'Hourly' if bt == 'hourly' else 'Fixed'}: {rng} {cur}"
+    cur = job_currency(job)
+    rng = f"{fmt_money(lo, cur)}-{fmt_money(hi, cur)}" if lo and hi and lo != hi else fmt_money(hi or lo, cur)
+    return f"{'Hourly' if bt == 'hourly' else 'Fixed'}: {rng}"
 
 
 def _paused(db: Session, cid: str) -> bool:

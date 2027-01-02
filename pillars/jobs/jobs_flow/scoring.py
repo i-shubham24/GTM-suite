@@ -17,6 +17,7 @@ from core.ai.runner import HelperRunner
 from core.db.models import FindRecord, OpportunityRecord
 from core.workflow.engine import WorkflowEngine
 from pillars.jobs.jobs_flow.common import OWNER, get_settings
+from pillars.jobs.jobs_flow.money import fmt_with_usd, is_known, job_currency, to_usd
 
 TRAP_CAP = 3
 
@@ -57,7 +58,9 @@ class TrapResult:
     matched: str = ""
 
 
-def prefilter(title: str, body: str = "", *, job_type: str = "", budget_max: float | None = None, budget_type: str = "") -> TrapResult:
+def prefilter(
+    title: str, body: str = "", *, job_type: str = "", budget_max: float | None = None, budget_type: str = "", currency: str = "USD"
+) -> TrapResult:
     text = f"{title}\n{body}".lower()
     jt = (job_type or "").lower()
     if jt in ("full_time", "internship", "volunteer"):
@@ -72,13 +75,17 @@ def prefilter(title: str, body: str = "", *, job_type: str = "", budget_max: flo
             if cat == "employment" and rescued:
                 break
             return TrapResult(True, cat, TRAP_REASONS[cat], m.group(0))
-    if budget_type in ("fixed", "unspecified") and budget_max is not None and 0 < budget_max < 50:
-        return TrapResult(True, "tiny_budget", f"Budget under 50 USD ({budget_max:.0f}); not worth a proposal.", "budget")
+    usd_max = to_usd(budget_max, currency)
+    if budget_type in ("fixed", "unspecified") and usd_max is not None and 0 < usd_max < 50:
+        return TrapResult(True, "tiny_budget", f"Budget is {fmt_with_usd(budget_max, currency)}, under $50; not worth a proposal.", "budget")
     return TrapResult(False)
 
 
-def budget_band(budget_min: float | None, budget_max: float | None, budget_type: str = "") -> str:
-    """Plain budget bands for win-rate reporting. Hourly jobs get their own band."""
+def budget_band(budget_min: float | None, budget_max: float | None, budget_type: str = "", currency: str = "USD") -> str:
+    """Plain budget bands for win-rate reporting, judged on the approximate USD value. Hourly jobs get their own band."""
+    if not is_known(currency):
+        return "unknown"
+    budget_min, budget_max = to_usd(budget_min, currency), to_usd(budget_max, currency)
     bt = (budget_type or "").lower()
     if bt == "hourly":
         top = budget_max or budget_min or 0
@@ -128,19 +135,24 @@ def job_signals(job: dict[str, Any], target_regions: list[str]) -> Signals:
     """Budget, region and client-history signals (plain code). Adjusts the AI score by at most +1 / -2."""
     s = Signals()
     bt = str(job.get("budget_type") or "").lower()
+    cur = job_currency(job)
     top = job.get("budget_max") or job.get("budget_min")
-    if bt == "hourly" and top:
-        if float(top) < 15:
+    usd = to_usd(top, cur) if top else None
+    shown = fmt_with_usd(top, cur) if top else ""
+    if top and usd is None:
+        s.reasons.append(f"Budget is {shown}; size not judged.")
+    elif bt == "hourly" and top:
+        if usd < 15:
             s.adjust -= 1
-            s.red_flags.append(f"Hourly rate up to {float(top):.0f} USD is very low.")
-        elif float(top) >= 35:
-            s.reasons.append(f"Healthy hourly rate (up to {float(top):.0f} USD).")
+            s.red_flags.append(f"Hourly rate up to {shown} is very low.")
+        elif usd >= 35:
+            s.reasons.append(f"Healthy hourly rate (up to {shown}).")
     elif top:
-        if float(top) < 150:
+        if usd < 150:
             s.adjust -= 1
-            s.red_flags.append(f"Small budget ({float(top):.0f} USD).")
-        elif float(top) >= 1000:
-            s.reasons.append(f"Budget up to {float(top):,.0f} USD.")
+            s.red_flags.append(f"Small budget ({shown}).")
+        elif usd >= 1000:
+            s.reasons.append(f"Budget up to {shown}.")
     else:
         s.reasons.append("Budget not stated.")
     code = region_code(str(job.get("client_region") or ""))
@@ -194,8 +206,12 @@ def score_job(
 ) -> ScoreResult:
     title = str(job.get("title") or "")
     body = str(job.get("body") or job.get("description") or "")
-    band = budget_band(job.get("budget_min"), job.get("budget_max"), str(job.get("budget_type") or ""))
-    trap = prefilter(title, body, job_type=str(job.get("job_type") or ""), budget_max=job.get("budget_max"), budget_type=str(job.get("budget_type") or ""))
+    cur = job_currency(job)
+    band = budget_band(job.get("budget_min"), job.get("budget_max"), str(job.get("budget_type") or ""), cur)
+    trap = prefilter(
+        title, body, job_type=str(job.get("job_type") or ""), budget_max=job.get("budget_max"),
+        budget_type=str(job.get("budget_type") or ""), currency=cur,
+    )
     if trap.is_trap:
         return ScoreResult(
             score=1 if trap.category in ("unpaid", "student") else 2,
@@ -218,6 +234,8 @@ def score_job(
         "title": title,
         "body": body[:3000],
         "budget_label": job.get("budget_label", ""),
+        "budget_currency": cur,
+        "budget_max_usd_estimate": round(to_usd(job.get("budget_max") or job.get("budget_min"), cur) or 0) or None,
         "budget_type": job.get("budget_type", ""),
         "client_region": job.get("client_region", ""),
         "client_payment_verified": job.get("client_payment_verified"),
@@ -246,7 +264,7 @@ def score_job(
         gate = evaluate_lead_gates(
             db, client_id=client_id, title=title, body=body, score=score,
             requested_service=str(out.get("matched_service", "")), current_find_id=find_id,
-            budget_usd=float(job["budget_max"]) if job.get("budget_max") and str(job.get("budget_type")) != "hourly" else None,
+            budget_usd=to_usd(job.get("budget_max"), cur) if job.get("budget_max") and str(job.get("budget_type")) != "hourly" else None,
         )
         tier = int(gate.tier)
         tier_signals = list(dict.fromkeys([*gate.tier_signals, *tier_signals]))[:6]
