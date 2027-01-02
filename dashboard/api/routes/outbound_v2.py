@@ -537,6 +537,18 @@ def classify_reply_route(
     )
 
 
+@router.post("/replies/poll-mailbox")
+def poll_mailbox_route(
+    cid: str = Depends(client_scope),
+    db: Session = Depends(get_db),
+    _user: str = Depends(require_auth),
+) -> dict[str, Any]:
+    """Check the shared mailbox (IMAP, read-only) for replies and bounces to this client's emails."""
+    from pillars.outbound.outbound_flow.mailbox_replies import poll_mailbox_replies
+
+    return _run(db, lambda: poll_mailbox_replies(db, only_client=cid, limit=80))
+
+
 @router.post("/replies/{inbox_id}/approve")
 def approve_reply_draft_route(
     inbox_id: int,

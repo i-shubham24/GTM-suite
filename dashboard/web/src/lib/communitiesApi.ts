@@ -347,6 +347,7 @@ export const communitiesApi = {
     request<{ count: number; within_budget_today: number; budget: BudgetStatus; queries: SearchQueryPreview[] }>(withClient("/watchlists/queries", clientId)),
   createWatchlist: (clientId: string, body: WatchlistInput) => post<Watchlist>("/watchlists", clientId, body),
   starterWatchlists: (clientId: string) => post<{ created: Watchlist[] }>("/watchlists/starter", clientId),
+  resetWatchlists: (clientId: string) => post<{ paused: number; created: Watchlist[] }>("/watchlists/reset", clientId),
   updateWatchlist: (clientId: string, id: number, body: Partial<Watchlist>) => put<Watchlist>(`/watchlists/${id}`, clientId, body),
   deleteWatchlist: (clientId: string, id: number) => request<{ deleted: number }>(withClient(`/watchlists/${id}`, clientId), { method: "DELETE" }),
   createTarget: (clientId: string, body: Partial<CommunityTarget> & { platform: string; name: string }) => post<CommunityTarget>("/targets", clientId, body),

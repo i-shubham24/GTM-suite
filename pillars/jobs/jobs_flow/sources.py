@@ -17,6 +17,8 @@ and is Real only when its Connections row is Real AND passed a live check, else 
 
 from __future__ import annotations
 
+import re
+
 import json
 import time
 from collections.abc import Callable
@@ -147,6 +149,25 @@ def _freelancer_live(backend: FreelancerBackend, query: str, limit: int) -> list
     return out
 
 
+# Short tech words that matter even though they are 2 letters long.
+_SHORT_KEYWORDS = frozenset({"ui", "ux", "js", "ai", "qa", "ml", "go", "ar", "vr"})
+# Words too generic to prove a listing is about the query on their own.
+_GENERIC_WORDS = frozenset({"website", "web", "site", "store", "app", "apps", "help", "need", "work", "project", "developer", "expert"})
+
+
+def keyword_pattern(query: str) -> re.Pattern[str] | None:
+    """Whole-word regex for the specific words in a search query (None = no filter).
+
+    Word boundaries stop "app" matching "whatsapp" and "shop" matching "photoshop"; generic
+    words like "website" are dropped unless nothing specific is left.
+    """
+    words = [w for w in re.findall(r"[a-z0-9][a-z0-9.+#-]*", (query or "").lower()) if len(w) > 2 or w in _SHORT_KEYWORDS]
+    specific = [w for w in words if w not in _GENERIC_WORDS] or words
+    if not specific:
+        return None
+    alts = "|".join(re.escape(w).replace(r"\.", r"\.?") for w in specific)  # next.js also matches nextjs
+    return re.compile(rf"(?<![a-z0-9])(?:{alts})(?![a-z0-9])", re.IGNORECASE)
+
 def fetch_freelancer(db: Session, client_id: str) -> tuple[list[dict[str, Any]], str, list[str]]:
     backend = resolve_freelancer(db, client_id)
     if backend.mode == "practice":
@@ -158,10 +179,10 @@ def fetch_freelancer(db: Session, client_id: str) -> tuple[list[dict[str, Any]],
     warnings: list[str] = [] if backend.token else [backend.detail]
     for q in queries:
         try:
-            q_words = [w for w in q.lower().split() if len(w) > 2]
+            pattern = keyword_pattern(q)
             for item in _freelancer_live(backend, q, min(limit, 8)):
-                hay = f"{item.get('title', '')} {item.get('body', '')}".lower()
-                if not q_words or any(w in hay for w in q_words):
+                hay = f"{item.get('title', '')} {item.get('body', '')}"
+                if pattern is None or pattern.search(hay):
                     jobs.append(item)
         except Exception as exc:  # noqa: BLE001
             warnings.append(f"Freelancer search failed for '{q}': {str(exc)[:120]}")

@@ -50,6 +50,16 @@ from pillars.outbound.outbound_flow.sequences import FOLLOWUP_WAIT_DAYS, validat
 _STEP_RE = re.compile(r"^campaign:(\d+):step:(\d+)$")
 
 
+
+
+def counts_as_sent(item: InboxItemRecord) -> bool:
+    """Whether an outbound email step really went out (or was simulated in Practice).
+
+    A manual hand-off is copy-ready text that may never have been emailed, so it must not start
+    the follow-up clock; a Practice send is a simulation of the whole sequence with no real mail.
+    """
+    return item.decision == "sent" or (item.decision == "handed_off" and item.send_mode == "practice")
+
 def _campaign_step_items(db: Session, client_id: str, campaign_id: int) -> list[InboxItemRecord]:
     prefix = f"campaign:{campaign_id}:"
     return db.scalars(
@@ -469,7 +479,7 @@ def approve_campaign_email(
         confirm_override=confirm_override,
         commit=False,
     )
-    if find is not None and updated.decision in ("sent", "handed_off"):
+    if find is not None and counts_as_sent(updated):
         raw = dict(find.raw_json or {})
         sent_steps = list(raw.get("sent_steps") or [])
         if 1 not in sent_steps:
@@ -571,7 +581,7 @@ def run_campaign_followups(
         email = str(raw.get("contact_email") or s1.channel_label or "").strip().lower()
         sent_steps = [int(x) for x in (raw.get("sent_steps") or [])]
 
-        if 1 not in sent_steps or s1.decision not in ("sent", "handed_off"):
+        if 1 not in sent_steps or not counts_as_sent(s1):
             skipped_results.append({"opportunity_id": opp.id, "reason": "step_1_not_sent"})
             continue
 
@@ -606,8 +616,11 @@ def run_campaign_followups(
         existing_fu = db.scalars(
             scoped_select(InboxItemRecord, cid, InboxItemRecord.source_ref == fu_ref)
         ).first()
-        if existing_fu is not None and existing_fu.decision in ("sent", "handed_off"):
+        if existing_fu is not None and counts_as_sent(existing_fu):
             skipped_results.append({"opportunity_id": opp.id, "reason": "already_sent_idempotent"})
+            continue
+        if existing_fu is not None and existing_fu.decision == "handed_off":
+            skipped_results.append({"opportunity_id": opp.id, "reason": "waiting_manual_send"})
             continue
 
         if existing_fu is None:
@@ -641,15 +654,22 @@ def run_campaign_followups(
         else:
             fu_item = existing_fu
 
-        updated = approve_inbox_item(
-            db,
-            fu_item.id,
-            publish_now=True,
-            reviewed_by="auto_l3:cold_sequences",
-            confirm_override=True,
-            commit=False,
-        )
-        if updated.decision in ("sent", "handed_off"):
+        # A savepoint per follow-up: if one fails its checks, emails already sent earlier in this
+        # loop keep their SendRecord (and idempotency key) instead of being rolled back and resent.
+        try:
+            with db.begin_nested():
+                updated = approve_inbox_item(
+                    db,
+                    fu_item.id,
+                    publish_now=True,
+                    reviewed_by="auto_l3:cold_sequences",
+                    confirm_override=True,
+                    commit=False,
+                )
+        except (ValueError, PermissionError) as exc:
+            skipped_results.append({"opportunity_id": opp.id, "reason": f"blocked: {str(exc)[:120]}"})
+            continue
+        if counts_as_sent(updated):
             sent_steps.append(next_step)
             raw_update(find, sent_steps=sent_steps, last_step_sent_at=iso(now))
             maybe_sample_spot_check(db, updated, TASK_SEQUENCE)

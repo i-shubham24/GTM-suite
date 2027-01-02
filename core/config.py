@@ -83,6 +83,13 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from_email: str = ""
+    # Real outbound email over SMTP only when this is true (credentials alone are not enough).
+    smtp_send_enabled: bool = False
+    # IMAP reply polling reuses SMTP_USER / SMTP_PASSWORD (Gmail App Password). Host defaults
+    # from SMTP_HOST (smtp.gmail.com -> imap.gmail.com).
+    imap_host: str = ""
+    imap_port: int = 993
+    imap_folder: str = "INBOX"
     outbound_webhook_url: str = ""
 
     @property

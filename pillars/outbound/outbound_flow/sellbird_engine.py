@@ -83,6 +83,45 @@ def verify_email_mx_free(email: str) -> tuple[bool, str, dict[str, Any]]:
         return False, "mx_lookup_failed", {"mode": "mx_free", "error": str(exc)[:100]}
 
 
+MAX_PAGE_BYTES = 150_000
+_EMAIL_JUNK_PREFIX = re.compile(r"^(?:u00[0-9a-f]{2}|%[0-9a-f]{2}|x3[ce])+", re.IGNORECASE)
+_ASSET_SUFFIX = re.compile(r"\.(?:png|jpe?g|gif|webp|avif|svg|ico|bmp|css|js)$", re.IGNORECASE)
+
+
+def _guard_public_request(request: httpx.Request) -> None:
+    from core.browser.crawler import _validate_public_url
+
+    _validate_public_url(str(request.url))
+
+
+def _read_html(client: httpx.Client, url: str, headers: dict[str, str]) -> str | None:
+    """GET an HTML page, reading at most MAX_PAGE_BYTES. None for errors and non-HTML responses."""
+    with client.stream("GET", url, headers=headers) as resp:
+        if resp.status_code >= 400:
+            return None
+        ctype = resp.headers.get("content-type", "").lower()
+        if ctype and "html" not in ctype and "text" not in ctype:
+            return None
+        chunks: list[bytes] = []
+        size = 0
+        for chunk in resp.iter_bytes():
+            chunks.append(chunk)
+            size += len(chunk)
+            if size >= MAX_PAGE_BYTES:
+                break
+        return b"".join(chunks)[:MAX_PAGE_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+
+
+def _same_site(host: str, domain: str) -> bool:
+    host, domain = (host or "").lower().strip("."), (domain or "").lower().strip(".")
+    return bool(host and domain) and (host == domain or host.endswith("." + domain))
+
+
+def _clean_email(raw: str) -> str:
+    low = _EMAIL_JUNK_PREFIX.sub("", (raw or "").strip().lower())
+    return "" if _ASSET_SUFFIX.search(low) else low
+
+
 def read_company_site(website_url: str, *, timeout: float = 4.5) -> dict[str, Any]:
     """Sellbird-style 3-page lightweight reader (/, /about, /contact): $0, zero LLM calls."""
     domain = _extract_domain(website_url)
@@ -99,13 +138,16 @@ def read_company_site(website_url: str, *, timeout: float = 4.5) -> dict[str, An
     seen_emails: set[str] = set()
 
     try:
-        with HttpClient(timeout=timeout, follow_redirects=True) as client:
+        # Every request, including each redirect hop, must go to a public host: search results
+        # are untrusted and a redirect to 169.254.169.254 or gtm-db must never be followed.
+        with HttpClient(
+            timeout=timeout, follow_redirects=True, max_redirects=3, event_hooks={"request": [_guard_public_request]}
+        ) as client:
             for page_url in pages:
                 try:
-                    resp = client.get(page_url, headers=headers)
-                    if resp.status_code >= 400:
+                    body = _read_html(client, page_url, headers)
+                    if body is None:
                         continue
-                    body = resp.text[:150_000]
                     tm = _TITLE_RE.search(body)
                     if tm and not titles:
                         t = re.sub(r"\s+", " ", html_lib.unescape(tm.group(1))).strip()[:140]
@@ -113,13 +155,14 @@ def read_company_site(website_url: str, *, timeout: float = 4.5) -> dict[str, An
                             titles.append(t)
 
                     for em in _EMAIL_FIND_RE.findall(body):
-                        low = em.lower()
-                        if any(bad in low for bad in _IGNORE_EMAIL_SUBSTR):
+                        low = _clean_email(em)
+                        if not low or any(bad in low for bad in _IGNORE_EMAIL_SUBSTR):
                             continue
-                        if domain in low or low.startswith(("hello@", "contact@", "info@", "sales@", "founders@", "support@")):
-                            if low not in seen_emails:
-                                seen_emails.add(low)
-                                emails.append(low)
+                        # Only the company's own addresses: a store page also shows support@shopify.com,
+                        # which would set the lead's domain to the platform and block every other store.
+                        if _same_site(low.rsplit("@", 1)[-1], domain) and low not in seen_emails:
+                            seen_emails.add(low)
+                            emails.append(low)
 
                     clean = _clean_html_text(body)
                     for kw in _SIGNAL_WORDS:
@@ -184,7 +227,7 @@ def discover_companies_web(
         warnings.extend(w)
         for h in hits:
             dom = _extract_domain(h.url)
-            if not dom or dom in seen_domains or any(b in dom for b in _BLOCKED_DOMAINS):
+            if not dom or dom in seen_domains or any(_same_site(dom, b) for b in _BLOCKED_DOMAINS):
                 continue
             seen_domains.add(dom)
             site = read_company_site(h.url)

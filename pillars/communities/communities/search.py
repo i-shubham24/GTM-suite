@@ -10,6 +10,7 @@ stays the single switch between practice and real.
 from __future__ import annotations
 
 import json
+import html
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -113,11 +114,25 @@ def _tavily(client: Any, key: str, query: SearchQuery, limit: int, now: datetime
     return hits
 
 
-def _reddit_rss(client: Any, query: SearchQuery, limit: int, now: datetime) -> list[SearchHit]:
-    """Fetch fresh public Reddit Atom RSS posts for reddit.com targets or global search."""
+def _reddit_time_window(freshness_days: int | None) -> str:
+    days = int(freshness_days or 7)
+    return "day" if days <= 1 else "week" if days <= 7 else "month" if days <= 31 else "year"
+
+
+_REDDIT_TRAILER = re.compile(r"\s*submitted by\s+/u/\S+.*$", re.IGNORECASE)
+
+
+def _reddit_rss(client: Any, query: SearchQuery, limit: int, now: datetime, warnings: list[str] | None = None) -> list[SearchHit]:
+    """Fetch fresh public Reddit Atom RSS posts for reddit.com targets or global search.
+
+    Reddit often answers cloud IPs with 429/403 or an HTML block page; each such failure is added
+    to `warnings` so a quiet run is not mistaken for "no Reddit threads".
+    """
+    warn = warnings if warnings is not None else []
     reddit_sites = [s for s in (query.sites or []) if "reddit.com" in s.lower()]
     if not reddit_sites:
         return []
+    window = _reddit_time_window(query.freshness_days)
     kw = (query.keyword or "").strip()
     kw_q = urllib.parse.quote_plus(kw) if kw else ""
     urls: list[str] = []
@@ -125,11 +140,11 @@ def _reddit_rss(client: Any, query: SearchQuery, limit: int, now: datetime) -> l
         m = re.search(r"reddit\.com/r/([A-Za-z0-9_]+)", s, re.I)
         if m and kw_q:
             sub = m.group(1)
-            urls.append(f"https://www.reddit.com/r/{sub}/search.rss?q={kw_q}&restrict_sr=1&sort=new&t=week")
+            urls.append(f"https://www.reddit.com/r/{sub}/search.rss?q={kw_q}&restrict_sr=1&sort=new&t={window}")
         elif m:
             urls.append(f"https://www.reddit.com/r/{m.group(1)}/new.rss")
     if not urls and kw_q:
-        urls.append(f"https://www.reddit.com/search.rss?q={kw_q}&sort=new&t=week")
+        urls.append(f"https://www.reddit.com/search.rss?q={kw_q}&sort=new&t={window}")
 
     ns = {"atom": "http://www.w3.org/2005/Atom"}
     hits: list[SearchHit] = []
@@ -138,10 +153,19 @@ def _reddit_rss(client: Any, query: SearchQuery, limit: int, now: datetime) -> l
     for rss_url in urls:
         try:
             resp = client.get(rss_url, headers=headers)
-            if getattr(resp, "status_code", 200) != 200:
+            status = getattr(resp, "status_code", 200)
+            if status != 200:
+                msg = f"Reddit RSS returned {status} (Reddit may be rate-limiting this server); Reddit threads may be missing from this run."
+                if msg not in warn:
+                    warn.append(msg)
+                if status == 429:
+                    break  # back off: further feeds in this run would be refused too
                 continue
             text = getattr(resp, "text", "") or ""
-            if not text.lstrip().startswith("<"):
+            if not text.lstrip().startswith("<") or text.lstrip()[:15].lower().startswith(("<!doctype", "<html")):
+                msg = "Reddit RSS returned a web page instead of a feed (blocked); Reddit threads may be missing from this run."
+                if msg not in warn:
+                    warn.append(msg)
                 continue
             root = ET.fromstring(text)
             for entry in root.findall("atom:entry", ns)[:limit]:
@@ -150,10 +174,11 @@ def _reddit_rss(client: Any, query: SearchQuery, limit: int, now: datetime) -> l
                 if not href or href in seen:
                     continue
                 seen.add(href)
-                title = (entry.findtext("atom:title", default="", namespaces=ns) or "").strip()
+                title = html.unescape((entry.findtext("atom:title", default="", namespaces=ns) or "").strip())
                 content = (entry.findtext("atom:content", default="", namespaces=ns) or "").strip()
-                snippet = re.sub(r"<[^>]+>", " ", content)
-                snippet = re.sub(r"\s+", " ", snippet).strip()[:400]
+                snippet = html.unescape(re.sub(r"<[^>]+>", " ", content))
+                snippet = re.sub(r"\s+", " ", snippet).strip()
+                snippet = _REDDIT_TRAILER.sub("", snippet).strip()[:400]
                 updated = (entry.findtext("atom:updated", default="", namespaces=ns) or "").strip()
                 hits.append(
                     SearchHit(
@@ -186,14 +211,14 @@ def search_real(backend: SearchBackend, query: SearchQuery, *, limit: int = 10, 
                 hits = _tavily(client, backend.tavily_key, query, limit, cur)
             except Exception as exc:  # noqa: BLE001
                 warnings.append(f"Tavily search failed: {str(exc)[:120]}")
-        rss_hits = _reddit_rss(client, query, limit, cur)
+        rss_hits = _reddit_rss(client, query, limit, cur, warnings)
         if rss_hits:
             seen_urls = {h.url.split("?")[0].rstrip("/") for h in hits}
             for rh in rss_hits:
                 if rh.url.split("?")[0].rstrip("/") not in seen_urls:
                     hits.append(rh)
                     seen_urls.add(rh.url.split("?")[0].rstrip("/"))
-    return hits[: max(limit, len(hits))], warnings
+    return hits[:limit], warnings
 
 
 # ---------------------------------------------------------------- practice

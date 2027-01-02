@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ExternalLink, Inbox, Mail, PenLine, Search, Settings } from "lucide-react";
+import { ChevronDown, ExternalLink, Inbox, Mail, PenLine, RotateCw, Search, Settings } from "lucide-react";
 import { Button, EmptyState, ModalForm, Panel, PillTabs, SelectField, StatusPill, TextField, cx } from "@/components/ui";
 import jobsApi, { type JobItem, type JobsSettings } from "./jobsApi";
 import { errorText, Notice, PlatformAvatar, ScorePill, timeAgo, TruthChips, type PushToast } from "./shared";
@@ -345,6 +345,11 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
                       {canDraft && (
                         <Button size="sm" icon={PenLine} disabled={busyId === j.find_id} onClick={() => void draft(j, j.status !== "qualified")}>
                           {j.status === "qualified" ? "Draft proposal" : "Draft anyway"}
+                        </Button>
+                      )}
+                      {j.inbox_id && !canDraft && j.ai_mode === "practice" && ["drafted", "in_inbox", "approved"].includes(j.status) && (
+                        <Button size="sm" variant="ghost" icon={RotateCw} disabled={busyId === j.find_id} onClick={() => void draft(j, true)}>
+                          Regenerate with AI
                         </Button>
                       )}
                       {j.inbox_id && !canDraft && (

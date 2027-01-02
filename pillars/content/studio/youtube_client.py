@@ -187,21 +187,58 @@ def video_id_from_url(url: str) -> str:
     return m.group(1) if m else ""
 
 
-def fetch_video_transcript(video_id_or_url: str, *, max_chars: int = 1600) -> str:
-    """Best-effort free YouTube transcript fetch (no API key required). Returns '' if unavailable."""
+TRANSCRIPT_TIMEOUT_S = 12.0
+_TRANSCRIPT_POOL = None
+
+
+def _transcript_entries(vid: str) -> list[Any]:
+    from youtube_transcript_api import YouTubeTranscriptApi  # type: ignore[import-not-found]
+
+    prefer = ["en", "en-US", "en-GB"]
+    if hasattr(YouTubeTranscriptApi, "get_transcript"):  # 0.6.x API
+        try:
+            return list(YouTubeTranscriptApi.get_transcript(vid, languages=prefer))
+        except Exception:  # noqa: BLE001 - try any language the video has
+            listing = YouTubeTranscriptApi.list_transcripts(vid)
+            return list(next(iter(listing)).fetch())
+    api = YouTubeTranscriptApi()  # 1.x API
+    try:
+        fetched = api.fetch(vid, languages=prefer)
+    except Exception:  # noqa: BLE001
+        fetched = next(iter(api.list(vid))).fetch()
+    return [{"text": getattr(s, "text", "")} for s in fetched]
+
+
+def fetch_video_transcript_with_reason(video_id_or_url: str, *, max_chars: int = 1600) -> tuple[str, str]:
+    """Free YouTube transcript (no API key). Returns (text, reason); reason is set when text is empty.
+
+    Runs with a hard deadline: the library makes HTTP calls without a timeout, and YouTube often
+    blocks cloud IPs, so a hang must never hold up the request.
+    """
+    import concurrent.futures
+
+    global _TRANSCRIPT_POOL
     vid = video_id_from_url(video_id_or_url) or (video_id_or_url or "").strip()
     if not vid or len(vid) < 6:
-        return ""
+        return "", "no video id"
+    if _TRANSCRIPT_POOL is None:
+        _TRANSCRIPT_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="yt-transcript")
+    future = _TRANSCRIPT_POOL.submit(_transcript_entries, vid)
     try:
-        from youtube_transcript_api import YouTubeTranscriptApi  # type: ignore[import-not-found]
+        entries = future.result(timeout=TRANSCRIPT_TIMEOUT_S)
+    except concurrent.futures.TimeoutError:
+        return "", f"timed out after {int(TRANSCRIPT_TIMEOUT_S)}s"
+    except ImportError:
+        return "", "youtube-transcript-api is not installed"
+    except Exception as exc:  # noqa: BLE001
+        name = type(exc).__name__
+        blocked = "Blocked" in name or "IpBlocked" in name or "TooManyRequests" in name
+        return "", ("YouTube is blocking this server's IP" if blocked else f"{name}")
+    joined = " ".join(str(e.get("text", "") if isinstance(e, dict) else getattr(e, "text", "")).strip() for e in entries)
+    text = re.sub(r"\s+", " ", joined).strip()[:max_chars]
+    return text, ("" if text else "empty transcript")
 
-        if hasattr(YouTubeTranscriptApi, "get_transcript"):
-            entries = YouTubeTranscriptApi.get_transcript(vid, languages=["en", "en-US", "en-GB"])
-        else:
-            api = YouTubeTranscriptApi()
-            fetched = api.fetch(vid, languages=["en", "en-US", "en-GB"])
-            entries = [{"text": getattr(s, "text", "")} for s in fetched]
-        joined = " ".join(str(e.get("text", "") if isinstance(e, dict) else getattr(e, "text", "")).strip() for e in entries)
-        return re.sub(r"\s+", " ", joined).strip()[:max_chars]
-    except Exception:  # noqa: BLE001
-        return ""
+
+def fetch_video_transcript(video_id_or_url: str, *, max_chars: int = 1600) -> str:
+    """Best-effort transcript text only ('' if unavailable). See fetch_video_transcript_with_reason."""
+    return fetch_video_transcript_with_reason(video_id_or_url, max_chars=max_chars)[0]

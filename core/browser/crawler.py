@@ -84,23 +84,30 @@ def _validate_public_url(raw_url: str) -> str:
         raise ValueError("URL must be a valid http:// or https:// address.")
 
     host = (parsed.hostname or "").strip().lower()
-    if not host or host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local"):
+    if not host or host in ("localhost", "127.0.0.1", "::1") or host.endswith((".local", ".internal", ".localhost")):
         raise ValueError("Blocked local/private host URL.")
 
+    def _non_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+        return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if _non_public(literal):
+            raise ValueError("Blocked non-public IP target.")
+        return parsed.geturl()
+    if "." not in host:
+        # Single-label names (gtm-api, gtm-db, ...) are Docker/intranet hosts, never company sites.
+        raise ValueError("Blocked single-label host.")
     try:
         infos = socket.getaddrinfo(host, None)
-        for info in infos:
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                raise ValueError("Blocked non-public network IP target.")
     except socket.gaierror:
-        # Leave DNS failures to request error handling unless syntactically private
-        try:
-            ip = ipaddress.ip_address(host)
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-                raise ValueError("Blocked non-public IP target.")
-        except ValueError:
-            pass
+        return parsed.geturl()  # DNS failure: the request itself will fail
+    for info in infos:
+        if _non_public(ipaddress.ip_address(info[4][0])):
+            raise ValueError("Blocked non-public network IP target.")
 
     return parsed.geturl()
 

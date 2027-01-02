@@ -33,6 +33,17 @@ service_lines:
       - project manager for freelance work
       - managed outsourcing
       - assignx
+    # Communities watch buyers who need software built (what AssignX delivers), not generic
+    # outsourcing or marketing talk.
+    watch_keywords:
+      - need a shopify developer
+      - hire wordpress developer
+      - looking for react developer
+      - need next.js developer
+      - mobile app development agency
+      - build an mvp for my startup
+      - tired of flaky freelancers
+      - need vetted developer
   - id: dolancer_doers
     name: DoLancer Specialist Network (Doers)
     billing_model: Pre-Scoped Fixed-Payout Projects (INR)
@@ -44,6 +55,8 @@ service_lines:
       - tired of upwork connects
       - freelance work without bidding
       - dolancer
+    # Job seekers are DoLancer's supply side; buyer-intent Communities search skips them.
+    community_watch: false
   - id: gem_contracts
     name: GeM Portal & Government Procurement
     billing_model: Tender / Annual Contract
@@ -53,6 +66,8 @@ service_lines:
       - government tender
       - public sector contract
       - annual maintenance bid
+    # Tenders are found by the Govt Tenders pillar, not community threads.
+    community_watch: false
 
 icps:
   - id: ax_icp_clients

@@ -24,6 +24,17 @@ def test_read_company_site_extracts_title_facts_signals_and_emails(monkeypatch: 
     class _Resp:
         status_code = 200
         text = html
+        headers = {"content-type": "text/html; charset=utf-8"}
+        encoding = "utf-8"
+
+        def __enter__(self) -> "_Resp":
+            return self
+
+        def __exit__(self, *a: Any) -> None:
+            pass
+
+        def iter_bytes(self) -> Any:
+            yield html.encode("utf-8")
 
     class _Client:
         def __init__(self, *a: Any, **k: Any) -> None:
@@ -33,6 +44,8 @@ def test_read_company_site_extracts_title_facts_signals_and_emails(monkeypatch: 
         def __exit__(self, *a: Any) -> None:
             pass
         def get(self, *a: Any, **k: Any) -> _Resp:
+            return _Resp()
+        def stream(self, *a: Any, **k: Any) -> _Resp:
             return _Resp()
 
     monkeypatch.setattr(sb, "HttpClient", _Client)
@@ -103,3 +116,19 @@ def test_discover_companies_web_wires_into_leads_with_mx(db: Session, monkeypatc
     assert res["discovered_sites"] == 1
     assert res["counts"]["verified"] == 1
     assert res["counts"]["qualified"] == 1
+
+
+def test_public_url_guard_blocks_internal_targets() -> None:
+    from core.browser.crawler import _validate_public_url
+
+    for bad in ("http://169.254.169.254/latest/meta-data", "http://gtm-db:5432/", "http://127.0.0.1/", "http://10.0.0.5/", "http://[::1]/"):
+        with pytest.raises(ValueError):
+            _validate_public_url(bad)
+
+
+def test_email_extraction_keeps_only_the_sites_own_addresses() -> None:
+    assert sb._same_site("mail.acme.com", "acme.com") and sb._same_site("acme.com", "acme.com")
+    assert not sb._same_site("shopify.com", "acme.com")
+    assert not sb._same_site("dropbox.com", "x.com")  # old substring check blocked this
+    assert sb._clean_email("u003einfo@acme.com") == "info@acme.com"
+    assert sb._clean_email("logo@2x.avif") == ""

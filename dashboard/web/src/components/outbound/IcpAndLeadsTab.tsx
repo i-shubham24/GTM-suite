@@ -325,14 +325,15 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
                 return (
                   <li key={icp.id}>
                     <Card padding="md" compact>
-                      <div className="flex items-start justify-between gap-2">
+                      {/* The title gets the card's full width (the column is narrow at 1280px); Edit / Delete sit in their own row below. */}
+                      <div>
                         <button
                           type="button"
                           onClick={() => setSelectedIcpId(icp.id)}
-                          className="min-w-0 flex-1 text-left"
+                          className="block w-full min-w-0 text-left"
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="line-clamp-2 text-sm font-semibold text-[var(--gtm-ink)]">{icp.name}</p>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <p className="min-w-0 basis-full text-sm font-semibold text-[var(--gtm-ink)]">{icp.name}</p>
                             {selected && <StatusPill tone="done" size="sm">Selected</StatusPill>}
                           </div>
                           <p className="mt-1 text-xs text-[var(--gtm-muted)]">
@@ -342,7 +343,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
                             Geo: {icp.regions.join(", ") || "Global"} | Headcount: {icp.size_bands.join(" / ") || "Any"}
                           </p>
                         </button>
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="mt-2 flex items-center justify-end gap-1">
                           <Button size="sm" variant="ghost" onClick={() => openEditIcp(icp)}>Edit</Button>
                           <IconCircleButton icon={Trash2} size="sm" label={`Delete ${icp.name}`} onClick={() => void removeIcp(icp)} />
                         </div>

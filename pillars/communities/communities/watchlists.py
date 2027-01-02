@@ -204,8 +204,19 @@ def delete_watchlist(db: Session, client_id: str, watchlist_id: int) -> None:
     db.flush()
 
 
+STARTER_NEGATIVES: list[str] = ["for hire", "hire me", "homework", "show hn", "[for hire]", "looking for work", "my portfolio"]
+
+
+def _service_watch_keywords(svc: Any) -> list[str]:
+    return list(svc.watch_keywords or svc.keywords)[:8]
+
+
 def seed_starter_watchlists(db: Session, client_id: str) -> list[SourceRecord]:
-    """One watchlist per Business Profile service line, from its keywords. Skips services already watched."""
+    """One watchlist per watched Business Profile service line. Skips services already watched.
+
+    Uses the service's `watch_keywords` (buyer phrases) when set, else its `keywords`; services
+    with `community_watch: false` (job-seeker or tender-only lines) are never seeded.
+    """
     from core.knowledge_base import KnowledgeBase
 
     cid = require_client_id(client_id)
@@ -213,10 +224,11 @@ def seed_starter_watchlists(db: Session, client_id: str) -> list[SourceRecord]:
         profile = KnowledgeBase().get_entity(cid)
     except Exception:  # noqa: BLE001
         return []
-    existing = {str((w.config_json or {}).get("service", "")) for w in list_watchlists(db, cid)}
+    existing = {str((w.config_json or {}).get("service", "")) for w in list_watchlists(db, cid, active_only=True)}
     created: list[SourceRecord] = []
     for svc in profile.service_lines:
-        if svc.id in existing or not svc.keywords:
+        keywords = _service_watch_keywords(svc)
+        if not svc.community_watch or svc.id in existing or not keywords:
             continue
         created.append(
             create_watchlist(
@@ -225,13 +237,29 @@ def seed_starter_watchlists(db: Session, client_id: str) -> list[SourceRecord]:
                 {
                     "name": svc.name,
                     "service": svc.id,
-                    "keywords": svc.keywords[:8],
-                    "negative_keywords": ["for hire", "hire me", "homework", "show hn"],
+                    "keywords": keywords,
+                    "negative_keywords": list(STARTER_NEGATIVES),
                     "phrase_variants": True,
                 },
             )
         )
     return created
+
+
+def reset_watchlists(db: Session, client_id: str) -> dict[str, Any]:
+    """Turn off every current watchlist, then seed fresh ones from the Business Profile.
+
+    Old watchlists are paused, not deleted, so their found threads and history stay linked and
+    any of them can be switched back on.
+    """
+    cid = require_client_id(client_id)
+    paused = 0
+    for w in list_watchlists(db, cid, active_only=True):
+        w.active = False
+        paused += 1
+    db.flush()
+    created = seed_starter_watchlists(db, cid)
+    return {"paused": paused, "created": [watchlist_to_dict(w) for w in created]}
 
 
 # ---------------------------------------------------------------- targets

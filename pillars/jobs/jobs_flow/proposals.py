@@ -195,7 +195,13 @@ def draft_proposal(
     if opp.status == "found":
         raise ValueError("Score this job before drafting.")
 
-    previous = ((existing.edited_text or "").strip() or existing.draft_text) if existing else ""
+    # A template (practice) draft is not worth revising: let the AI write fresh instead of
+    # polishing sample text (same fix as Communities replies).
+    previous = (
+        ((existing.edited_text or "").strip() or existing.draft_text)
+        if existing and (existing.ai_mode != "practice" or (existing.edited_text or "").strip())
+        else ""
+    )
     text, ai_mode, checks, cs = write_proposal(db, cid, find, opp, note=note, previous=previous, prefer_real=prefer_real, runner=runner)
     flags = sorted({v["code"] for v in checks["violations"]})
     if existing is None:

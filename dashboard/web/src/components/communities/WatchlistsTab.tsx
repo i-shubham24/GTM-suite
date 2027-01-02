@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, ListChecks, Plus, Radar, Search, Sparkles, Trash2, Users } from "lucide-react";
+import { Eye, ListChecks, Plus, Radar, RotateCw, Search, Sparkles, Trash2, Users } from "lucide-react";
 import { Button, Card, EmptyState, IconCircleButton, ModalForm, Panel, SelectField, StatusPill, TextField } from "@/components/ui";
 import communitiesApi, { type SearchQueryPreview, type WatchlistsResponse } from "@/lib/communitiesApi";
 import { errorText, Notice, PlatformAvatar, timeAgo, type PushToast } from "./shared";
@@ -187,7 +187,19 @@ export default function WatchlistsTab({ clientId, toast, onChanged, onRunFinder,
             ))}
           </ul>
         )}
-        <div className="mt-4 flex justify-end">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={RotateCw}
+            disabled={busy}
+            onClick={() => {
+              if (!window.confirm("Pause all current watchlists and start fresh ones from your services' buyer phrases? Paused watchlists keep their threads and can be switched back on.")) return;
+              void act(() => communitiesApi.resetWatchlists(clientId), "Watchlists reset to your services");
+            }}
+          >
+            Reset to my services
+          </Button>
           <Button variant="ghost" size="sm" icon={Sparkles} onClick={() => void act(() => communitiesApi.starterWatchlists(clientId), "Starter watchlists added")}>
             Add watchlists from my services
           </Button>

@@ -273,6 +273,12 @@ def post_starter(cid: str = Depends(client_scope), db: Session = Depends(get_db)
     return {"created": [wl.watchlist_to_dict(r) for r in rows]}
 
 
+@router.post("/watchlists/reset")
+def post_reset_watchlists(cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
+    """Pause every current watchlist and start fresh ones from the Business Profile's buyer phrases."""
+    return _run(db, lambda: wl.reset_watchlists(db, cid))
+
+
 @router.put("/watchlists/{watchlist_id}")
 def put_watchlist(watchlist_id: int, payload: WatchlistPatch, cid: str = Depends(client_scope), db: Session = Depends(get_db), _user: str = Depends(require_auth)) -> dict[str, Any]:
     data = {k: v for k, v in payload.model_dump().items() if v is not None}

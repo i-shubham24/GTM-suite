@@ -301,7 +301,8 @@ def draft_for_opportunity(
     existing.draft_text = text
     existing.edited_text = ""
     existing.ai_mode = ai_mode
-    existing.decision = "pending" if existing.decision in ("rejected", "pending") else existing.decision
+    # New text has not been reviewed, so any earlier approval no longer applies to it.
+    existing.decision = existing.decision if existing.decision == "sent" else "pending"
     existing.violations_json = checks["violations"]
     existing.safety_flags_json = flags
     existing.confidence = round(float(checks["confidence"]), 3)

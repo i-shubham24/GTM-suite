@@ -26,6 +26,8 @@ from pillars.jobs.jobs_flow import team_tasks as tt
 from pillars.jobs.jobs_flow.common import PILLAR, get_settings, iso, platform_label, save_settings
 from pillars.jobs.jobs_flow.scoring import BAND_LABELS
 
+JOB_BOARD_PLATFORMS: tuple[str, ...] = ("job_board", "remotive", "hn", "jobspy")
+
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 T = TypeVar("T")
@@ -202,7 +204,9 @@ def jobs_list(
 ) -> dict[str, Any]:
     stmt = scoped_select(FindRecord, cid, FindRecord.pillar == PILLAR)
     if platform and platform != "all":
-        stmt = stmt.where(FindRecord.platform == platform)
+        # "Job board" covers every board feed (Remotive, HN Who's Hiring, JobSpy), not one platform value.
+        plats = JOB_BOARD_PLATFORMS if platform == "job_board" else (platform,)
+        stmt = stmt.where(FindRecord.platform.in_(plats))
     if origin and origin != "all":
         stmt = stmt.where(FindRecord.origin == origin)
     finds = db.scalars(stmt.order_by(FindRecord.id.desc()).limit(limit)).all()

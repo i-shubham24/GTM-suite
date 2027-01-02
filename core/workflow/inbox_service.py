@@ -293,6 +293,38 @@ def _existing_send(db: Session, key: str) -> SendRecord | None:
     return db.scalars(select(SendRecord).where(SendRecord.idempotency_key == key)).first()
 
 
+def _email_subject_and_thread(db: Session, item: InboxItemRecord) -> tuple[str, str]:
+    """Subject for an outbound email and, for follow-ups, the Message-ID of step 1 to thread under.
+
+    The Inbox title is for the team ("Acme - info@acme.com"); the prospect must get the sequence
+    subject written with the draft. Follow-ups reuse the step-1 draft, so they go out as
+    "Re: <step-1 subject>" in the same thread.
+    """
+    draft = db.get(DraftRecord, item.draft_id) if item.draft_id else None
+    base = str(((draft.checks_passed_json if draft else {}) or {}).get("subject") or "").strip()
+    is_followup = "outbound_followup" in (item.safety_flags_json or [])
+    if not base:
+        base = (item.title or "").split(" (")[0].strip() if is_followup else ""
+    base = base or "Quick question"
+    if not is_followup:
+        return base, ""
+    first = db.scalars(
+        scoped_select(
+            InboxItemRecord,
+            item.client_id,
+            InboxItemRecord.draft_id == item.draft_id,
+            InboxItemRecord.opportunity_id.is_not(None),
+            InboxItemRecord.pillar == item.pillar,
+        ).order_by(InboxItemRecord.id.asc())
+    ).first() if item.draft_id else None
+    sent = db.scalars(
+        scoped_select(SendRecord, item.client_id, SendRecord.inbox_item_id == first.id, SendRecord.send_mode == "api")
+        .order_by(SendRecord.id.desc())
+    ).first() if first is not None else None
+    subject = base if base.lower().startswith("re:") else f"Re: {base}"
+    return subject, (sent.external_message_id if sent is not None else "")
+
+
 def _record_send(db: Session, item: InboxItemRecord, **fields: Any) -> SendRecord:
     row = SendRecord(
         client_id=item.client_id,
@@ -426,13 +458,17 @@ def approve_inbox_item(
             if svc == "gmail":
                 send_payload.update(_gmail_send_fields(db, item))
             if svc == "instantly" and isinstance(conn, PracticeConnector):
-                from core.connectors.real.mailbox import send_via_smtp_mailbox, smtp_mailbox_configured
+                from core.connectors.real.mailbox import send_via_smtp_mailbox, smtp_sending_enabled
 
-                if smtp_mailbox_configured():
+                # SMTP sends only when SMTP_SEND_ENABLED is on: an Instantly connection left on
+                # Practice must never turn into real mail just because SMTP credentials exist.
+                if smtp_sending_enabled():
+                    subject, in_reply_to = _email_subject_and_thread(db, item)
                     ok, msg_id, err = send_via_smtp_mailbox(
                         to_email=item.channel_label or "",
-                        subject=item.title or "Quick question",
+                        subject=subject,
                         body=final_text,
+                        in_reply_to=in_reply_to,
                     )
                     res = ConnectorSendResult(
                         confirmed=ok,

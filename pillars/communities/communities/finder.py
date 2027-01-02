@@ -40,6 +40,16 @@ from pillars.communities.communities.watchlists import (
 )
 
 
+
+UNDATED_SKIP_PLATFORMS: frozenset[str] = frozenset({"quora", "linkedin"})
+
+
+def _is_quota_error(warning: str) -> bool:
+    """A paid search provider (Tavily / Brave) refused for quota or rate limits. Reddit RSS
+    hiccups don't count: other sites can still be searched."""
+    low = warning.lower()
+    return "search failed" in low and any(code in low for code in ("429", "432", "433", "quota", "rate limit", "too many requests"))
+
 def queries_used_today(db: Session, client_id: str, now: datetime | None = None) -> int:
     start = day_start(now)
     runs = db.scalars(
@@ -138,13 +148,27 @@ def run_finder(
     to_draft: list[int] = []
     budget_cut = False
 
+    sent_searches: set[tuple[str, tuple[str, ...]]] = set()
     for q in queries:
         if counts["queries"] >= remaining:
             budget_cut = True
             break
+        # Tavily gets only the keyword (no quoted variants), so the "looking for" / "recommend"
+        # variants of one keyword would repeat the identical paid search. Send each search once.
+        search_text = (q.q if backend.brave_key else (q.keyword or q.q)).strip().lower()
+        search_key = (search_text, tuple(sorted(q.sites or [])))
+        if search_key in sent_searches:
+            continue
+        sent_searches.add(search_key)
         counts["queries"] += 1
         hits, q_warnings = run_search(backend, q, limit=limit, now=cur)
         warnings.extend(w for w in q_warnings if w not in warnings)
+        if not hits and any(_is_quota_error(w) for w in q_warnings):
+            # The provider refused (quota / rate limit): stop instead of burning the rest of the
+            # daily budget on queries that will all fail, and don't count the refused one.
+            counts["queries"] -= 1
+            warnings.append("Search provider limit reached (quota or rate limit); stopped this run early. Try again later.")
+            break
         counts["results"] += len(hits)
         for hit in hits:
             canon = canonicalize(hit.url)
@@ -163,6 +187,10 @@ def run_finder(
                 if age_hours > fresh_days * 24:
                     counts["too_old"] += 1
                     continue
+            elif canon.platform in UNDATED_SKIP_PLATFORMS:
+                # Tavily rarely dates Quora/LinkedIn pages, and undated ones are often years old.
+                counts["too_old"] += 1
+                continue
             else:
                 counts["age_unknown"] += 1
             if _existing_find(db, cid, canon.platform, canon.dedupe_key) is not None:

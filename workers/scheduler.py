@@ -22,11 +22,21 @@ logger = logging.getLogger(__name__)
 # Generic workflows whose work is now done by a dedicated scheduler (never run both).
 # Workflows that run somewhere else, so the generic loop below must not start them:
 # - communities / tenders / content results: their own ticks (communities tick, tenders tick, content tick)
-# - outbound_reply_sorter: replies are sorted the moment they arrive (/api/webhooks/outbound-reply)
+# - outbound_reply_sorter: sorted on arrival via /api/webhooks/outbound-reply; it still runs here
+#   (mailbox poll every 15 min) when an IMAP mailbox is configured, see _runs_here()
 # - daily_planner: Today is built live on every request; the 08:30 digest comes from the team tick
 REPLACED_BY_OWN_SCHEDULER: frozenset[str] = frozenset({
     "communities_find_check", "tenders_find_read", "content_results_reader", "outbound_reply_sorter", "daily_planner",
 })
+
+
+def _runs_here(workflow: str) -> bool:
+    """The Reply Sorter also polls the shared mailbox (IMAP) when one is configured."""
+    if workflow != "outbound_reply_sorter":
+        return False
+    from core.connectors.real.mailbox import imap_configured
+
+    return imap_configured()
 
 
 def _should_run_due(db, client_id: str, workflow: str, cadence_minutes: int, now: datetime) -> bool:
@@ -77,7 +87,7 @@ class GTMWorker:
                     ran_parts: list[str] = []
                     for sched in DEFAULT_WORKFLOW_SCHEDULE:
                         wf = str(sched["workflow"])
-                        if wf in REPLACED_BY_OWN_SCHEDULER:
+                        if wf in REPLACED_BY_OWN_SCHEDULER and not _runs_here(wf):
                             continue
                         pillar = WORKFLOW_PILLARS.get(wf, "shared")
                         if pillar != "shared" and not is_pillar_active_for_client(db, ent.id, pillar):

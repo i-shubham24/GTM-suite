@@ -249,6 +249,17 @@ def score_thread(
     )
 
 
+def watched_service_ids(client_id: str) -> set[str]:
+    """Service line ids this client watches communities for (see ServiceLine.community_watch)."""
+    try:
+        from core.knowledge_base import KnowledgeBase
+
+        profile = KnowledgeBase().get_entity(client_id)
+    except Exception:  # noqa: BLE001 - no profile: no gate
+        return set()
+    return {s.id for s in profile.service_lines if s.community_watch}
+
+
 def apply_score(
     db: Session,
     engine: WorkflowEngine,
@@ -259,10 +270,17 @@ def apply_score(
     owner: str = "content_communities",
 ) -> OpportunityRecord:
     """Persist the score as an Opportunity (qualified / skipped) and keep the details on the Find."""
+    score, reasons = result.score, list(result.reasons)
+    watched = watched_service_ids(find.client_id)
+    if result.ai_mode == "real" and watched and result.matched_service not in watched and score >= min_score:
+        # A high score alone is not enough: the thread must be about a service this client sells
+        # (e.g. an ad-budget thread must not qualify for a software delivery company).
+        score = max(0, min_score - 1)
+        reasons.append(f"Not about a service we offer here (matched '{result.matched_service or 'none'}'); kept below the bar.")
     opp = engine.score_find(
         find,
-        score=result.score,
-        reasons=result.reasons,
+        score=score,
+        reasons=reasons,
         matched_service=result.matched_service,
         region=result.region,
         min_score=min_score,

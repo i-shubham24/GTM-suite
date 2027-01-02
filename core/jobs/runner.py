@@ -57,7 +57,7 @@ DEFAULT_WORKFLOW_SCHEDULE: list[dict[str, Any]] = [
     {"workflow": "content_competitor_watch", "pillar": "content", "schedule": "daily 07:00", "cadence_minutes": 1440, "label": "Content: Competitor Watch"},
     {"workflow": "content_results_reader", "pillar": "content", "schedule": "48h & 7d after posting (content tick)", "cadence_minutes": 720, "label": "Content: Results Reader"},
     {"workflow": "outbound_lead_find", "pillar": "outbound", "schedule": "daily 09:00", "cadence_minutes": 1440, "label": "Outbound: Find Leads"},
-    {"workflow": "outbound_reply_sorter", "pillar": "outbound", "schedule": "real-time (reply webhook)", "cadence_minutes": 15, "label": "Outbound: Reply Sorter"},
+    {"workflow": "outbound_reply_sorter", "pillar": "outbound", "schedule": "every 15 min (mailbox) + reply webhook", "cadence_minutes": 15, "label": "Outbound: Reply Sorter"},
     {"workflow": "tenders_find_read", "pillar": "tenders", "schedule": "daily 08:00 & 18:00 IST", "cadence_minutes": 720, "label": "Tenders: Find + Read"},
     {"workflow": "offline_shop_scan", "pillar": "offline", "schedule": "daily 09:00", "cadence_minutes": 1440, "label": "Offline: Shop Finder"},
     {"workflow": "inbound_desk", "pillar": "inbound", "schedule": "real-time / 5 min", "cadence_minutes": 5, "label": "Inbound Desk: First Reply"},
@@ -191,7 +191,7 @@ class UnifiedJobRunner:
             "content_competitor_watch": f"Competitor Watcher checked {found} videos, found {qual} real outliers",
             "content_results_reader": f"Results Reader checked {found} posted item(s)",
             "outbound_lead_find": f"Lead Finder checked {found} companies, {qual} verified ICP fits, {drafted} emails drafted",
-            "outbound_reply_sorter": f"Reply Sorter checked {found} reply item(s)",
+            "outbound_reply_sorter": f"Reply Sorter checked {found} new mailbox message(s), {qual} replies to our emails",
             "tenders_find_read": f"Tender Finder checked {found} tenders, {qual} eligible bids prepared",
             "offline_shop_scan": f"Shop Finder checked {found} local stores, {qual} strong website pitches",
             "inbound_desk": f"Inbound Desk checked {found} message(s), drafted {drafted} fast replies",
@@ -251,9 +251,17 @@ class UnifiedJobRunner:
                 text_key="body_text",
             )
         if workflow == "outbound_reply_sorter":
-            return {"found": 0, "qualified": 0, "skipped": 0, "drafted": 0, "in_inbox": 0}, [
-                "No buffered outbound webhook replies pending; real-time classification runs via /api/webhooks/outbound-reply."
-            ]
+            from pillars.outbound.outbound_flow.mailbox_replies import poll_mailbox_replies
+
+            polled = poll_mailbox_replies(self.db, only_client=self.client_id, prefer_real=prefer_real)
+            interested = int(polled["categories"].get("interested", 0))
+            return {
+                "found": polled["checked"],
+                "qualified": polled["matched"],
+                "skipped": polled["skipped"],
+                "drafted": interested,
+                "in_inbox": interested,
+            }, polled["warnings"]
         if workflow == "inbound_desk":
             return self._run_find_score_draft(
                 pillar="inbound",

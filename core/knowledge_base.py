@@ -26,6 +26,10 @@ class ServiceLine(BaseModel):
     billing_model: str
     description: str
     keywords: list[str] = Field(default_factory=list)
+    # Communities: buyer phrases to watch for this service (falls back to `keywords`), and whether
+    # to watch communities for it at all (off for supply-side or tender-only services).
+    watch_keywords: list[str] = Field(default_factory=list)
+    community_watch: bool = True
 
 
 class ICPProfile(BaseModel):

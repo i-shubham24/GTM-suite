@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ExternalLink, PenLine, Search } from "lucide-react";
+import { ChevronDown, ExternalLink, PenLine, RotateCw, Search } from "lucide-react";
 import { Button, EmptyState, Panel, PillTabs, SelectField, cx } from "@/components/ui";
 import communitiesApi, { type Thread } from "@/lib/communitiesApi";
 import { ageText, errorText, Notice, PlatformAvatar, ScorePill, TruthChips, type PushToast } from "./shared";
@@ -177,6 +177,11 @@ export default function ThreadsTab({ clientId, toast, refreshKey, onTotalChange,
                       {canDraft && (
                         <Button size="sm" icon={PenLine} disabled={busyId === t.find_id} onClick={() => void draft(t, t.status !== "qualified")}>
                           {t.status === "qualified" ? "Draft reply" : "Draft anyway"}
+                        </Button>
+                      )}
+                      {t.inbox_id && !canDraft && t.ai_mode === "practice" && ["drafted", "in_inbox", "approved"].includes(t.status) && (
+                        <Button size="sm" variant="ghost" icon={RotateCw} disabled={busyId === t.find_id} onClick={() => void draft(t, true)}>
+                          Regenerate with AI
                         </Button>
                       )}
                       {t.inbox_id && !canDraft && (

@@ -123,7 +123,15 @@ function ReplyCard({ r, clientId, toast, onChanged }: { r: Reply; clientId: stri
             </>
           ) : (
             <>
-              <Button size="sm" icon={Copy} onClick={() => void copy()}>Copy reply</Button>
+              <Button
+                size="sm"
+                icon={Copy}
+                disabled={busy || blocking.length > 0}
+                title={blocking.length > 0 ? "Fix the flagged issues before posting" : undefined}
+                onClick={() => void copy()}
+              >
+                Copy reply
+              </Button>
               {r.thread_url && (
                 <a href={r.thread_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gtm-hairline)] px-3.5 py-1.5 text-xs font-semibold text-[var(--gtm-ink)]">
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Open thread
@@ -136,7 +144,10 @@ function ReplyCard({ r, clientId, toast, onChanged }: { r: Reply; clientId: stri
                   variant="ghost"
                   icon={RotateCw}
                   disabled={busy}
-                  onClick={() => void run(() => communitiesApi.draft(clientId, r.opportunity_id as number, { note: "" }), "Reply regenerated")}
+                  onClick={() => {
+                    if (r.edited && !window.confirm("Regenerating replaces your edited text with a new draft. Continue?")) return;
+                    void run(() => communitiesApi.draft(clientId, r.opportunity_id as number, { note: "" }), "Reply regenerated");
+                  }}
                 >
                   {r.ai_mode === "practice" ? "Regenerate with AI" : "Regenerate"}
                 </Button>

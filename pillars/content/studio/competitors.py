@@ -308,11 +308,15 @@ def watch_competitor(db: Session, client_id: str, comp: ContentCompetitor, *, us
         url = str(h.get("url") or "")
         row = db.scalars(scoped_select(ContentOutlier, cid, ContentOutlier.video_url == url)).first() if url else None
         if row is None:
-            transcript = (
-                yt.fetch_video_transcript(str(h.get("video_id") or url), max_chars=1500)
+            transcript, why = (
+                yt.fetch_video_transcript_with_reason(str(h.get("video_id") or url), max_chars=1500)
                 if origin == "live" and comp.platform == "youtube"
-                else ""
+                else ("", "")
             )
+            if why:
+                msg = f"{comp.profile_handle}: transcript unavailable ({why}); decoded from the title only."
+                if msg not in warnings:
+                    warnings.append(msg)
             dec = decode_outlier(
                 db,
                 cid,

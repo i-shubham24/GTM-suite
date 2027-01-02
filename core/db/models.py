@@ -765,6 +765,26 @@ class AutomationLevel(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class ProcessedInboundEmail(Base):
+    """A mailbox message the IMAP reply poller has already looked at (so it is handled once).
+
+    Only the Message-ID and the match result are kept; bodies of unmatched mail are never stored.
+    client_id is '*' when the message did not match any email we sent.
+    """
+
+    __tablename__ = "processed_inbound_emails"
+    __table_args__ = (UniqueConstraint("mailbox", "message_id", name="uq_processed_inbound_mailbox_msg"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mailbox: Mapped[str] = mapped_column(String(256), index=True)
+    message_id: Mapped[str] = mapped_column(String(512))
+    client_id: Mapped[str] = mapped_column(String(64), default="*", index=True)
+    matched_email: Mapped[str] = mapped_column(String(320), default="")
+    match_rule: Mapped[str] = mapped_column(String(32), default="")  # in_reply_to | references | sender | bounce | none
+    category: Mapped[str] = mapped_column(String(32), default="")
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AssistantPendingAction(Base):
     """An assistant action waiting for the person's Confirm (single use, 10 minute expiry).
 
