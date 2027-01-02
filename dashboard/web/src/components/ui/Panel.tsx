@@ -43,9 +43,8 @@ export default function Panel({
       )}
     >
       {hasHeader && (
-        <header className="mb-5 flex flex-wrap items-center gap-4 sm:mb-6">
-          {/* Title keeps at least ~18rem; when the centre/actions do not fit beside it they wrap below. */}
-          <div className="min-w-0 flex-[1_1_18rem]">
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:mb-6 sm:gap-4">
+          <div className={cx("min-w-0", dense ? "flex-[1_1_10rem]" : "flex-[1_1_16rem]")}>
             {title && (
               <Heading id={headingId} className="text-lg font-semibold tracking-tight">
                 {title}
@@ -53,7 +52,7 @@ export default function Panel({
             )}
             {subtitle && <p className="mt-0.5 text-sm text-[var(--gtm-muted)]">{subtitle}</p>}
           </div>
-          {center && <div className="order-last w-full min-w-0 max-w-full overflow-x-auto sm:order-none sm:w-auto">{center}</div>}
+          {center && <div className="order-last w-full min-w-0 max-w-full overflow-x-auto lg:order-none lg:w-auto">{center}</div>}
           {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}

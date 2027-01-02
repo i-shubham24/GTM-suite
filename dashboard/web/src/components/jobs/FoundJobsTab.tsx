@@ -210,28 +210,32 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
         </div>
       }
     >
-      <div className="mb-4 grid gap-3 sm:grid-cols-[200px_160px]">
-        <SelectField
-          label="Platform"
-          value={platform}
-          onChange={setPlatform}
-          options={[
-            { value: "all", label: "All platforms" },
-            { value: "upwork", label: "Upwork" },
-            { value: "fiverr", label: "Fiverr" },
-            { value: "freelancer", label: "Freelancer.com" },
-            { value: "job_board", label: "Job board" },
-          ]}
-        />
-        <SelectField
-          label="Lowest score"
-          value={minScore}
-          onChange={setMinScore}
-          options={[
-            { value: "", label: "Any" },
-            ...[4, 6, 7, 8, 9].map((s) => ({ value: String(s), label: `${s}+` })),
-          ]}
-        />
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-52">
+          <SelectField
+            label="Platform"
+            value={platform}
+            onChange={setPlatform}
+            options={[
+              { value: "all", label: "All platforms" },
+              { value: "upwork", label: "Upwork" },
+              { value: "fiverr", label: "Fiverr" },
+              { value: "freelancer", label: "Freelancer.com" },
+              { value: "job_board", label: "Job board" },
+            ]}
+          />
+        </div>
+        <div className="w-full sm:w-44">
+          <SelectField
+            label="Lowest score"
+            value={minScore}
+            onChange={setMinScore}
+            options={[
+              { value: "", label: "Any" },
+              ...[4, 6, 7, 8, 9].map((s) => ({ value: String(s), label: `${s}+` })),
+            ]}
+          />
+        </div>
       </div>
 
       {error && <Notice tone="warning">{error}</Notice>}

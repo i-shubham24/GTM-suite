@@ -44,6 +44,7 @@ const TILES: Tile[] = [
   { id: "proposals", label: "Proposals" },
   { id: "metrics", label: "Win rates" },
   { id: "profiles", label: "Profiles & health" },
+  { id: "platforms", label: "Platforms & setup" },
 ];
 
 export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspaceProps) {

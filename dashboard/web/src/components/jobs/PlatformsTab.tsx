@@ -51,16 +51,18 @@ const SCAN_SOURCES: { key: ScanSourceKey; label: string }[] = [
 function SourceLine({ src }: { src: PlatformJobSource }) {
   const Icon = src.via === "email_alert" ? Mail : src.via === "none" ? Store : Globe;
   return (
-    <li className="flex items-start gap-2 text-sm">
+    <li className="flex items-start gap-2.5 text-sm">
       <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gtm-muted)]" />
-      <span className="min-w-0">
-        <span className="font-semibold">{VIA_TEXT[src.via]}</span>
-        {src.state !== "none" && (
-          <StatusPill tone={STATUS_TONE[src.state as PlatformStatus] ?? "neutral"} size="sm">
-            {src.state.replace("_", " ")}
-          </StatusPill>
-        )}
-        <span className="block text-[var(--gtm-muted)]">{src.detail}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold">{VIA_TEXT[src.via]}</span>
+          {src.state !== "none" && (
+            <StatusPill tone={STATUS_TONE[src.state as PlatformStatus] ?? "neutral"} size="sm">
+              {src.state.replace("_", " ")}
+            </StatusPill>
+          )}
+        </span>
+        <span className="mt-0.5 block text-[var(--gtm-muted)]">{src.detail}</span>
       </span>
     </li>
   );
@@ -72,6 +74,8 @@ function PlatformCard({ p }: { p: PlatformInfo }) {
     <Panel
       dense
       as="h3"
+      className="flex h-full flex-col"
+      bodyClassName="flex flex-1 flex-col"
       title={
         <span className="flex min-w-0 items-center gap-3">
           <PlatformAvatar platform={p.key} label={p.label} />
@@ -112,20 +116,22 @@ function PlatformCard({ p }: { p: PlatformInfo }) {
         </p>
       ))}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--gtm-hairline)] pt-3">
-        <Button size="sm" variant="secondary" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          {open ? "Hide details" : "What it can do and setup"}
-        </Button>
-        {p.signup_url && (
-          <a
-            className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--gtm-ink)] underline-offset-2 hover:underline"
-            href={p.signup_url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open {p.label} <ExternalLink aria-hidden className="h-3.5 w-3.5" />
-          </a>
-        )}
+      <div className="mt-auto pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gtm-hairline)] pt-3">
+          <Button size="sm" variant="secondary" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            {open ? "Hide details" : "What it can do and setup"}
+          </Button>
+          {p.signup_url && (
+            <a
+              className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--gtm-ink)] underline-offset-2 hover:underline"
+              href={p.signup_url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open {p.label} <ExternalLink aria-hidden className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
       </div>
 
       {open && (
@@ -231,7 +237,7 @@ export default function PlatformsTab({ clientId, toast, refreshKey, onChanged }:
             <p className="text-xs text-[var(--gtm-muted)]">
               Switch a source off to stop scanning it. A source that is on still needs its connection set to Real in Settings.
             </p>
-            <div className="mt-2 flex flex-wrap gap-4">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2.5">
               {SCAN_SOURCES.map((s) => (
                 <label key={s.key} className="flex items-center gap-2 text-sm">
                   <input
@@ -276,7 +282,7 @@ export default function PlatformsTab({ clientId, toast, refreshKey, onChanged }:
             </h2>
             <p className="text-sm text-[var(--gtm-muted)]">{g.subtitle}</p>
           </div>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
             {g.items.map((p) => (
               <PlatformCard key={p.key} p={p} />
             ))}
