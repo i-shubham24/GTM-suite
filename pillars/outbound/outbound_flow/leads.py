@@ -8,6 +8,7 @@ Strict rules:
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import time
@@ -187,19 +188,19 @@ _CODE_MARKER_RE = re.compile(
 
 def extract_clean_facts(raw_text: str, *, max_facts: int = 2) -> list[str]:
     """Extract readable company sentences from scraped HTML/text, rejecting CSS/JS/comment noise."""
-    cleaned = _NOISE_HTML_RE.sub(" ", raw_text or "")
+    cleaned = html_lib.unescape(_NOISE_HTML_RE.sub(" ", raw_text or ""))
     # Strip CSS declaration blocks in case rules leaked outside <style>.
     for _ in range(3):
         next_cleaned = _CSS_RULE_RE.sub(" ", cleaned)
         if next_cleaned == cleaned:
             break
         cleaned = next_cleaned
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    cleaned = html_lib.unescape(re.sub(r"\s+", " ", cleaned).strip())
     if not cleaned:
         return []
     out: list[str] = []
     for raw_sent in re.split(r"(?<=[.!?])\s+|\n+", cleaned):
-        s = raw_sent.strip(" \t\r\n;:,|-")
+        s = raw_sent.strip(" \t\r\n;:,|->")
         if not (30 <= len(s) <= 220) or len(s.split()) < 5:
             continue
         if _CODE_MARKER_RE.search(s):
@@ -228,7 +229,7 @@ def _fetch_website_facts(
         res = conn.fetch(client_id=client_id, params={"url": website})
         if res.items:
             it = res.items[0]
-            title = str(it.get("title") or "").strip()
+            title = html_lib.unescape(str(it.get("title") or "").strip())
             excerpt = str(it.get("excerpt") or "").strip()
             stack = [str(s) for s in (it.get("stack") or []) if str(s).strip()]
             facts = extract_clean_facts(excerpt, max_facts=1)

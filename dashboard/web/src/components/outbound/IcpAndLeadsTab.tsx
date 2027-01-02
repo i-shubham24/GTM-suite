@@ -249,7 +249,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "company",
       header: "Company & Contact",
       render: (r) => (
-        <div className="min-w-[140px] max-w-[190px]">
+        <div className="min-w-[125px] max-w-[175px]">
           <p className="truncate font-semibold text-[var(--gtm-ink)]">{r.company_name}</p>
           <p className="truncate text-xs text-[var(--gtm-muted)]">
             {r.contact_name || "Contact"} {r.contact_title ? `(${r.contact_title})` : ""}
@@ -262,7 +262,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "verify",
       header: "Verification & Dedup",
       render: (r) => (
-        <div className="min-w-[110px] space-y-1">
+        <div className="min-w-[100px] space-y-1">
           <div className="flex flex-wrap gap-1.5">
             {r.email_verified ? (
               <StatusPill tone="done" size="sm">Verified</StatusPill>
@@ -281,8 +281,8 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       header: "Website Facts & Signals",
       hideOnMobile: true,
       render: (r) => (
-        <div className="min-w-[150px] max-w-[205px] space-y-1">
-          <p className="line-clamp-2 text-xs text-[var(--gtm-ink)]">{r.facts[0] || r.signals || "No facts captured"}</p>
+        <div className="min-w-[130px] max-w-[185px] space-y-1">
+          <p className="line-clamp-2 break-words text-xs text-[var(--gtm-ink)]">{r.facts[0] || r.signals || "No facts captured"}</p>
           <TruthChips origin={r.origin} aiMode={r.ai_mode} />
         </div>
       ),
@@ -291,9 +291,9 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       key: "score",
       header: "Fit Score",
       render: (r) => (
-        <div className="min-w-[100px] space-y-1">
+        <div className="min-w-[95px] space-y-1">
           <ScorePill score={r.score} />
-          <p className="max-w-[140px] truncate text-[11px] text-[var(--gtm-muted)]">{r.reasons[0] || r.status}</p>
+          <p className="max-w-[130px] truncate text-[11px] text-[var(--gtm-muted)]">{r.reasons[0] || r.status}</p>
         </div>
       ),
     },
@@ -305,7 +305,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
     <div className="space-y-6">
       {error && <Notice tone="warning">{error}</Notice>}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(290px,330px)_minmax(0,1fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(280px,315px)_minmax(0,1fr)]">
         <Panel
           title="Ideal Customer Profiles"
           subtitle="Define industries, geo, headcount, titles, and pain triggers per client."
@@ -331,8 +331,8 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
                           onClick={() => setSelectedIcpId(icp.id)}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <div className="flex items-center gap-2">
-                            <p className="truncate text-sm font-semibold text-[var(--gtm-ink)]">{icp.name}</p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="line-clamp-2 text-sm font-semibold text-[var(--gtm-ink)]">{icp.name}</p>
                             {selected && <StatusPill tone="done" size="sm">Selected</StatusPill>}
                           </div>
                           <p className="mt-1 text-xs text-[var(--gtm-muted)]">

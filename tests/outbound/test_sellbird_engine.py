@@ -51,10 +51,10 @@ def test_extract_clean_facts_rejects_css_comments_and_js() -> None:
         ":root{--ast-post-nav-space:0;color:#111;} "
         "<!-- Astra header --> "
         "var ct_local = { ajaxurl: '/wp-admin' }; "
-        "<p>AssignXperts provides dedicated remote product engineering squads for scaling startups.</p>"
+        "<p>&gt; AssignXperts &amp; Partners provides dedicated remote product engineering squads for scaling startups.</p>"
     )
     facts = extract_clean_facts(dirty)
-    assert facts == ["AssignXperts provides dedicated remote product engineering squads for scaling startups."]
+    assert facts == ["AssignXperts & Partners provides dedicated remote product engineering squads for scaling startups."]
 
 
 def test_discover_companies_web_wires_into_leads_with_mx(db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
