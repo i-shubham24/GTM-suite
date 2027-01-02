@@ -42,18 +42,6 @@ html.dark {
   --gtm-ink: #f4f4f5;
   --gtm-muted: #9a9aa2;
   --gtm-obsidian: #fafafa;
-  --gtm-tint-blue: rgba(142, 169, 248, 0.1);
-  --gtm-tint-blue-line: rgba(142, 169, 248, 0.22);
-  --gtm-tint-violet: rgba(168, 140, 250, 0.1);
-  --gtm-tint-violet-line: rgba(168, 140, 250, 0.22);
-  --gtm-tint-mint: rgba(110, 214, 170, 0.09);
-  --gtm-tint-mint-line: rgba(110, 214, 170, 0.2);
-  --gtm-tint-peach: rgba(250, 170, 120, 0.09);
-  --gtm-tint-peach-line: rgba(250, 170, 120, 0.2);
-  --gtm-tint-rose: rgba(225, 112, 102, 0.1);
-  --gtm-tint-rose-line: rgba(225, 112, 102, 0.22);
-  --gtm-tint-sand: rgba(220, 200, 150, 0.08);
-  --gtm-tint-sand-line: rgba(220, 200, 150, 0.18);
   --color-slate-950: #0c0c0e;
   --color-slate-900: #161619;
   --color-slate-800: #222226;
@@ -66,6 +54,23 @@ html.dark {
   --color-slate-100: #f4f4f5;
   --color-slate-50: #fafafa;
 }
+
+/* Soft tints in dark mode (separate from the frozen html.dark colour block above). */
+:root.dark {
+  --gtm-tint-blue: rgba(142, 169, 248, 0.1);
+  --gtm-tint-blue-line: rgba(142, 169, 248, 0.22);
+  --gtm-tint-violet: rgba(168, 140, 250, 0.1);
+  --gtm-tint-violet-line: rgba(168, 140, 250, 0.22);
+  --gtm-tint-mint: rgba(110, 214, 170, 0.09);
+  --gtm-tint-mint-line: rgba(110, 214, 170, 0.2);
+  --gtm-tint-peach: rgba(250, 170, 120, 0.09);
+  --gtm-tint-peach-line: rgba(250, 170, 120, 0.2);
+  --gtm-tint-rose: rgba(225, 112, 102, 0.1);
+  --gtm-tint-rose-line: rgba(225, 112, 102, 0.22);
+  --gtm-tint-sand: rgba(220, 200, 150, 0.08);
+  --gtm-tint-sand-line: rgba(220, 200, 150, 0.18);
+}
+
 
 body {
   background: var(--gtm-canvas);
