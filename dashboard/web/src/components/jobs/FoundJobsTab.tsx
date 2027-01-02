@@ -246,14 +246,14 @@ export default function FoundJobsTab({ clientId, toast, refreshKey, onDrafted, o
           title={total === 0 ? "No jobs found yet" : "No jobs match this filter"}
           description={
             total === 0
-              ? "Run a scan for Freelancer.com and job boards, load practice alert emails, or paste an Upwork or Fiverr alert email."
+              ? "Run a scan for Freelancer.com and job boards, pull Gmail alert emails, or paste an Upwork or Fiverr alert email."
               : "Try another status tab or lower the minimum score filter."
           }
           steps={
             total === 0
               ? [
-                  "Press 'Scan jobs now' at the top to fetch Freelancer.com or practice jobs",
-                  "Press 'Practice alert emails' to test Upwork and Fiverr email parsing",
+                  "Press 'Scan jobs now' at the top to fetch Freelancer.com and public job boards",
+                  "Use 'Paste alert email' or 'Pull Gmail alerts' to import Upwork and Fiverr alerts",
                   "Review good fits (score 7+) and open their L2 proposal drafts",
                 ]
               : undefined

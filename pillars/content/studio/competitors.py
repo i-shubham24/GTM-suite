@@ -233,10 +233,29 @@ def _decode_rules(title: str) -> tuple[str, str]:
     return hook, fmt
 
 
-def decode_outlier(db: Session, cid: str, *, title: str, handle: str, platform: str, multiplier: float, prefer_real: bool = True) -> dict[str, Any]:
+def decode_outlier(
+    db: Session,
+    cid: str,
+    *,
+    title: str,
+    handle: str,
+    platform: str,
+    multiplier: float,
+    transcript: str = "",
+    prefer_real: bool = True,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "title": title,
+        "handle": handle,
+        "channel": platform,
+        "outlier_multiplier": multiplier,
+        "task": "Decode the hook and format of this above-median video.",
+    }
+    if transcript:
+        payload["transcript_excerpt"] = transcript[:1500]
     out, ai_mode, warnings = HelperRunner(db, cid).run_with_meta(
         "competitor_watcher",
-        {"title": title, "handle": handle, "channel": platform, "outlier_multiplier": multiplier, "task": "Decode the hook and format of this above-median video."},
+        payload,
         prefer_real=prefer_real,
     )
     items = out.get("items") or []
@@ -289,7 +308,21 @@ def watch_competitor(db: Session, client_id: str, comp: ContentCompetitor, *, us
         url = str(h.get("url") or "")
         row = db.scalars(scoped_select(ContentOutlier, cid, ContentOutlier.video_url == url)).first() if url else None
         if row is None:
-            dec = decode_outlier(db, cid, title=str(h.get("title") or ""), handle=comp.profile_handle, platform=comp.platform, multiplier=h["multiplier"], prefer_real=prefer_real)
+            transcript = (
+                yt.fetch_video_transcript(str(h.get("video_id") or url), max_chars=1500)
+                if origin == "live" and comp.platform == "youtube"
+                else ""
+            )
+            dec = decode_outlier(
+                db,
+                cid,
+                title=str(h.get("title") or ""),
+                handle=comp.profile_handle,
+                platform=comp.platform,
+                multiplier=h["multiplier"],
+                transcript=transcript,
+                prefer_real=prefer_real,
+            )
             row = ContentOutlier(
                 entity_id=cid, profile_handle=comp.profile_handle, platform=comp.platform, video_title=str(h.get("title") or "")[:512],
                 video_url=url[:1024], views_24h=int(h.get("views") or 0), outlier_multiplier=h["multiplier"],

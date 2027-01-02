@@ -233,6 +233,27 @@ def discover_leads(
     )
 
 
+@router.post("/leads/discover-web")
+def discover_web_leads(
+    payload: DiscoverLeadsIn | None = None,
+    cid: str = Depends(client_scope),
+    db: Session = Depends(get_db),
+    _user: str = Depends(require_auth),
+) -> dict[str, Any]:
+    from pillars.outbound.outbound_flow.sellbird_engine import discover_companies_web
+
+    p = payload or DiscoverLeadsIn()
+    return _run(
+        db,
+        lambda: discover_companies_web(
+            db,
+            cid,
+            icp_id=p.icp_id,
+            limit=min(p.limit, 12),
+        ),
+    )
+
+
 @router.get("/leads")
 def get_leads(
     status: str | None = Query(default=None),

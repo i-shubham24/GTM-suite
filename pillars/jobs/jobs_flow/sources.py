@@ -189,7 +189,11 @@ def fetch_job_boards(db: Session, client_id: str) -> tuple[list[dict[str, Any]],
     contract_only = bool(settings.get("job_board_contract_only", True))
     jobs: list[dict[str, Any]] = []
     warnings: list[str] = []
-    fetchers: list[tuple[str, Callable[..., list[dict[str, Any]]]]] = [("Remotive", feeds.fetch_remotive_live), ("HN Who is hiring", feeds.fetch_hn_live)]
+    fetchers: list[tuple[str, Callable[..., list[dict[str, Any]]]]] = [
+        ("Remotive", feeds.fetch_remotive_live),
+        ("HN Who is hiring", feeds.fetch_hn_live),
+        ("JobSpy (Indeed)", lambda qs, lim: feeds.fetch_jobspy_live(qs, lim, contract_only=contract_only)),
+    ]
     for name, fn in fetchers:
         try:
             jobs.extend(fn(queries, limit))

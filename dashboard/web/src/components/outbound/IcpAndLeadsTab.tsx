@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Plus, Search, ShieldAlert, Trash2, Upload, Users } from "lucide-react";
+import { CheckCircle2, Globe, Plus, Search, ShieldAlert, Trash2, Upload, Users } from "lucide-react";
 import {
   Button,
   Card,
@@ -58,6 +58,7 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
   const [importVerified, setImportVerified] = useState(true);
   const [busy, setBusy] = useState(false);
   const [pulling, setPulling] = useState(false);
+  const [webPulling, setWebPulling] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -161,6 +162,27 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
       toast({ title: "Lead pull failed", message: errorText(e), tone: "waiting" });
     } finally {
       setPulling(false);
+    }
+  };
+
+  const findCompaniesWeb = async () => {
+    setWebPulling(true);
+    try {
+      const res = await outboundApi.discoverWebLeads(clientId, {
+        icp_id: selectedIcpId,
+        limit: 6,
+      });
+      toast({
+        title: `Scanned ${res.discovered_sites ?? 0} real website(s)`,
+        message: res.summary,
+        tone: "done",
+      });
+      await load();
+      onChanged();
+    } catch (e) {
+      toast({ title: "Web discovery failed", message: errorText(e), tone: "waiting" });
+    } finally {
+      setWebPulling(false);
     }
   };
 
@@ -346,11 +368,16 @@ export default function IcpAndLeadsTab({ clientId, toast, refreshKey, onChanged 
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gtm-hairline)] pt-4">
             <p className="text-xs text-[var(--gtm-muted)]">
-              Email Verifier drops risky, accept-all, guessed, and unverified emails automatically.
+              Find companies via live Web + 3-page Site Reader + free DNS MX check, or pull from Apollo.
             </p>
-            <Button icon={Search} disabled={pulling} onClick={() => void pullAndVerify()}>
-              {pulling ? "Pulling & verifying..." : "Pull & verify leads"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" icon={Globe} disabled={webPulling || pulling} onClick={() => void findCompaniesWeb()}>
+                {webPulling ? "Reading websites..." : "Find companies (Web)"}
+              </Button>
+              <Button icon={Search} disabled={pulling || webPulling} onClick={() => void pullAndVerify()}>
+                {pulling ? "Pulling & verifying..." : "Pull & verify leads"}
+              </Button>
+            </div>
           </div>
         </Panel>
 

@@ -23,6 +23,9 @@ dependencies = [
     "itsdangerous>=2.2.0",
     "segno>=1.6.0",
     "pypdf>=5.0.0",
+    "youtube-transcript-api>=0.6.3",
+    "dnspython>=2.6.0",
+    "python-jobspy>=1.1.75",
 ]
 
 [project.optional-dependencies]

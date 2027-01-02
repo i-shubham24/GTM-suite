@@ -234,9 +234,6 @@ export default function JobsWorkspace({ clientId, initialTab }: JobsWorkspacePro
         onOpenTask={openTask}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {overview?.sources.freelancer.mode === "practice" && (
-              <StatusPill tone="waiting" size="sm">Freelancer not connected</StatusPill>
-            )}
             <StatusPill tone="neutral" size="sm">Submitting: by hand only</StatusPill>
             <Button icon={scanning ? Radar : Search} disabled={scanning || overview?.controls.paused} onClick={() => void runScan()}>
               {scanning ? "Scanning..." : "Scan jobs now"}

@@ -654,6 +654,26 @@ export default function AdminDashboard() {
             )}
             {domain === "command" && subOption !== "team" && (
               <>
+                {subOption !== "activity" && (
+                  <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-5 py-3.5 text-sm text-[var(--gtm-ink)]">
+                    <p className="min-w-0">
+                      <span className="font-semibold">{activeEntityProfile?.name ?? activeClient}:</span>{" "}
+                      {activePending > 0
+                        ? `${activePending} item(s) waiting for your 1-click OK, ${analytics?.funnel.total_opportunities ?? 0} total opportunities tracked.`
+                        : `All caught up, ${analytics?.funnel.total_opportunities ?? 0} opportunities tracked across your active pillars.`}
+                    </p>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {activePending > 0 && (
+                        <Button size="sm" onClick={() => selectDomain("inbox", "queue")}>
+                          Review Inbox ({activePending})
+                        </Button>
+                      )}
+                      <Button size="sm" variant="secondary" onClick={() => selectDomain("outbound", "icp")}>
+                        Outbound &amp; Sites
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <TodayAndActivityView
                   subView={subOption === "activity" ? "activity" : "overview"}
                   tasks={todayTasks}

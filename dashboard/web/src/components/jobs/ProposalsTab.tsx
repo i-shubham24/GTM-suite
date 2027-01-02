@@ -197,7 +197,7 @@ function ProposalCard({
                   Approve
                 </Button>
               )}
-              <Button size="sm" variant={p.status === "approved" ? "primary" : "secondary"} icon={Copy} onClick={() => void handleCopy()} disabled={sendingStopped}>
+              <Button size="sm" variant={p.status === "approved" ? "primary" : "secondary"} icon={Copy} onClick={() => void handleCopy()}>
                 Copy proposal
               </Button>
               {p.job_url && (

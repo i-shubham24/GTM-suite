@@ -8,7 +8,9 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from core.connectors.base import ConnectorSendResult
 from core.connectors.factory import resolve_connector
+from core.connectors.practice.client import PracticeConnector
 from core.db.models import (
     DraftRecord,
     FindRecord,
@@ -423,7 +425,26 @@ def approve_inbox_item(
             }
             if svc == "gmail":
                 send_payload.update(_gmail_send_fields(db, item))
-            res = conn.send(client_id=item.client_id, payload=send_payload)
+            if svc == "instantly" and isinstance(conn, PracticeConnector):
+                from core.connectors.real.mailbox import send_via_smtp_mailbox, smtp_mailbox_configured
+
+                if smtp_mailbox_configured():
+                    ok, msg_id, err = send_via_smtp_mailbox(
+                        to_email=item.channel_label or "",
+                        subject=item.title or "Quick question",
+                        body=final_text,
+                    )
+                    res = ConnectorSendResult(
+                        confirmed=ok,
+                        send_mode="api" if ok else "not_sent",
+                        external_id=msg_id,
+                        detail="Sent via configured SMTP mailbox" if ok else err,
+                        error="" if ok else err,
+                    )
+                else:
+                    res = conn.send(client_id=item.client_id, payload=send_payload)
+            else:
+                res = conn.send(client_id=item.client_id, payload=send_payload)
             if res.error:
                 item.decision = "failed"
                 item.send_mode = "not_sent"

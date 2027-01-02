@@ -148,3 +148,48 @@ def test_brave_failure_falls_back_to_tavily(monkeypatch: pytest.MonkeyPatch) -> 
     hits, warnings = search_mod.search_real(search_mod.SearchBackend(mode="real", brave_key="b", tavily_key="t"), SearchQuery(q="x", keyword="x", sites=[]))
     assert hits and hits[0].engine == "tavily"
     assert any("Brave search failed" in w for w in warnings)
+
+
+def test_reddit_rss_appends_live_atom_hits(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pillars.communities.communities.watchlists import SearchQuery
+
+    atom = """<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <title>Looking for a React agency to rescue our web app</title>
+        <link href="https://www.reddit.com/r/freelance/comments/abc999/react_agency/"/>
+        <updated>2027-01-01T12:00:00+00:00</updated>
+        <content type="html">&lt;p&gt;Need a vetted React team this week.&lt;/p&gt;</content>
+      </entry>
+    </feed>"""
+
+    class _RespObj:
+        status_code = 200
+        text = atom
+        def json(self) -> dict[str, Any]:
+            return {"results": []}
+        def raise_for_status(self) -> None:
+            pass
+
+    class _Client:
+        def __init__(self, *a: Any, **k: Any) -> None:
+            pass
+        def __enter__(self) -> "_Client":
+            return self
+        def __exit__(self, *a: Any) -> None:
+            pass
+        def post(self, *a: Any, **k: Any) -> _RespObj:
+            return _RespObj()
+        def get(self, *a: Any, **k: Any) -> _RespObj:
+            return _RespObj()
+
+    monkeypatch.setattr(search_mod, "HttpClient", _Client)
+    hits, warnings = search_mod.search_real(
+        search_mod.SearchBackend(mode="real", tavily_key="t"),
+        SearchQuery(q="react agency", keyword="react agency", sites=["site:reddit.com/r/freelance"]),
+    )
+    assert warnings == []
+    assert len(hits) == 1
+    assert hits[0].engine == "reddit_rss"
+    assert hits[0].published_at is not None
+    assert "vetted React team" in hits[0].snippet

@@ -279,3 +279,71 @@ def fetch_upwork_api_live(token: str, query: str, limit: int = 20) -> list[dict[
         raise RuntimeError(f"Upwork API error: {msg[:200]}")
     edges = (((data.get("data") or {}).get("marketplaceJobPostingsSearch") or {}).get("edges")) or []
     return [normalise_upwork_node((e or {}).get("node") or {}) for e in edges[:limit] if (e or {}).get("node")]
+
+
+def fetch_jobspy_live(queries: list[str], limit: int = 15, *, contract_only: bool = True) -> list[dict[str, Any]]:
+    """Best-effort live job board search via python-jobspy (Indeed / LinkedIn public listings)."""
+    import hashlib
+    import httpx as _httpx
+
+    if _http() is not _httpx.Client:
+        # In unit tests where HttpClient is blocked/mocked, skip unmocked external JobSpy calls.
+        return []
+    try:
+        from jobspy import scrape_jobs  # type: ignore[import-not-found]
+    except Exception:  # noqa: BLE001
+        return []
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for q in (queries or ["React developer"])[:2]:
+        try:
+            kwargs: dict[str, Any] = {
+                "site_name": ["indeed"],
+                "search_term": q,
+                "results_wanted": max(1, min(10, limit)),
+                "hours_old": 72,
+                "country_indeed": "USA",
+                "verbose": 0,
+            }
+            if contract_only:
+                kwargs["job_type"] = "contract"
+            df = scrape_jobs(**kwargs)
+            if df is None or len(df) == 0:
+                continue
+            for row in df.to_dict(orient="records"):
+                url = str(row.get("job_url") or row.get("job_url_direct") or "").strip()
+                if not url:
+                    continue
+                ext_id = "jobspy-" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
+                if ext_id in seen:
+                    continue
+                seen.add(ext_id)
+                raw_type = str(row.get("job_type") or "").lower()
+                jtype = "contract" if ("contract" in raw_type or contract_only) else ("part_time" if "part" in raw_type else ("full_time" if "full" in raw_type else ""))
+                title = str(row.get("title") or "Contract role").strip()
+                comp = str(row.get("company") or "a company").strip()
+                desc = str(row.get("description") or "").strip()[:4000]
+                loc = str(row.get("location") or "").strip()
+                min_amt = row.get("min_amount")
+                max_amt = row.get("max_amount")
+                out.append({
+                    "external_id": ext_id,
+                    "platform": "job_board",
+                    "title": f"{title} at {comp}",
+                    "body": desc or f"{title} at {comp} ({loc})",
+                    "url": url,
+                    "budget_min": float(min_amt) if isinstance(min_amt, (int, float)) and min_amt == min_amt else None,
+                    "budget_max": float(max_amt) if isinstance(max_amt, (int, float)) and max_amt == max_amt else None,
+                    "budget_type": "hourly" if str(row.get("interval") or "").lower() == "hourly" else "",
+                    "currency": str(row.get("currency") or "USD")[:8],
+                    "client_region": loc[:64],
+                    "job_type": jtype,
+                    "skills": [],
+                    "posted_at": str(row.get("date_posted") or "") or None,
+                    "origin": "live",
+                    "source": f"jobspy_{row.get('site') or 'indeed'}",
+                })
+        except Exception:  # noqa: BLE001
+            continue
+    return out[:limit]

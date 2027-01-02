@@ -185,3 +185,23 @@ def fetch_video_stats_api(api_key: str, video_ids: list[str], *, timeout: float 
 def video_id_from_url(url: str) -> str:
     m = re.search(r"(?:v=|youtu\.be/|shorts/)([\w-]{6,})", url or "")
     return m.group(1) if m else ""
+
+
+def fetch_video_transcript(video_id_or_url: str, *, max_chars: int = 1600) -> str:
+    """Best-effort free YouTube transcript fetch (no API key required). Returns '' if unavailable."""
+    vid = video_id_from_url(video_id_or_url) or (video_id_or_url or "").strip()
+    if not vid or len(vid) < 6:
+        return ""
+    try:
+        from youtube_transcript_api import YouTubeTranscriptApi  # type: ignore[import-not-found]
+
+        if hasattr(YouTubeTranscriptApi, "get_transcript"):
+            entries = YouTubeTranscriptApi.get_transcript(vid, languages=["en", "en-US", "en-GB"])
+        else:
+            api = YouTubeTranscriptApi()
+            fetched = api.fetch(vid, languages=["en", "en-US", "en-GB"])
+            entries = [{"text": getattr(s, "text", "")} for s in fetched]
+        joined = " ".join(str(e.get("text", "") if isinstance(e, dict) else getattr(e, "text", "")).strip() for e in entries)
+        return re.sub(r"\s+", " ", joined).strip()[:max_chars]
+    except Exception:  # noqa: BLE001
+        return ""

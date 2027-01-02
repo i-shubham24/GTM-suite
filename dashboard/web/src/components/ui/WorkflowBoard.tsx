@@ -108,7 +108,7 @@ export default function WorkflowBoard({
         tabIndex={0}
         className={cx("-mx-2 overflow-x-auto rounded-[24px] px-2 pb-2 pt-1", FOCUS_RING)}
       >
-        <div ref={trackRef} className="relative flex w-max items-stretch gap-9">
+        <div ref={trackRef} className="relative flex w-max items-stretch gap-5 xl:gap-7">
           <ConnectorLines containerRef={trackRef} links={connectors} />
           {steps.map((s, i) => (
             <StepColumn
@@ -123,7 +123,7 @@ export default function WorkflowBoard({
             />
           ))}
           {tiles && tiles.length > 0 && (
-            <div className="flex w-[268px] shrink-0 flex-col gap-4">
+            <div className="flex w-[248px] shrink-0 flex-col gap-4">
               <TileGrid
                 tiles={tiles}
                 selected={selectedTile}

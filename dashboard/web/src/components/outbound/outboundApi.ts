@@ -285,6 +285,12 @@ export const outboundApi = {
       clientId,
       body,
     ),
+  discoverWebLeads: (clientId: string, body: { icp_id?: number | null; limit?: number } = {}) =>
+    post<{ run_id: number; status: string; mode: string; summary: string; discovered_sites?: number; counts: Record<string, number | string>; warnings: string[] }>(
+      "/leads/discover-web",
+      clientId,
+      body,
+    ),
   leads: (clientId: string, filters: { status?: string; verified_only?: boolean; min_score?: number; icp_id?: number } = {}) =>
     request<{ leads: OutboundLeadRow[]; counts: Record<string, number>; total: number }>(withClient("/leads", clientId, filters)),
 
